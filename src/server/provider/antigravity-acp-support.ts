@@ -16,6 +16,7 @@ import {
   acpSessionUnavailable,
   namesUnrelatedMissingResource,
 } from "./session-unavailable";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_ERROR_DETAIL_CHARS = 1024 * 1024;
 const MAX_TECHNICAL_DETAIL_CHARS = 16 * 1024;
@@ -168,7 +169,7 @@ export function antigravityErrorCode(error: unknown): number | undefined {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current && !seen.has(current); depth += 1) {
     seen.add(current);
-    const record = objectValue(current);
+    const record = plainObjectOrNull(current);
     if (record && typeof record.code === "number" && Number.isInteger(record.code)) {
       return record.code;
     }
@@ -306,7 +307,7 @@ export function antigravityErrorDetail(error: unknown, fallback: string): string
       if (typeof data === "string" && data) {
         parts.push(`data: ${data}`);
       } else {
-        const dataRecord = objectValue(data);
+        const dataRecord = plainObjectOrNull(data);
         const detail = typeof dataRecord?.details === "string"
           ? dataRecord.details
           : typeof dataRecord?.message === "string"
@@ -321,7 +322,7 @@ export function antigravityErrorDetail(error: unknown, fallback: string): string
       parts.push(current);
       break;
     }
-    const record = objectValue(current);
+    const record = plainObjectOrNull(current);
     if (!record) break;
     for (const key of ["name", "code", "message", "data"] as const) {
       const value = record[key];
@@ -333,10 +334,4 @@ export function antigravityErrorDetail(error: unknown, fallback: string): string
     current = record.cause;
   }
   return clipCodeUnits(parts.join("\n") || fallback, MAX_ERROR_DETAIL_CHARS);
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

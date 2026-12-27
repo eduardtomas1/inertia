@@ -65,6 +65,7 @@ import {
   type RuntimeDatabaseStartupRecoveryReport,
 } from "./runtime-database-recovery-protocol";
 import { parseRuntimeShutdownUnconfirmedEvent, type RuntimeShutdownUnconfirmedEvent } from "./runtime-shutdown-protocol.js";
+import { plainObject } from "../shared/plain-object.js";
 export { validRuntimeGenerationId, validSystemBootId } from "./runtime-identity-protocol";
 export type { RuntimeDatabaseStartupRecoveryReport } from "./runtime-database-recovery-protocol";
 export type { RuntimeShutdownUnconfirmedReason } from "./runtime-shutdown-protocol.js";
@@ -92,6 +93,7 @@ export interface RuntimeDatabaseRecoverySummary {
   alreadyImported: boolean;
   attachments?: number;
   missingAttachments?: number;
+  skippedProfiles?: number;
 }
 
 export interface RuntimeDatabaseRecoveryExportSummary {
@@ -254,10 +256,6 @@ export type RuntimeWorkerEvent =
   | RuntimeFeatureWorkerEvent | RuntimeAttachmentConversationsEvent;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function runtimePath(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 4096 && !value.includes("\0") && isAbsolute(value);
@@ -888,7 +886,9 @@ export function parseRuntimeWorkerEvent(value: unknown): RuntimeWorkerEvent | nu
     const summary = value.summary;
     const hasAttachments = Object.hasOwn(summary, "attachments");
     const hasMissingAttachments = Object.hasOwn(summary, "missingAttachments");
-    if (Object.keys(summary).length !== 4 + Number(hasAttachments) + Number(hasMissingAttachments)) {
+    const hasSkippedProfiles = Object.hasOwn(summary, "skippedProfiles");
+    if (Object.keys(summary).length
+      !== 4 + Number(hasAttachments) + Number(hasMissingAttachments) + Number(hasSkippedProfiles)) {
       return null;
     }
     if (![
@@ -897,6 +897,7 @@ export function parseRuntimeWorkerEvent(value: unknown): RuntimeWorkerEvent | nu
       summary.messages,
       ...(hasAttachments ? [summary.attachments] : []),
       ...(hasMissingAttachments ? [summary.missingAttachments] : []),
+      ...(hasSkippedProfiles ? [summary.skippedProfiles] : []),
     ].every((count) =>
       typeof count === "number"
       && Number.isSafeInteger(count)
@@ -915,6 +916,7 @@ export function parseRuntimeWorkerEvent(value: unknown): RuntimeWorkerEvent | nu
         alreadyImported: summary.alreadyImported,
         ...(hasAttachments ? { attachments: summary.attachments as number } : {}),
         ...(hasMissingAttachments ? { missingAttachments: summary.missingAttachments as number } : {}),
+        ...(hasSkippedProfiles ? { skippedProfiles: summary.skippedProfiles as number } : {}),
       },
     };
   }

@@ -9,6 +9,7 @@ import {
   interactionDisplayIdentity,
   isSafeInteractionDisplayText,
 } from "./approval-display";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_INPUT_OPTIONS = 20;
 const MAX_INPUT_QUESTION_CHARS = 16_384;
@@ -218,9 +219,9 @@ export function kimiPermissionContentText(
   params: Pick<RequestPermissionRequest, "toolCall">,
 ): string | undefined {
   for (const content of params.toolCall.content ?? []) {
-    const value = objectValue(content);
+    const value = plainObjectOrNull(content);
     if (value?.type === "content" && typeof value.content === "object") {
-      const nested = objectValue(value.content);
+      const nested = plainObjectOrNull(value.content);
       if (nested?.type === "text" && typeof nested.text === "string") return nested.text;
     }
     if (value?.type === "text" && typeof value.text === "string") return value.text;
@@ -269,10 +270,4 @@ function kimiPermissionInputText(
     allowLineBreaks: true,
     maxChars: MAX_INPUT_PERMISSION_PROMPT_CHARS,
   }) ? prompt : null;
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

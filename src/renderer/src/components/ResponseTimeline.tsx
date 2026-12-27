@@ -1,9 +1,7 @@
 import "./BeautifulUiMotion.css";
 
-export {
-  ActivityRow,
-  shouldCollapseSuccessfulWorkOnSettlement,
-} from "./response-timeline/activity";
+export { ActivityRow } from "./response-timeline/activity";
+export { shouldCollapseSuccessfulWorkOnSettlement } from "./response-timeline/WorkLog";
 export {
   turnGitArtifactCompletenessWarning,
   turnGitArtifactPatchAvailable,

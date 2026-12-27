@@ -77,6 +77,9 @@ export interface ConversationRow {
   snoozed_until: string | null;
   parent_conversation_id?: string | null;
   relationship_to_parent?: "subagent" | null;
+  group_id?: string | null;
+  group_name?: string | null;
+  group_order?: number | null;
   created_at: string;
   updated_at: string;
 }

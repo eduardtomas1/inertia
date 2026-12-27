@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 
-import { objectValue, type JsonObject } from "./protocol";
+import { type JsonObject } from "./protocol";
 import type {
   AgentApprovalDecision,
   AgentApprovalNetworkScope,
@@ -9,6 +9,8 @@ import type {
   AgentApprovalRequest,
 } from "../provider/interactions";
 import { isSafeApprovalDisplayText } from "../provider/approval-display";
+import { COMMAND_APPROVAL_TITLE, RUNNING_COMMAND_INPUT_TITLE } from "../../shared/approval-titles";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_PERMISSION_ROOTS = 12;
 const APPROVAL_METHODS = new Set([
@@ -96,7 +98,7 @@ function legacyCommand(value: unknown): string | undefined {
 }
 
 function legacyFileChangeSummary(value: unknown): string | undefined {
-  const fileChanges = objectValue(value);
+  const fileChanges = plainObjectOrNull(value);
   if (!fileChanges) return undefined;
   const entries = Object.entries(fileChanges);
   if (
@@ -111,7 +113,7 @@ function legacyFileChangeSummary(value: unknown): string | undefined {
       || path.length > 4_096
       || !isSafeApprovalDisplayText(path)
     ) return undefined;
-    const change = objectValue(rawChange);
+    const change = plainObjectOrNull(rawChange);
     if (!change || typeof change.type !== "string") return undefined;
     if (change.type === "add" || change.type === "delete") {
       if (
@@ -148,7 +150,7 @@ function permissionPath(value: unknown): {
   display: string;
   value: JsonObject;
 } | undefined {
-  const path = objectValue(value);
+  const path = plainObjectOrNull(value);
   if (!path) return undefined;
   if (path.type === "path") {
     if (!hasOnlyKeys(path, ["type", "path"])) return undefined;
@@ -169,7 +171,7 @@ function permissionPath(value: unknown): {
   }
   if (path.type !== "special") return undefined;
   if (!hasOnlyKeys(path, ["type", "value"])) return undefined;
-  const special = objectValue(path.value);
+  const special = plainObjectOrNull(path.value);
   if (!special || !hasOnlyKeys(special, ["kind", "subpath"])) return undefined;
   const kind = strictBoundedText(special?.kind, 80);
   if (!kind || kind !== kind.trim()) return undefined;
@@ -192,7 +194,7 @@ function permissionPath(value: unknown): {
 }
 
 function permissionProjection(value: unknown): PermissionProjection | undefined {
-  const profile = objectValue(value);
+  const profile = plainObjectOrNull(value);
   if (!profile || !hasOnlyKeys(profile, ["network", "fileSystem"])) {
     return undefined;
   }
@@ -215,7 +217,7 @@ function permissionProjection(value: unknown): PermissionProjection | undefined 
     if (profile.network === null) {
       permissions.network = null;
     } else {
-      const network = objectValue(profile.network);
+      const network = plainObjectOrNull(profile.network);
       if (
         !network
         || !hasOnlyKeys(network, ["enabled"])
@@ -232,7 +234,7 @@ function permissionProjection(value: unknown): PermissionProjection | undefined 
     permissions.fileSystem = null;
     return { permissions, roots };
   }
-  const fileSystem = objectValue(profile.fileSystem);
+  const fileSystem = plainObjectOrNull(profile.fileSystem);
   if (
     !fileSystem
     || !hasOnlyKeys(fileSystem, ["read", "write", "entries"])
@@ -265,7 +267,7 @@ function permissionProjection(value: unknown): PermissionProjection | undefined 
       if (!Array.isArray(fileSystem.entries)) return undefined;
       const entries: JsonObject[] = [];
       for (const value of fileSystem.entries) {
-        const entry = objectValue(value);
+        const entry = plainObjectOrNull(value);
         if (
           !entry
           || !hasOnlyKeys(entry, ["access", "path"])
@@ -287,7 +289,7 @@ function permissionProjection(value: unknown): PermissionProjection | undefined 
 }
 
 function networkScope(value: unknown): AgentApprovalNetworkScope | undefined {
-  const context = objectValue(value);
+  const context = plainObjectOrNull(value);
   if (!context || !hasOnlyKeys(context, ["host", "protocol"])) {
     return undefined;
   }
@@ -307,10 +309,10 @@ function networkScope(value: unknown): AgentApprovalNetworkScope | undefined {
 }
 
 function isKnownPersistentApprovalDecision(value: unknown): boolean {
-  const decision = objectValue(value);
+  const decision = plainObjectOrNull(value);
   if (!decision) return false;
   if (hasOnlyKeys(decision, ["acceptWithExecpolicyAmendment"])) {
-    const amendment = objectValue(decision.acceptWithExecpolicyAmendment);
+    const amendment = plainObjectOrNull(decision.acceptWithExecpolicyAmendment);
     if (
       !amendment
       || !hasOnlyKeys(amendment, ["execpolicy_amendment"])
@@ -324,8 +326,8 @@ function isKnownPersistentApprovalDecision(value: unknown): boolean {
     );
   }
   if (!hasOnlyKeys(decision, ["applyNetworkPolicyAmendment"])) return false;
-  const wrapper = objectValue(decision.applyNetworkPolicyAmendment);
-  const amendment = objectValue(wrapper?.network_policy_amendment);
+  const wrapper = plainObjectOrNull(decision.applyNetworkPolicyAmendment);
+  const amendment = plainObjectOrNull(wrapper?.network_policy_amendment);
   if (
     !wrapper
     || !hasOnlyKeys(wrapper, ["network_policy_amendment"])
@@ -354,7 +356,7 @@ export function parseCodexApprovalRequest(method: string, params: JsonObject): P
     params,
     "additionalPermissions",
   );
-  const additionalPermissions = objectValue(params.additionalPermissions);
+  const additionalPermissions = plainObjectOrNull(params.additionalPermissions);
   if (
     method !== "execCommandApproval"
     && Object.prototype.hasOwnProperty.call(params, "command")
@@ -437,7 +439,7 @@ export function parseCodexApprovalRequest(method: string, params: JsonObject): P
       request: {
         requestId,
         kind: "command",
-        title: "Approve command",
+        title: COMMAND_APPROVAL_TITLE,
         command: legacy,
         cwd,
         ...(reason ? { reason } : {}),
@@ -493,8 +495,8 @@ export function parseCodexApprovalRequest(method: string, params: JsonObject): P
         requestId,
         kind: "command",
         title: params.kind === "writeStdin"
-          ? "Send input to running command"
-          : "Approve command",
+          ? RUNNING_COMMAND_INPUT_TITLE
+          : COMMAND_APPROVAL_TITLE,
         ...(command ? { command } : {}),
         ...(cwd ? { cwd } : {}),
         ...(reason ? { reason } : {}),
@@ -529,11 +531,11 @@ export function parseCodexApprovalRequest(method: string, params: JsonObject): P
     };
   }
   if (method === "item/permissions/requestApproval") {
-    const requestedPermissions = objectValue(params.permissions);
+    const requestedPermissions = plainObjectOrNull(params.permissions);
     if (!requestedPermissions) return undefined;
     const projection = permissionProjection(requestedPermissions);
     if (!projection) return undefined;
-    const network = objectValue(projection.permissions.network);
+    const network = plainObjectOrNull(projection.permissions.network);
     return {
       protocol: "permissions",
       ...(providerThreadId ? { providerThreadId } : {}),

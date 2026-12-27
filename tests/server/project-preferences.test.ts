@@ -110,6 +110,104 @@ describe("durable project and thread organization", () => {
     expect(reopened.conversation(conversation.id).markedUnreadAt).toBeNull();
   });
 
+  it("puts a settled chat back as it was before, with its unread mark", () => {
+    const { store, conversation } = fixture();
+    store.markConversationUnread(conversation.id);
+    const before = store.conversation(conversation.id);
+    const state = {
+      conversationId: conversation.id,
+      settledAt: null,
+      markedUnreadAt: before.markedUnreadAt ?? null,
+      lastViewedAt: before.lastViewedAt,
+      snoozedUntil: null,
+    };
+    store.settleConversation(conversation.id, true);
+
+    store.restoreSettledConversations([state]);
+
+    expect(state.markedUnreadAt).not.toBeNull();
+    expect(store.conversation(conversation.id)).toMatchObject({
+      settledAt: null,
+      markedUnreadAt: before.markedUnreadAt,
+      lastViewedAt: before.lastViewedAt,
+    });
+  });
+
+  it("ends a snooze when a chat is settled, and brings it back with the undo", () => {
+    const { store, conversation } = fixture();
+    const snoozedUntil = "2999-01-01T09:00:00.000Z";
+    const { lastViewedAt } = store.updateConversation(conversation.id, { snoozedUntil });
+
+    expect(store.settleConversation(conversation.id, true)).toMatchObject({ settledAt: expect.any(String), snoozedUntil: null });
+    expect(store.conversation(conversation.id)).toMatchObject({ settledAt: expect.any(String), snoozedUntil: null });
+
+    store.restoreSettledConversations([
+      { conversationId: conversation.id, settledAt: null, markedUnreadAt: null, lastViewedAt, snoozedUntil },
+    ]);
+    expect(store.conversation(conversation.id)).toMatchObject({ settledAt: null, snoozedUntil });
+  });
+
+  it("keeps a snooze chosen after settling when the settling is undone", () => {
+    const { store, conversation } = fixture();
+    const { lastViewedAt } = store.updateConversation(conversation.id, { snoozedUntil: "2999-01-01T09:00:00.000Z" });
+    store.settleConversation(conversation.id, true);
+    const chosen = "2999-06-01T09:00:00.000Z";
+    store.updateConversation(conversation.id, { snoozedUntil: chosen });
+
+    store.restoreSettledConversations([
+      { conversationId: conversation.id, settledAt: null, markedUnreadAt: null, lastViewedAt, snoozedUntil: "2999-01-01T09:00:00.000Z" },
+    ]);
+
+    expect(store.conversation(conversation.id)).toMatchObject({ settledAt: null, snoozedUntil: chosen });
+  });
+
+  it("keeps a settled chat read when it was opened before the undo", () => {
+    const { store, path, conversation } = fixture();
+    store.markConversationUnread(conversation.id);
+    const { markedUnreadAt = null, lastViewedAt } = store.conversation(conversation.id);
+    store.settleConversation(conversation.id, true);
+    const viewedAt = "2999-01-01T09:00:00.000Z";
+    const database = new Database(path);
+    database.prepare("UPDATE conversations SET last_viewed_at = ? WHERE id = ?").run(viewedAt, conversation.id);
+    database.close();
+
+    store.restoreSettledConversations([{ conversationId: conversation.id, settledAt: null, markedUnreadAt, lastViewedAt, snoozedUntil: null }]);
+
+    expect(store.conversation(conversation.id)).toMatchObject({ settledAt: null, markedUnreadAt: null, lastViewedAt: viewedAt });
+  });
+
+  it("settles a reopened chat again without clearing its unread mark, and leaves other chats alone", () => {
+    const { store, project, conversation } = fixture();
+    const { id: untouchedId } = store.createConversation(project.id, "Untouched");
+    const untouched = store.conversation(untouchedId);
+    store.settleConversation(conversation.id, true);
+    const { settledAt } = store.conversation(conversation.id);
+    store.settleConversation(conversation.id, false);
+    store.markConversationUnread(conversation.id);
+    const { markedUnreadAt = null, lastViewedAt } = store.conversation(conversation.id);
+
+    store.restoreSettledConversations([
+      { conversationId: conversation.id, settledAt, markedUnreadAt, lastViewedAt, snoozedUntil: null },
+      { conversationId: untouched.id, settledAt: null, markedUnreadAt: settledAt, lastViewedAt: null, snoozedUntil: null },
+      { conversationId: "99999999-9999-4999-8999-999999999999", settledAt, markedUnreadAt: null, lastViewedAt: null, snoozedUntil: null },
+    ]);
+
+    expect(store.conversation(conversation.id)).toMatchObject({ settledAt, markedUnreadAt });
+    expect(store.conversation(untouched.id)).toEqual(untouched);
+  });
+
+  it("does not settle a chat again while it is working", () => {
+    const { store, conversation } = fixture();
+    store.settleConversation(conversation.id, true);
+    const { settledAt, lastViewedAt } = store.conversation(conversation.id);
+    store.settleConversation(conversation.id, false);
+    store.updateConversation(conversation.id, { status: "running" });
+
+    store.restoreSettledConversations([{ conversationId: conversation.id, settledAt, markedUnreadAt: null, lastViewedAt, snoozedUntil: null }]);
+
+    expect(store.conversation(conversation.id).settledAt).toBeNull();
+  });
+
   it("regenerates a quick local title from the latest user text, never the assistant response", () => {
     const { store, conversation } = fixture();
     expect(() => store.regenerateConversationTitle(conversation.id)).toThrow(/text message/u);

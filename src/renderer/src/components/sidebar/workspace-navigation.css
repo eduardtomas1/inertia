@@ -23,16 +23,18 @@
   color: var(--text-muted);
 }
 .sidebar-primary-action > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 0 auto;
   white-space: nowrap;
 }
 .sidebar-primary-action > kbd {
+  overflow: hidden;
+  min-width: 0;
   margin-left: auto;
   color: var(--text-faint);
   font: inherit;
   font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease-fade);
 }

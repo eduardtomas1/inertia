@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type {
   AppSnapshot,
   Conversation,
@@ -19,11 +19,6 @@ import {
   PRIVATE_CONNECT_QUESTION_LIMITS,
   type PrivateConnectSafeQuestion,
 } from "../../shared/private-connect/questions";
-import {
-  privateConnectRuntimeGrantAllowsConversation,
-  privateConnectRuntimeGrantNamesConversation,
-} from "../../shared/private-connect/runtime-grants";
-import { MAX_LISTED_ANCESTOR_HOPS } from "../../shared/conversation-ancestry";
 import { isListedConversation } from "../../shared/conversation-listing";
 import { isTurnCheckpointUnavailableActivity } from "../../shared/turn-checkpoint";
 import { htmlRenderContextLine } from "../../shared/html-render-reference";
@@ -39,7 +34,7 @@ import {
   sanitizePrivateConnectContent,
   sanitizePrivateConnectLabel,
 } from "../../shared/private-connect/sanitizer";
-import { WATCHER_NOTE_HISTORY_LABELS, type WatcherPrivateConnect } from "../../shared/watcher";
+import { WATCHER_NOTE_HISTORY_LABELS } from "../../shared/watcher";
 import { PROVIDER_INFO } from "../provider/catalog";
 import { OrchestrationConflict } from "../orchestration-v2/types";
 import {
@@ -52,11 +47,20 @@ import {
   isPrivateConnectRuntimeQueueRequest,
   projectPrivateConnectQueue,
   replayPrivateConnectPromptFromStore,
-  trimPrivateConnectQueueToBudget,
   type PrivateConnectQueueCommandHandlers,
   type PrivateConnectQueueStore,
 } from "./queue-gateway";
 import { PrivateConnectTranscriptCache } from "./transcript-cache";
+import {
+  authorizedConversation,
+  listedForPrivateConnect,
+  type PrivateConnectWatcherParent,
+  type WatcherParentLookup,
+} from "./conversation-authorization";
+import {
+  boundPrivateConnectProjection,
+  conditionalProjectionResponse,
+} from "./projection-response";
 import {
   handlePrivateConnectScheduledTaskRequest,
   isPrivateConnectRuntimeScheduledTaskRequest,
@@ -879,85 +883,12 @@ function sameStrings(left: readonly string[], right: readonly string[]): boolean
   return sortedLeft.every((value, index) => value === sortedRight[index]);
 }
 
-interface PrivateConnectWatcherParent {
-  watchedConversationId: string | null;
-  privateConnect: WatcherPrivateConnect;
-}
-
-type WatcherParentLookup = (conversationId: string) => PrivateConnectWatcherParent | null;
-
-function grantedConversation(
-  subject: PrivateConnectRuntimeAuthorization,
-  conversation: Pick<Conversation, "id" | "projectId" | "archivedAt">,
-): boolean {
-  const { id, projectId, archivedAt } = conversation;
-  return archivedAt === null
-    && subject.projectIds.includes(projectId)
-    && privateConnectRuntimeGrantAllowsConversation(subject.grants, projectId, id);
-}
-
-function authorizedConversation(
-  subject: PrivateConnectRuntimeAuthorization,
-  conversation: LineageConversation,
-  watcherParent: WatcherParentLookup | undefined,
-  watched: (conversationId: string) => LineageConversation | null,
-): boolean {
-  if (!isListedConversation(conversation)) {
-    if (conversation.archivedAt !== null || !subject.projectIds.includes(conversation.projectId)) return false;
-    if (privateConnectRuntimeGrantNamesConversation(subject.grants, conversation.projectId, conversation.id)
-      && grantedConversation(subject, conversation)) return true;
-    const root = listedRootConversation(conversation, watched);
-    return root !== null
-      && root.projectId === conversation.projectId
-      && authorizedConversation(subject, root, watcherParent, watched);
-  }
-  const parent = watcherParent?.(conversation.id) ?? null;
-  if (!parent) return grantedConversation(subject, conversation);
-  if (parent.privateConnect === "hidden") return false;
-  if (conversation.archivedAt !== null || !subject.projectIds.includes(conversation.projectId)) return false;
-  if (grantedConversation(subject, conversation)) return true;
-  const target = parent.watchedConversationId === null ? null : watched(parent.watchedConversationId);
-  return target !== null
-    && target.projectId === conversation.projectId
-    && grantedConversation(subject, target);
-}
-
-type LineageConversation = Pick<Conversation, "id" | "projectId" | "archivedAt" | "relationshipToParent"> & {
-  delegatedFrom?: AppSnapshot["conversations"][number]["delegatedFrom"];
-  parentConversationId?: string | null;
-};
-
-function listedRootConversation(
-  conversation: LineageConversation,
-  lookup: (conversationId: string) => LineageConversation | null,
-): LineageConversation | null {
-  const visited = new Set<string>();
-  let current: LineageConversation | null = conversation;
-  for (let hops = 0; current && hops <= MAX_LISTED_ANCESTOR_HOPS; hops += 1) {
-    if (isListedConversation(current)) return current;
-    if (current.archivedAt !== null) return null;
-    visited.add(current.id);
-    const parentId: string | null = current.delegatedFrom?.parentConversationId ?? (current.relationshipToParent === "subagent" ? current.parentConversationId ?? null : null);
-    if (parentId === null || visited.has(parentId)) return null;
-    current = lookup(parentId);
-  }
-  return null;
-}
-
 function unavailableConversationResponse(requestId: string): PrivateConnectRuntimeResponse {
   return failedResponse(
     requestId,
     "not-found",
     "That conversation is unavailable to this device.",
   );
-}
-
-function listedForPrivateConnect(
-  subject: PrivateConnectRuntimeAuthorization,
-  conversation: AppSnapshot["conversations"][number],
-): boolean {
-  return isListedConversation(conversation)
-    || privateConnectRuntimeGrantNamesConversation(subject.grants, conversation.projectId, conversation.id);
 }
 
 function projectShell(
@@ -1047,174 +978,6 @@ function safeActivityTitle(
   if (kind === "file") return "File activity";
   if (kind === "tool") return "Tool activity";
   return sanitizePrivateConnectLabel(title) ?? "Activity";
-}
-
-export function boundPrivateConnectProjection(
-  response: PrivateConnectRuntimeResponse,
-): PrivateConnectRuntimeResponse {
-  if (!response.ok) return response;
-  if (response.result.kind === "state") {
-    const { state } = response.result;
-    state.conversations.sort(
-      (left, right) =>
-        Date.parse(left.updatedAt) - Date.parse(right.updatedAt),
-    );
-    keepNewestWithinBudget(response, state.runs, 0, (items) => {
-      state.runs = items;
-    });
-    keepNewestWithinBudget(response, state.conversations, 0, (items) => {
-      state.conversations = items;
-    });
-    keepNewestWithinBudget(response, state.projects, 0, (items) => {
-      state.projects = items;
-    });
-    const conversations = new Set(
-      state.conversations.map(({ id }) => id),
-    );
-    state.runs = state.runs.filter(
-      ({ conversationId }) =>
-        conversationId === null || conversations.has(conversationId),
-    );
-    return response;
-  }
-  if (response.result.kind !== "conversation") return response;
-  const { detail } = response.result;
-  keepNewestWithinBudget(response, detail.activities, 0, (items) => {
-    detail.activities = items;
-  });
-  keepNewestWithinBudget(response, detail.subagents, 0, (items) => {
-    detail.subagents = items;
-  });
-  keepNewestWithinBudget(
-    response,
-    detail.messages,
-    detail.messages.length > 0 ? 1 : 0,
-    (items) => {
-      detail.messages = items;
-    },
-  );
-  const newestMessage = detail.messages[0];
-  if (
-    newestMessage
-    && privateConnectBytes(response) > PRIVATE_CONNECT_RUNTIME_LIMITS.plaintextBytes
-  ) {
-    const content = newestMessage.content;
-    let low = 0;
-    let high = content.length;
-    while (low < high) {
-      const middle = Math.ceil((low + high) / 2);
-      newestMessage.content = content.slice(0, middle);
-      if (privateConnectBytes(response) <= PRIVATE_CONNECT_RUNTIME_LIMITS.plaintextBytes) low = middle;
-      else high = middle - 1;
-    }
-    newestMessage.content = content.slice(0, low);
-  }
-  trimPrivateConnectQueueToBudget(
-    response,
-    privateConnectBytes,
-    PRIVATE_CONNECT_RUNTIME_LIMITS.plaintextBytes,
-  );
-  return response;
-}
-
-function conditionalProjectionResponse(
-  subject: PrivateConnectRuntimeAuthorization,
-  request: Extract<PrivateConnectRuntimeRequest, { type: "state.get" | "conversation.get" }>,
-  response: PrivateConnectRuntimeResponse,
-): PrivateConnectRuntimeResponse {
-  if (request.ifNoneMatch === undefined || !response.ok) return response;
-  const { result } = response;
-  if (result.kind !== "state" && result.kind !== "conversation") {
-    return response;
-  }
-  const projection = result.kind === "state" ? result.state : result.detail;
-  const { generatedAt, ...content } = projection;
-  const validator = projectionValidator(subject, request, content);
-  result.validator = validator;
-  if (request.ifNoneMatch !== validator) return response;
-  return {
-    type: "response",
-    requestId: request.requestId,
-    ok: true,
-    result: {
-      kind: "not-modified",
-      validator,
-      checkedAt: generatedAt,
-      resource: request.type === "state.get"
-        ? { kind: "state" }
-        : {
-            kind: "conversation",
-            conversationId: request.conversationId,
-          },
-    },
-  };
-}
-
-function projectionValidator(
-  subject: PrivateConnectRuntimeAuthorization,
-  request: Extract<PrivateConnectRuntimeRequest, { type: "state.get" | "conversation.get" }>,
-  content: object,
-): PrivateConnectRuntimeProjectionValidator {
-  const authority = {
-    deviceId: subject.deviceId,
-    scopes: [...subject.scopes].sort(),
-    projectIds: [...subject.projectIds].sort(),
-    grants: [...subject.grants]
-      .map((grant) => ({
-        ...grant,
-        conversationIds: [...grant.conversationIds].sort(),
-      }))
-      .sort((left, right) => left.projectId.localeCompare(right.projectId, "en")),
-    grantVersion: subject.grantVersion,
-    expiresAt: subject.expiresAt,
-  };
-  return createHash("sha256")
-    .update("inertia-private-connect-projection-v1\0", "utf8")
-    .update(JSON.stringify({
-      resource: request.type === "state.get"
-        ? { kind: "state" }
-        : {
-            kind: "conversation",
-            conversationId: request.conversationId,
-          },
-      authority,
-      content,
-    }), "utf8")
-    .digest("base64url") as PrivateConnectRuntimeProjectionValidator;
-}
-
-function keepNewestWithinBudget<T>(
-  response: PrivateConnectRuntimeResponse,
-  items: T[],
-  minimum: number,
-  update: (items: T[]) => void,
-): void {
-  if (
-    privateConnectBytes(response) <= PRIVATE_CONNECT_RUNTIME_LIMITS.plaintextBytes
-    || items.length <= minimum
-  ) return;
-  const original = items;
-  let low = minimum;
-  let high = original.length;
-  update(newestSuffix(original, minimum));
-  if (privateConnectBytes(response) > PRIVATE_CONNECT_RUNTIME_LIMITS.plaintextBytes) return;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    update(newestSuffix(original, middle));
-    if (privateConnectBytes(response) <= PRIVATE_CONNECT_RUNTIME_LIMITS.plaintextBytes) low = middle;
-    else high = middle - 1;
-  }
-  update(newestSuffix(original, low));
-}
-
-function newestSuffix<T>(items: T[], count: number): T[] {
-  return count === 0 ? [] : items.slice(-count);
-}
-
-function privateConnectBytes(value: unknown): number {
-  return new TextEncoder().encode(
-    typeof value === "string" ? value : JSON.stringify(value),
-  ).byteLength;
 }
 
 function failedResponse(

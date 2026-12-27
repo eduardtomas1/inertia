@@ -1000,6 +1000,8 @@ describe("agent secret service: in-flight saves and keychain reconciliation", ()
     expect(harness.service.pendingCount()).toBe(2);
     expect(harness.service.hasPending(first.conversation.id)).toBe(true);
     expect(harness.service.pendingConversationIds()).toEqual(new Set([first.conversation.id, second.conversation.id]));
+    expect(harness.service.pendingMessages().map(({ conversationId, secretRequest }) => [conversationId, secretRequest?.requestId, secretRequest?.status]))
+      .toEqual(expect.arrayContaining([[first.conversation.id, firstId, "pending"], [second.conversation.id, secondId, "pending"]]));
 
     harness.service.cancelForTurn(first.conversation.id, first.turn.id);
     expect(parsed(await firstResult)).toMatchObject({ status: "ended", reason: "stopped" });
@@ -1013,6 +1015,7 @@ describe("agent secret service: in-flight saves and keychain reconciliation", ()
     expect(harness.store.transcriptRepository.secretRequests.find(secondId)?.status).toBe("ended");
     expect(harness.service.pendingCount()).toBe(0);
     expect(harness.service.pendingConversationIds().size).toBe(0);
+    expect(harness.service.pendingMessages()).toEqual([]);
   });
 
   it("revokeForConversation ends pending requests, drains queued restoring records, and forgets vault copies without broadcasting", async () => {

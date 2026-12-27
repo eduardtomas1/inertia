@@ -2,11 +2,11 @@
 import type { SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createClaudeAgentSdkHarness } from "../../src/server/provider/claude-agent-sdk-harness";
 import {
   CLAUDE_RETRY_BUDGET_EXCEEDED_MESSAGE,
   CLAUDE_RETRY_BUDGET_MS,
-  createClaudeAgentSdkHarness,
-} from "../../src/server/provider/claude-agent-sdk-harness";
+} from "../../src/server/provider/claude-retry-budget";
 import {
   harnessDeclaresCapability,
   PROVIDER_CAPABILITY_IDS,

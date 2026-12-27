@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useLayoutEffect,
   useRef,
@@ -17,16 +16,18 @@ import {
 import type { ComposerPrimaryActionState } from "../../utils/composerPrimaryAction";
 import type { AgentTurnStatus } from "../../../../shared/turn-lifecycle";
 import "./ComposerSendActions.css";
+import "./SendButton.css";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 import type { QueueCommandRunner, QueuedMessageEdit } from "./runtimeQueueClient";
-import type { ComposerQuestionAction } from "./useComposerQuestion";
 
 const playMorphIcon = [
   ["path", { d: "M6 3 20 12 6 21 6 3Z" }],
 ] as const satisfies IconNode;
 
-const ComposerQueuedActions = lazy(async () => ({
+const ComposerQueuedActions = lazySurface(async () => ({
   default: (await import("./ComposerQueuedActions")).ComposerQueuedActions,
-}));
+}), failedComposerSurface("The message queue"));
 
 export interface ComposerCompactOnReturnAction {
   mode: "compact" | "full";
@@ -37,18 +38,6 @@ export interface ComposerCompactOnReturnAction {
 
 export const COMPACT_AND_SEND = "Compact and send";
 export const COMPACTING_BEFORE_SENDING = "Compacting before sending";
-
-function questionPresentation(action: ComposerQuestionAction) {
-  return {
-    action: "answer" as const,
-    busy: action.busy,
-    disabled: action.disabled || action.busy,
-    icon: action.busy ? loaderCircleMorphIcon : arrowUpMorphIcon,
-    iconState: action.busy ? "sending" : "send",
-    label: action.label,
-    visibleLabel: true,
-  };
-}
 
 function primaryPresentation(
   state: ComposerPrimaryActionState,
@@ -129,7 +118,6 @@ function FullHistoryToggle({ action }: { action: ComposerCompactOnReturnAction }
 export function ComposerSendActions({
   conversationId,
   primaryAction,
-  questionAction = null,
   canSendQueuedNow,
   running,
   canSteer,
@@ -157,7 +145,6 @@ export function ComposerSendActions({
 }: {
   conversationId: string;
   primaryAction: ComposerPrimaryActionState;
-  questionAction?: ComposerQuestionAction | null;
   canSendQueuedNow: boolean;
   running: boolean;
   canSteer?: boolean;
@@ -196,21 +183,17 @@ export function ComposerSendActions({
   }, [conversationId, explicitQueueHost]);
   const queueHost = explicitQueueHost !== undefined ? explicitQueueHost : fallbackQueueHost;
   const focusedElement = document.activeElement;
-  const focusedGroup = focusedElement?.closest(".composer-actions");
+  const focusedGroup = focusedElement?.closest(".composer-input-actions") ?? null;
   const focusedAction = focusedElement?.classList.contains("send-button")
     ? "primary"
     : null;
   useLayoutEffect(() => {
-    const group = primaryRef.current?.closest<HTMLElement>(".composer-actions");
-    if (group !== focusedGroup || document.activeElement !== document.body) return;
+    const group = primaryRef.current?.closest<HTMLElement>(".composer-input-actions");
+    if (!group || group !== focusedGroup || document.activeElement !== document.body) return;
     if (focusedAction === "primary") primaryRef.current?.focus();
   }, [focusedAction, focusedGroup]);
-  const presentation = questionAction
-    ? questionPresentation(questionAction)
-    : primaryPresentation(primaryAction, compactOnReturn, compacting, awaitingInput);
-  const showsToggle = !questionAction && compactOnReturn !== null && compactOnReturn.toggleVisible && primaryAction === "send-ready";
-  const questionStop = questionAction !== null && running;
-  const stopPending = primaryAction === "stop-pending";
+  const presentation = primaryPresentation(primaryAction, compactOnReturn, compacting, awaitingInput);
+  const showsToggle = compactOnReturn !== null && compactOnReturn.toggleVisible && primaryAction === "send-ready";
   const resting = "resting" in presentation && presentation.resting;
   const isStopButton = presentation.action === "stop" || presentation.action === "stop-and-send";
   return (
@@ -240,17 +223,6 @@ export function ComposerSendActions({
         />
       </Suspense>
       {showsToggle && <FullHistoryToggle action={compactOnReturn} />}
-      {questionStop && (
-        <TooltipButton
-          tooltip={stopPending ? "Stopping agent" : "Stop agent"}
-          aria-label={stopPending ? "Stopping agent" : "Stop agent"}
-          className="icon-button composer-question-stop"
-          aria-busy={stopPending}
-          onClick={() => void onStop()}
-        >
-          <InertiaMorphIcon className="composer-send-motion-icon" icon={squareMorphIcon} iconState="stop" size={14} />
-        </TooltipButton>
-      )}
       <TooltipButton
         ref={primaryRef}
         tooltip={"tooltip" in presentation && presentation.tooltip ? presentation.tooltip : presentation.label}
@@ -260,7 +232,7 @@ export function ComposerSendActions({
         }${presentation.iconState === "sending" ? " send-button-loading" : ""}${
           "visibleLabel" in presentation && presentation.visibleLabel ? " has-label" : ""
         }`}
-        data-composer-action-state={questionAction ? "answer" : primaryAction}
+        data-composer-action-state={primaryAction}
         data-motion-state={presentation.iconState}
         aria-busy={presentation.busy}
         aria-disabled={resting || undefined}

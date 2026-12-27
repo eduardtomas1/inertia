@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 
-import { SettingsView } from "../../src/renderer/src/components/SettingsView";
+import type { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { loadDevicesSections } from "../../src/renderer/src/components/settings/sections/DevicesSettings";
 import {
   defaultSettings,
@@ -18,6 +18,7 @@ import {
 } from "../../src/shared/contracts";
 import type { AppUpdateStatus } from "../../src/shared/desktop";
 import { INERTIA_VERSION } from "../../src/shared/version";
+import { openSettingsCategory, RoutedSettingsView } from "./settings-view-fixtures";
 
 afterEach(() => {
   Reflect.deleteProperty(window, "inertia");
@@ -151,7 +152,7 @@ function settingsProps(
 }
 
 async function openAgents(): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: "Agents" }));
+  openSettingsCategory("Agents");
   await screen.findByRole("tab", { name: "Configuration" });
 }
 
@@ -172,8 +173,8 @@ describe("Settings composite updates", () => {
     const onUpdate = vi.fn()
       .mockReturnValueOnce(first)
       .mockReturnValueOnce(second);
-    const props = settingsProps(onUpdate);
-    const view = render(<SettingsView {...props} />);
+    const props = { ...settingsProps(onUpdate), target: { section: "appearance" as const } };
+    const view = render(<RoutedSettingsView {...props} />);
     fireEvent.click(screen.getByRole("radio", { name: "Weaving" }));
     fireEvent.click(screen.getByRole("radio", { name: "Lilac" }));
     await act(async () => { rejectFirst(new Error("offline")); });
@@ -182,9 +183,9 @@ describe("Settings composite updates", () => {
     const saved = { ...defaultSettings.workingIndicator, style: "weaving" as const, color: "lilac" as const };
     expect(onUpdate).toHaveBeenLastCalledWith({ workingIndicator: saved });
     await act(async () => { resolveSecond(); });
-    view.rerender(<SettingsView {...props} settings={{ ...defaultSettings, workingIndicator: saved }} />);
+    view.rerender(<RoutedSettingsView {...props} settings={{ ...defaultSettings, workingIndicator: saved }} />);
     // A later authoritative update must replace the acknowledged local draft.
-    view.rerender(<SettingsView {...props} settings={{ ...defaultSettings, workingIndicator: { ...saved, style: "searching" } }} />);
+    view.rerender(<RoutedSettingsView {...props} settings={{ ...defaultSettings, workingIndicator: { ...saved, style: "searching" } }} />);
     expect(screen.getByRole("radio", { name: "Searching" })).toHaveAttribute("aria-checked", "true");
   });
 
@@ -226,17 +227,17 @@ describe("Settings composite updates", () => {
       actionableState: "waiting-for-provider-cleanup",
     };
     const properties = settingsProps(vi.fn(async () => undefined));
-    const view = render(<SettingsView
+    const view = render(<RoutedSettingsView
       {...properties}
       lifecycleDiagnostics={lifecycleDiagnostics}
     />);
-    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    openSettingsCategory("Help");
 
     const health = await screen.findByRole("group", { name: "Process health" });
     expect(health).toHaveTextContent("Waiting for provider cleanup · 1 active turn · 1 open interaction");
     expect(document.body).not.toHaveTextContent("conversation-secret-id");
 
-    view.rerender(<SettingsView
+    view.rerender(<RoutedSettingsView
       {...properties}
       lifecycleDiagnostics={{
         ...lifecycleDiagnostics,
@@ -264,7 +265,7 @@ describe("Settings composite updates", () => {
       lastAttemptedAt: "2030-01-01T00:00:00.000Z",
       message: "Finish active agent work before restarting to update.",
     };
-    view.rerender(<SettingsView
+    view.rerender(<RoutedSettingsView
       {...properties}
       lifecycleDiagnostics={{
         ...lifecycleDiagnostics,
@@ -306,8 +307,8 @@ describe("Settings composite updates", () => {
         })),
       },
     });
-    render(<SettingsView {...settingsProps(vi.fn(async () => undefined))} />);
-    fireEvent.click(screen.getByRole("button", { name: "Data" }));
+    render(<RoutedSettingsView {...settingsProps(vi.fn(async () => undefined))} />);
+    openSettingsCategory("Data");
 
     const warning = await screen.findByText("Partial health data: Browser cache storage could not be measured.");
     expect(warning).toHaveAttribute("role", "status");
@@ -336,7 +337,7 @@ describe("Settings composite updates", () => {
         openCanaryRollback,
       },
     });
-    render(<SettingsView {...settingsProps(vi.fn(async () => undefined))} target={{ section: "help" }} appUpdateStatus={{
+    render(<RoutedSettingsView {...settingsProps(vi.fn(async () => undefined))} target={{ section: "help" }} appUpdateStatus={{
       revision: 1,
       channel: "canary",
       state: "current",
@@ -368,7 +369,7 @@ describe("Settings composite updates", () => {
       value: { getPlatform: () => "darwin" },
     });
     const props = settingsProps(vi.fn(async () => undefined));
-    render(<SettingsView
+    render(<RoutedSettingsView
       {...props}
       target={{ section: "help" }}
       appUpdateStatus={{
@@ -408,7 +409,7 @@ describe("Settings composite updates", () => {
       providers: [codexWithModels()],
       onSetDefaultModel,
     };
-    const view = render(<SettingsView {...props} target={{ section: "chats" }} />);
+    const view = render(<RoutedSettingsView {...props} target={{ section: "chats" }} />);
 
     const model = screen.getByRole("combobox", { name: "Model" });
     const reasoning = screen.getByRole("combobox", { name: "Reasoning" });
@@ -424,7 +425,7 @@ describe("Settings composite updates", () => {
       defaultReasoningEffort: "",
     }));
 
-    view.rerender(<SettingsView
+    view.rerender(<RoutedSettingsView
       {...props}
       target={{ section: "chats" }}
       settings={{
@@ -444,7 +445,7 @@ describe("Settings composite updates", () => {
       configurable: true,
       value: { getPlatform: () => "darwin" },
     });
-    render(<SettingsView
+    render(<RoutedSettingsView
       {...settingsProps(vi.fn(async () => undefined))}
       providers={[codexWithModels(), provider("claude", "Claude")]}
     />);
@@ -469,7 +470,7 @@ describe("Settings composite updates", () => {
       value: { getPlatform: () => "linux" },
     });
     const manifestDigest = "a".repeat(64);
-    render(<SettingsView
+    render(<RoutedSettingsView
       {...settingsProps(vi.fn(async () => undefined))}
       providers={[{
         ...codexWithModels(),
@@ -507,7 +508,7 @@ describe("Settings composite updates", () => {
     Object.defineProperty(window, "inertia", {
       configurable: true, value: { getPlatform: () => "linux" },
     });
-    render(<SettingsView
+    render(<RoutedSettingsView
       {...settingsProps(vi.fn(async () => undefined))}
       providers={[{
         ...codexWithModels(),
@@ -547,7 +548,7 @@ describe("Settings composite updates", () => {
       configurable: true,
       value: { getPlatform: () => "darwin" },
     });
-    render(<SettingsView
+    render(<RoutedSettingsView
       {...settingsProps(vi.fn(async () => undefined))}
       providers={[codexWithModels()]}
     />);
@@ -601,12 +602,12 @@ describe("Settings composite updates", () => {
       },
     });
     const onUpdate = vi.fn(async () => undefined);
-    render(<SettingsView
+    render(<RoutedSettingsView
       {...settingsProps(onUpdate)}
       providers={[codexWithModels(), provider("claude", "Claude")]}
     />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Devices & integrations" }));
+    openSettingsCategory("Devices & integrations");
     await waitFor(() => expect(getBackendCredentialState).toHaveBeenCalledWith({
       profileId: "discord-release-webhook",
     }));
@@ -666,7 +667,7 @@ describe("Settings composite updates", () => {
         sendDiscordReleaseInfo,
       },
     });
-    render(<SettingsView
+    render(<RoutedSettingsView
       {...settingsProps(vi.fn(async () => undefined))}
       providers={[codexWithModels(), provider("claude", "Claude")]}
       settings={{
@@ -675,7 +676,7 @@ describe("Settings composite updates", () => {
       }}
     />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Devices & integrations" }));
+    openSettingsCategory("Devices & integrations");
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Post release to Discord…" })).not.toHaveAttribute("aria-disabled"));
     fireEvent.click(screen.getByRole("button", { name: "Post release to Discord…" }));
@@ -697,7 +698,7 @@ describe("Settings composite updates", () => {
     });
     const onUpdate = vi.fn(async () => undefined);
     const props = settingsProps(onUpdate);
-    const view = render(<SettingsView {...props} />);
+    const view = render(<RoutedSettingsView {...props} />);
     await openAgents();
     const alias = screen.getAllByLabelText("Account name")[0]!;
     alias.focus();
@@ -705,7 +706,7 @@ describe("Settings composite updates", () => {
     fireEvent.change(alias, { target: { value: "Unsaved Codex name" } });
 
     view.rerender(
-      <SettingsView
+      <RoutedSettingsView
         {...props}
         settings={{
           ...defaultSettings,
@@ -725,7 +726,7 @@ describe("Settings composite updates", () => {
       value: { getPlatform: () => "darwin" },
     });
     const onUpdate = vi.fn(async () => undefined);
-    render(<SettingsView {...settingsProps(onUpdate)} />);
+    render(<RoutedSettingsView {...settingsProps(onUpdate)} />);
 
     await openAgents();
     const codexAlias = screen.getByLabelText("Account name");
@@ -744,7 +745,7 @@ describe("Settings composite updates", () => {
     });
 
     onUpdate.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Keyboard" }));
+    openSettingsCategory("Keyboard");
     fireEvent.change(screen.getByLabelText("Search everything key"), {
       target: { value: "u" },
     });
@@ -769,7 +770,7 @@ describe("Settings composite updates", () => {
     const onUpdate = vi.fn()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue(undefined);
-    render(<SettingsView {...settingsProps(onUpdate)} />);
+    render(<RoutedSettingsView {...settingsProps(onUpdate)} />);
     await openAgents();
     const alias = screen.getAllByLabelText("Account name")[0]!;
 
@@ -796,7 +797,7 @@ describe("Settings composite updates", () => {
     const onUpdate = vi.fn(() => new Promise<void>((_resolve, reject) => {
       rejectSave = reject;
     }));
-    render(<SettingsView {...settingsProps(onUpdate)} />);
+    render(<RoutedSettingsView {...settingsProps(onUpdate)} />);
     await openAgents();
     const alias = screen.getByLabelText("Account name");
 

@@ -4,7 +4,7 @@ import { act, render } from "@testing-library/react";
 import type { AppSnapshot, ConversationShell } from "../../src/shared/contracts";
 import { DEFAULT_COMPLETION_SOUND } from "../../src/shared/completion-sound";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
-import { conversationDeletionPrompt } from "../../src/renderer/src/components/AppLayout";
+import { conversationDeletionPrompt } from "../../src/renderer/src/utils/conversationDeletionPrompt";
 import { tasksNeedingYou } from "../../src/renderer/src/components/sidebar/sidebarTaskCount";
 import { updateEverythingPlan } from "../../src/renderer/src/components/sidebar/updateEverythingPlan";
 import { completionSoundTriggered } from "../../src/renderer/src/hooks/useCompletionSounds";
@@ -244,7 +244,7 @@ describe("WS-A renderer subagent visibility and lineage-aware navigation", () =>
       }],
       conversations: [{ ...subagent, status: "needs-input", attentionKind: "approval" }],
       threadViews: new Map([[subagent.id, { status: "approval" }]]),
-      projectId: "proj-1",
+      projectIds: new Set(["proj-1"]),
       now: Date.now(),
     });
     expect(count).toBe(0);

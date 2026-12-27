@@ -26,11 +26,12 @@ import {
   switchBranch,
 } from "../../git";
 import { RuntimeRequestError } from "../../runtime-errors";
-import { changedFiles, emptyGitStatusSnapshot, gitStatusSnapshot } from "../../runtime-snapshots";
+import { emptyGitStatusSnapshot, gitStatusSnapshot } from "../../runtime-snapshots";
 import { TurnGitArtifactError, type TurnGitArtifactManager } from "../../turn-git-artifacts";
 import type { RuntimeSecureFileBroker } from "../../secure-files";
-import { canonicalDirectoryPath, isContained, repositoryMetadataMarkerIdentity, repositoryRoot, sameFilesystemPath } from "../../git/paths";
+import { canonicalDirectoryPath, repositoryMetadataMarkerIdentity, repositoryRoot, sameFilesystemPath } from "../../git/paths";
 import {
+  changedFiles,
   discoverWorkspaceGitRepositories,
   resolveWorkspaceGitRepository,
   resolveWorkspaceGitRepositoryIdentity,
@@ -58,6 +59,7 @@ import {
   sourceControlMutationInvalidation,
   sourceControlScanAuthorityGeneration,
 } from "./source-control-scan-coordination";
+import { isInsideOrEqual } from "../../../node/path-containment";
 
 export interface SourceControlCommandDependencies {
   store: RuntimeStore;
@@ -105,7 +107,7 @@ export function createSourceControlCommandHandler(
       ? await (async () => {
           const canonicalWorkspace = await canonicalDirectoryPath(workspaceRoot, options);
           const owningRoot = await repositoryRoot(canonicalWorkspace, options);
-          if (!isContained(owningRoot, canonicalWorkspace)) {
+          if (!isInsideOrEqual(owningRoot, canonicalWorkspace)) {
             throw new RuntimeRequestError(
               "The project workspace no longer belongs to its Git repository. Refresh and try again.",
             );

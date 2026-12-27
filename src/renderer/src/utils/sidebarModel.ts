@@ -4,6 +4,7 @@ import {
   selectConversationWorkspaceRun,
   workspaceRunAttentionView,
 } from "../../../shared/attention";
+import { statusKindIsAmbient, type StatusKind } from "../components/status-surface/statusSurfaceModel";
 import { EN_COLLATOR, compareIsoTextDesc as compareTextDesc } from "./fastCompare";
 
 export type SidebarThreadStatus = "working" | "waiting" | "approval" | "input" | "failed" | "limited" | "completed" | "idle";
@@ -21,15 +22,9 @@ export interface SidebarThreadView {
   settled: boolean;
 }
 
-export type SidebarWorkSectionId = "recent" | "yesterday" | "earlier" | "done" | "snoozed"
-  | "no-project" | "no-project-done" | "no-project-snoozed" | "working";
+export type SidebarWorkSectionId = "needs-you" | "idle" | "working" | "snoozed" | "done";
 
-export interface SidebarWorkSection {
-  id: SidebarWorkSectionId;
-  label: string;
-  threads: SidebarThreadView[];
-  totalCount?: number;
-}
+export type WorkSignal = "approval" | "input" | "failed" | "limited" | "working" | "waiting" | "unread";
 
 export function hasUnreadCompletion(conversation: Conversation, activeConversationId: string | null): boolean {
   if (!conversation.completedAt || conversation.id === activeConversationId) return false;
@@ -142,15 +137,49 @@ const statusPriority: Record<SidebarThreadStatus, number> = {
   failed: 3,
   limited: 3,
   completed: 4,
-  idle: 5,
+  idle: 4,
 };
 
-export function isWorkingLikeStatus(status: SidebarThreadStatus): boolean {
-  return statusPriority[status] === statusPriority.working;
+export const SIGNAL_URGENCY: readonly WorkSignal[] = [
+  "approval", "input", "failed", "limited", "unread", "working", "waiting",
+];
+
+export function workSignal(
+  { needsAttention, status, unread }: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">,
+): WorkSignal | null {
+  if (status === "approval" || status === "input" || status === "working" || status === "waiting") return status;
+  if (needsAttention && (status === "failed" || status === "limited")) return status;
+  return unread ? "unread" : null;
 }
 
-export function belongsInWorkingShelf({ hidden, needsAttention, status }: SidebarThreadView): boolean {
-  return !hidden && !needsAttention && isWorkingLikeStatus(status);
+const SIGNAL_STATUS_KIND: Partial<Record<WorkSignal, StatusKind>> = {
+  approval: "approval",
+  input: "question",
+  limited: "limit",
+  working: "working",
+  waiting: "working",
+};
+
+export function isWorkingSignal(signal: WorkSignal | null): boolean {
+  const kind = signal === null ? undefined : SIGNAL_STATUS_KIND[signal];
+  return kind !== undefined && statusKindIsAmbient(kind);
+}
+
+export function asksYou({ status }: Pick<SidebarThreadView, "status">): boolean {
+  return status === "approval" || status === "input";
+}
+
+export function needsYou(view: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">): boolean {
+  const signal = workSignal(view);
+  return signal !== null && !isWorkingSignal(signal);
+}
+
+export function mostUrgentSignal(
+  views: Iterable<Pick<SidebarThreadView, "needsAttention" | "status" | "unread">>,
+): WorkSignal | null {
+  const shown = new Set<WorkSignal | null>();
+  for (const view of views) shown.add(workSignal(view));
+  return SIGNAL_URGENCY.find((signal) => shown.has(signal)) ?? null;
 }
 
 export function sortActivityThreads(
@@ -190,107 +219,6 @@ export function sortSidebarThreadViews(
       )
       || EN_COLLATOR.compare(a.conversation.id, b.conversation.id)
     ));
-}
-
-function localCalendarDayStart(value: number | string): number {
-  const date = new Date(value);
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  ).getTime();
-}
-
-export function groupWorkThreads(
-  threads: readonly SidebarThreadView[],
-  now = Date.now(),
-  scratchProjectIds: ReadonlySet<string> = new Set(),
-  options: { workingShelf?: boolean } = {},
-): SidebarWorkSection[] {
-  if (options.workingShelf) {
-    return [
-      ...groupWorkThreads(threads.filter((thread) => !belongsInWorkingShelf(thread)), now, scratchProjectIds),
-      { id: "working", label: "Working", threads: threads.filter(belongsInWorkingShelf) },
-    ];
-  }
-  if (scratchProjectIds.size > 0) {
-    const scratch = groupWorkThreads(threads.filter(({ conversation }) => (
-      scratchProjectIds.has(conversation.projectId)
-    )), now);
-    const projects = groupWorkThreads(threads.filter(({ conversation }) => (
-      !scratchProjectIds.has(conversation.projectId)
-    )), now);
-    const totalCount = scratch.reduce((total, section) => total + section.threads.length, 0);
-    if (totalCount === 0) return projects;
-    return [...projects, {
-      id: "no-project",
-      label: "No project",
-      totalCount,
-      threads: scratch.filter(({ id }) => id !== "done" && id !== "snoozed")
-        .flatMap(({ threads }) => threads),
-    }, ...scratch.filter(({ id }) => id === "done" || id === "snoozed")
-      .map((section): SidebarWorkSection => ({
-        ...section,
-        id: section.id === "done" ? "no-project-done" : "no-project-snoozed",
-      }))];
-  }
-  const isOrdinarilySnoozed = ({
-    conversation,
-    needsAttention,
-    status,
-  }: SidebarThreadView) => Boolean(
-    conversation.snoozedUntil
-    && Date.parse(conversation.snoozedUntil) > now
-    && !needsAttention
-    && !isWorkingLikeStatus(status)
-  );
-  const currentDay = localCalendarDayStart(now);
-  const recent: SidebarThreadView[] = [];
-  const yesterday: SidebarThreadView[] = [];
-  const earlier: SidebarThreadView[] = [];
-  const done: SidebarThreadView[] = [];
-  const snoozed: SidebarThreadView[] = [];
-  for (const thread of threads) {
-    if (isOrdinarilySnoozed(thread)) snoozed.push(thread);
-    else if (thread.hidden) continue;
-    else if (thread.settled) done.push(thread);
-    else if (thread.needsAttention || isWorkingLikeStatus(thread.status)) recent.push(thread);
-    else {
-      const offset = Math.round(
-        (currentDay - localCalendarDayStart(thread.conversation.updatedAt)) / 86_400_000,
-      );
-      if (offset <= 0) recent.push(thread);
-      else if (offset === 1) yesterday.push(thread);
-      else earlier.push(thread);
-    }
-  }
-  return [
-    {
-      id: "recent",
-      label: "Recent",
-      threads: recent,
-    },
-    {
-      id: "yesterday",
-      label: "Yesterday",
-      threads: yesterday,
-    },
-    {
-      id: "earlier",
-      label: "Earlier",
-      threads: earlier,
-    },
-    {
-      id: "done",
-      label: "Settled",
-      threads: done,
-    },
-    {
-      id: "snoozed",
-      label: "Snoozed",
-      threads: snoozed,
-    },
-  ];
 }
 
 export type SidebarNavigationKey = "ArrowDown" | "ArrowUp" | "Home" | "End";

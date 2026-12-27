@@ -39,6 +39,7 @@ export function observeAnchorInput({ action, expectedValue = "" }: AnchorInputCo
     const textarea = document.querySelector<HTMLTextAreaElement>(selector);
     const send = composer?.querySelector<HTMLButtonElement>('[aria-label="Send message"]');
     const readiness = composer?.querySelector<HTMLElement>(".provider-readiness");
+    const checking = Boolean(composer?.parentElement?.querySelector("[data-route-check]"));
     return {
       atMs: Math.round(performance.now()),
       textareaPresent: Boolean(textarea),
@@ -55,8 +56,8 @@ export function observeAnchorInput({ action, expectedValue = "" }: AnchorInputCo
       sendPresent: Boolean(send),
       sendDisabled: send?.disabled ?? null,
       sendBusy: boolean(send?.getAttribute("aria-busy")),
-      readinessPresent: Boolean(readiness),
-      readinessTransient: boolean(readiness?.dataset.transient),
+      readinessPresent: checking || Boolean(readiness),
+      readinessTransient: checking ? true : readiness ? false : null,
       routeRepair: code(readiness?.dataset.routeRepair,
         ["none", "install", "connect", "add-key", "configure", "probe", "refresh"]),
       connection: code(document.querySelector<HTMLElement>(".app-shell")?.dataset.connectionStatus,

@@ -16,6 +16,7 @@ import {
   type ScheduledTaskRunStatus,
   type ScheduledTaskRunTrigger,
 } from "../../shared/scheduled-tasks";
+import { parseJson } from "./codecs";
 
 interface ScheduledTaskRow {
   id: string;
@@ -84,14 +85,6 @@ const RUN_COLUMNS = `
   id, task_id, claim_key, trigger, scheduled_for, state, conversation_id,
   turn_id, queue_item_id, error, claimed_at, finished_at
 `;
-
-function parseJson(value: string): unknown {
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return undefined;
-  }
-}
 
 function sqliteErrorCode(error: unknown): string | null {
   if (typeof error !== "object" || error === null) return null;

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { CircleDashed, MessageCircle, ShieldQuestion } from "lucide-react";
 import type { DelegatedTaskSummary } from "@shared/orchestration-delegation";
-import { delegationTaskRows } from "./delegation-model";
+import { delegationTaskRows } from "./delegation-task-rows";
 import { useDelegationSurface } from "./delegation-surface";
 import { useDelegatedAgentOpenerContext } from "./delegated-agent-opener";
 import { delegatedAgentClickIntent } from "./delegated-agent-open-target";

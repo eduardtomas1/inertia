@@ -4,7 +4,6 @@ import {
   type ContextCompaction,
   type ContextCompactionTrigger,
 } from "@shared/context-compaction";
-import type { ResponseTimelineItem } from "../../utils/responseTimeline";
 import { usePhaseLockedAnimations } from "../../hooks/usePhaseLockedAnimations";
 import "./ContextCompactionRow.css";
 
@@ -16,7 +15,6 @@ const AUTOMATIC_TITLES: Partial<Record<ContextCompactionTrigger, string>> = {
   idle: COMPACTED_WHILE_IDLE,
 };
 const COMPACTING_CONTEXT = "Compacting context";
-const COMPACTING_BEFORE_SENDING = "Compacting before sending";
 const BEFORE_TOKENS = /^Before: (\d+) tokens$/mu;
 const AFTER_TOKENS = /^After: (\d+) tokens$/mu;
 
@@ -94,30 +92,6 @@ export function ContextCompactionActivityMarker({
           })}
       elapsed={live ? elapsed : undefined}
     />
-  );
-}
-
-export function PendingContextCompaction({
-  since,
-  trigger = "manual",
-  items,
-  elapsed,
-}: {
-  since: string;
-  trigger?: ContextCompactionTrigger | null;
-  items: readonly ResponseTimelineItem[];
-  elapsed: React.ReactNode;
-}): React.JSX.Element | null {
-  const started = Date.parse(since);
-  if (items.some((item) => item.kind === "compaction"
-    && Date.parse(item.message.createdAt) >= started)) return null;
-  return (
-    <div className="context-compaction-row" data-compaction-pending="" data-compaction-trigger={trigger ?? "manual"}>
-      <ContextCompactionMarker
-        label={trigger === "on-return" ? COMPACTING_BEFORE_SENDING : COMPACTING_CONTEXT}
-        elapsed={elapsed}
-      />
-    </div>
   );
 }
 

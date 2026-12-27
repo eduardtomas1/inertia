@@ -2,7 +2,7 @@ import { fireEvent, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ResponseTimeline } from "../../src/renderer/src/components/ResponseTimeline";
-import { FollowUpRow } from "../../src/renderer/src/components/response-timeline/activity";
+import { FollowUpRow } from "../../src/renderer/src/components/response-timeline/agentMessageRows";
 import type { AgentTurn, ChatMessage } from "../../src/shared/contracts";
 import { providerNativeBackendProfile } from "../../src/shared/model-routing";
 import { readSourceText } from "../helpers/source-text";
@@ -109,7 +109,6 @@ function timeline(
     showChangedFileSummaries={false}
     checkpointRestoreDisabled
     providerIdentityLabels={providerIdentityLabels}
-    onRespondToApproval={async () => undefined}
     onRespondToInput={async () => undefined}
     onRevertCheckpoint={() => undefined}
     onOpenTurnDiff={() => undefined}
@@ -403,7 +402,6 @@ describe("quiet turn chrome", () => {
       autoCollapseWorkLog
       showChangedFileSummaries={false}
       checkpointRestoreDisabled
-      onRespondToApproval={async () => undefined}
       onRespondToInput={async () => undefined}
       onRevertCheckpoint={() => undefined}
       onOpenTurnDiff={() => undefined}

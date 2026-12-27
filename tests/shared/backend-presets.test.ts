@@ -52,9 +52,9 @@ describe("backend preset catalogue", () => {
     );
     expect(Object.keys(ANTHROPIC_API_KEY_TIER_MODEL_IDS)).toEqual([...CLAUDE_INTERNAL_TIER_IDS]);
     expect(preset.defaultModels).toEqual([
-      { id: "claude-fable-5-1", displayName: "Claude Fable 5.1" },
-      { id: "claude-opus-5-5", displayName: "Claude Opus 5.5" },
-      { id: "claude-sonnet-5-5", displayName: "Claude Sonnet 5.5" },
+      { id: "claude-fable-5-2", displayName: "Claude Fable 5.2" },
+      { id: "claude-opus-5-6", displayName: "Claude Opus 5.6" },
+      { id: "claude-sonnet-5-6", displayName: "Claude Sonnet 5.6" },
       { id: "claude-haiku-5-5", displayName: "Claude Haiku 5.5" },
     ]);
   });
@@ -67,7 +67,10 @@ describe("backend preset catalogue", () => {
       baseUrl: "https://api.openai.com/v1",
       displayName: "OpenAI API key",
       providerId: "codex",
-      defaultModels: [{ id: "gpt-6.1-sol", displayName: "GPT-6.1 Sol" }],
+      defaultModels: [
+        { id: "gpt-6.2-sol", displayName: "GPT-6.2 Sol" },
+        { id: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" },
+      ],
     });
   });
 

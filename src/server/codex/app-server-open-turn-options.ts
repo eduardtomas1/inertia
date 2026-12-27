@@ -11,7 +11,7 @@ export interface OpenCodexTurnOptions {
   request: (
     method: string,
     params: JsonObject,
-    onResponseFrame?: (result?: JsonObject) => void,
+    onResponseFrame?: (result: JsonObject | null) => void,
     recordFailure?: CodexRequestFailureRecording,
   ) => Promise<JsonObject>;
   notify: (method: string, params?: JsonObject) => void;

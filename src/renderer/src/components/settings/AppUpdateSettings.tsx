@@ -3,6 +3,8 @@ import { Download, RefreshCw } from "lucide-react";
 import type { AppUpdateStatus } from "@shared/desktop";
 import { INERTIA_VERSION } from "@shared/version";
 import { useLoadedSurface } from "../../hooks/useLoadedSurface";
+import { failedNotice } from "../surfaceFailure";
+import { openWhatsNew } from "../../utils/whatsNew";
 import { loadCanaryRollbackSetting } from "../settingsSectionLoaders";
 import { SettingActionRow, SettingsGroup } from "./SettingsLayout";
 import { useSettingAction } from "./useSettingAction";
@@ -30,7 +32,7 @@ export function AppUpdateSettings({
 }: AppUpdateSettingsProps): React.JSX.Element {
   const action = useSettingAction();
   const isCanary = appUpdateStatus?.channel === "canary";
-  const CanaryRollbackSetting = useLoadedSurface(loadCanaryRollbackSetting, isCanary);
+  const CanaryRollbackSetting = useLoadedSurface(loadCanaryRollbackSetting, isCanary, failedNotice("Canary rollback"));
   const checking = action.pending === "check" || checkingAppUpdate;
   const checkBlocked = checking || BUSY_UPDATE_STATES.includes(appUpdateStatus?.state ?? "");
   const runUpdateAction = (operation: () => Promise<void>, failure: string): void => {
@@ -49,6 +51,7 @@ export function AppUpdateSettings({
         notice={action.notice}
         actions={(
           <>
+            <button type="button" className="secondary-button" onClick={openWhatsNew}>What’s new</button>
             {appUpdateStatus?.state === "available" && (
               <button type="button" className="secondary-button" onClick={() => runUpdateAction(onOpenAppRelease, "The release page could not be opened.")}><Download size={14} aria-hidden="true" />View release</button>
             )}

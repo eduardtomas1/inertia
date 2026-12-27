@@ -33,21 +33,6 @@
   color: var(--text-muted);
 }
 
-.pending-input-notice.detached-chat-context-handoff {
-  width: 100%;
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 8px 8px 8px 12px;
-  border-width: 0 0 1px;
-  border-radius: 0;
-}
-
-.pending-input-notice.detached-chat-context-handoff > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
 .detached-chat-error {
   display: flex;
   min-width: 0;

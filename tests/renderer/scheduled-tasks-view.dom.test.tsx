@@ -17,12 +17,14 @@ import {
   conversation,
   conversationId,
   firstProjectId,
+  firstProjectScope,
   ok,
   secondProjectId,
   sent,
   snapshot,
   stamp,
 } from "./tasks-fixtures";
+import { allProjectsScope } from "./work-scope-fixtures";
 
 const taskOneId = "10000000-0000-4000-8000-000000000001";
 const taskTwoId = "20000000-0000-4000-8000-000000000002";
@@ -144,7 +146,7 @@ function mountView(
   const props: ScheduledTasksViewProps = {
     snapshot: defaultSnapshot,
     status: "online",
-    projectScopeId: null,
+    scope: allProjectsScope,
     refreshNonce: 0,
     request,
     onOpenConversation,
@@ -168,7 +170,7 @@ describe("ScheduledTasksView", () => {
   it("loads and renders scheduled tasks from scheduled-task.list", async () => {
     const { request, onOpenConversation } = mountView([
       { task: makeTask(), recentRuns: [makeRun()] },
-    ], { projectScopeId: firstProjectId });
+    ], { scope: firstProjectScope });
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Morning repo check" })).toBeVisible();
@@ -424,7 +426,7 @@ describe("ScheduledTasksView", () => {
       <ScheduledTasksView
         snapshot={defaultSnapshot}
         status="offline"
-        projectScopeId={null}
+        scope={allProjectsScope}
         refreshNonce={0}
         request={request}
         onOpenConversation={vi.fn()}
@@ -578,7 +580,7 @@ describe("ScheduledTasksView", () => {
       <ScheduledTasksView
         snapshot={initialSnapshot}
         status="online"
-        projectScopeId={null}
+        scope={allProjectsScope}
         refreshNonce={0}
         request={request as never}
         onOpenConversation={onOpenConversation}
@@ -607,7 +609,7 @@ describe("ScheduledTasksView", () => {
           conversations: [...initialSnapshot.conversations, createdConversation],
         }}
         status="online"
-        projectScopeId={null}
+        scope={allProjectsScope}
         refreshNonce={0}
         request={request as never}
         onOpenConversation={onOpenConversation}

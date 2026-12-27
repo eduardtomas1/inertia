@@ -282,15 +282,18 @@ jobs:
           packages: binutils linux-libc-dev musl-tools=1.2.4-2
 
       - name: Install locked dependencies
+        id: dependencies
         uses: ./.github/actions/install-dependencies
 
       - name: Run core suite with all-source coverage baselines
         run: npm run test:coverage
 
       - name: Audit production dependencies
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: npm audit --omit=dev --audit-level=moderate
 
       - name: Audit all dependencies, including the shipped Electron runtime
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: npm run check:dependency-audit
 
       - name: Keep core failure diagnostics
@@ -342,6 +345,7 @@ jobs:
         run: npm run build:packaged
 
       - name: Prepare Electron end-to-end binary
+        id: electron
         run: node scripts/ci/prepare-electron-binary.mjs
 
       - name: Run compact Electron/core bridge smoke under Xvfb
@@ -357,10 +361,11 @@ jobs:
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=display-sensitive --output=test-results/display-sensitive
 
       - name: Run renderer isolated interaction under Xvfb
-        if: needs.classify.outputs.renderer == 'true'
+        if: ${{ !cancelled() && steps.electron.outcome == 'success' && needs.classify.outputs.renderer == 'true' }}
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=isolated --output=test-results/isolated
 
       - name: Run destructive runtime-recovery Electron sentinels under Xvfb
+        if: ${{ !cancelled() && steps.electron.outcome == 'success' }}
         run: xvfb-run --auto-servernum -s "-screen 0 1280x1024x24 -noreset" -e "$RUNNER_TEMP/xvfb.log" npm exec -- playwright test --project=runtime-recovery --output=test-results/runtime-recovery
 
       - name: Keep Linux sentinel failure diagnostics
@@ -801,7 +806,7 @@ jobs:
             test-results
             coverage/coverage-summary.json
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep Xvfb server log
         if: failure() && runner.os == 'Linux'
@@ -810,7 +815,7 @@ jobs:
           name: ci-xvfb-log-${{ matrix.artifact }}
           path: ${{ runner.temp }}/xvfb.log
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep cross-platform performance evidence
         if: always() && (needs.classify.outputs.benchmarks == 'true')
@@ -943,7 +948,7 @@ jobs:
           name: ci-test-results-electron-${{ matrix.evidence_artifact }}
           path: test-results
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep Xvfb server log
         if: failure() && runner.os == 'Linux'
@@ -952,7 +957,7 @@ jobs:
           name: ci-xvfb-log-electron-${{ matrix.evidence_artifact }}
           path: ${{ runner.temp }}/xvfb.log
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
       - name: Keep desktop performance evidence
         if: always() && (needs.classify.outputs.benchmarks == 'true') && matrix.artifact == 'linux-x64' && matrix.phase == 'isolated'
@@ -1012,7 +1017,7 @@ jobs:
           name: ci-test-results-windows-unit-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 30 || 7 }}
 
   macos-arm64-unit:
     name: macOS arm64 unit tests (${{ matrix.shard }}/2)
@@ -1126,6 +1131,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
+      checks: read
       contents: read
       issues: write
     steps:

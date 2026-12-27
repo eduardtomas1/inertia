@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { threadUsage as usage } from "../helpers/usage-limits";
 import type {
   ProviderMetadataFieldState,
   ProviderRateLimit,
@@ -16,12 +17,13 @@ import {
   usageQuotaSourceForSelection,
 } from "../../src/renderer/src/utils/usageDisplay";
 import {
-  CONTEXT_NEAR_LIMIT_REMAINING_PERCENT,
-  contextRingState,
   contextTriggerSummary,
-  displayPercent,
   UsageIndicator,
 } from "../../src/renderer/src/components/UsageIndicator";
+import {
+  CONTEXT_NEAR_LIMIT_REMAINING_PERCENT,
+  contextRingState,
+} from "../../src/renderer/src/components/usage/ContextRing";
 
 const freshState: ProviderMetadataFieldState = {
   freshness: "fresh",
@@ -30,25 +32,6 @@ const freshState: ProviderMetadataFieldState = {
   lastAttemptedAt: "2026-07-22T10:00:00.000Z",
   refreshing: false,
 };
-
-function usage(update: Partial<ThreadUsageSnapshot> = {}): ThreadUsageSnapshot {
-  return {
-    conversationId: "conversation",
-    turnId: null,
-    usedTokens: 50,
-    totalProcessedTokens: 500,
-    totalProcessedScope: "thread",
-    maxTokens: 100,
-    inputTokens: 40,
-    cachedInputTokens: 10,
-    cacheWriteInputTokens: null,
-    outputTokens: 10,
-    reasoningOutputTokens: 2,
-    compactsAutomatically: null,
-    updatedAt: "2026-07-22T10:00:00.000Z",
-    ...update,
-  };
-}
 
 function render(
   snapshot: ThreadUsageSnapshot | null,
@@ -341,9 +324,6 @@ describe("UsageIndicator", () => {
       freshState,
     );
 
-    expect(displayPercent(-30)).toBe(0);
-    expect(displayPercent(130)).toBe(100);
-    expect(displayPercent(Number.NaN)).toBeNull();
     expect(html).toContain('<span class="limit-row-label">Five hour</span>');
     expect(html).toContain('<span class="limit-row-label">Weekly</span>');
     expect(html).toContain("75% left");

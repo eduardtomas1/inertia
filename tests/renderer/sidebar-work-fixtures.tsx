@@ -1,11 +1,18 @@
-import { render } from "@testing-library/react";
-import { Profiler } from "react";
+import { render, screen } from "@testing-library/react";
+import { Profiler, useMemo } from "react";
 import { vi } from "vitest";
 
 import { Sidebar } from "../../src/renderer/src/components/Sidebar";
+import {
+  SidebarGroupActionsContext,
+  SidebarGroupActionsProvider,
+  SidebarGroupConversationsContext,
+  type SidebarGroupActions,
+} from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import { SidebarProfilesContext } from "../../src/renderer/src/components/sidebar/SidebarProfiles";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
-import { useProjectScope } from "../../src/renderer/src/hooks/useProjectScope";
-import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
+import type { ProfileActions } from "../../src/renderer/src/components/sidebar/profilePresentation";
+import { WORK_SCOPE_STORAGE_KEY, useWorkScope } from "../../src/renderer/src/hooks/useWorkScope";
 import type {
   AppSnapshot,
   ConversationShell,
@@ -14,6 +21,15 @@ import type {
 } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
+import type { ProjectProfile } from "../../src/shared/project-profiles";
+
+const NO_PROFILE_ACTIONS: ProfileActions = {
+  create: vi.fn(() => Promise.resolve()),
+  update: vi.fn(),
+  setProject: vi.fn(() => Promise.resolve()),
+  move: vi.fn(),
+  remove: vi.fn(),
+};
 
 export const SIDEBAR_WORK_SECTIONS_STORAGE_KEY = "inertia:sidebar:work-sections:v1";
 
@@ -113,11 +129,24 @@ export function dismissedRun(conversation: ConversationShell): WorkspaceRun {
 
 export function ScopedSidebar({
   collapsed = false,
+  platform = "linux",
+  profileActions = NO_PROFILE_ACTIONS,
   ...props
-}: Omit<SidebarProps, "projectScopeId" | "onProjectScopeChange"> & { collapsed?: boolean }) {
-  const [projectScopeId, setProjectScopeId] = useProjectScope(props.snapshot);
-  return collapsed ? null : <Sidebar {...props} projectScopeId={projectScopeId} onProjectScopeChange={setProjectScopeId} />;
+}: SidebarProps & { collapsed?: boolean; platform?: string; profileActions?: ProfileActions }) {
+  const workScope = useWorkScope(props.snapshot, props.snapshot?.activeProjectId ?? null, profileActions.setProject);
+  const confirmDelete = props.snapshot?.settings.confirmDestructiveActions ?? true;
+  const profiles = useMemo(
+    () => ({ platform, workScope, actions: profileActions, confirmDelete }),
+    [confirmDelete, platform, profileActions, workScope],
+  );
+  return (
+    <SidebarProfilesContext.Provider value={profiles}>
+      {collapsed ? null : <Sidebar {...props} />}
+    </SidebarProfilesContext.Provider>
+  );
 }
+
+type GroupRun = Parameters<typeof SidebarGroupActionsProvider>[0]["run"];
 
 export function renderSidebar(
   conversations: ConversationShell[],
@@ -131,11 +160,15 @@ export function renderSidebar(
     view?: "workspace" | "settings" | "tasks" | "schedules" | "library" | "home";
     tasksShortcut?: string;
     settingsShortcut?: string;
-    workingShelf?: boolean;
+    groupActions?: SidebarGroupActions;
+    groupRun?: GroupRun;
     onRender?: () => void;
+    projectProfiles?: ProjectProfile[];
+    profileActions?: ProfileActions;
+    platform?: string;
   } = {},
 ) {
-  if (options.workingShelf !== undefined) setWorkingShelfEnabled(options.workingShelf);
+  window.localStorage.removeItem(WORK_SCOPE_STORAGE_KEY);
   const onSnoozeConversation = vi.fn();
   const onOpenDailyWork = vi.fn();
   const onClose = vi.fn();
@@ -168,6 +201,7 @@ export function renderSidebar(
     onArchiveConversation: vi.fn(),
     onSettleConversation: vi.fn(),
     onRestoreConversation: vi.fn(),
+    onRestoreSettledState: vi.fn(),
     onUnarchiveConversation: vi.fn(),
     onDeleteConversation: vi.fn(),
     onAcknowledgeRun: vi.fn(),
@@ -178,16 +212,43 @@ export function renderSidebar(
     onSetProjectGitRepositoryLimit: vi.fn(),
     onRemoveProject: vi.fn(),
   };
-  const initialSnapshot = snapshot(conversations, runs, options.projects);
+  const profileProps = {
+    ...(options.profileActions ? { profileActions: options.profileActions } : {}),
+    ...(options.platform ? { platform: options.platform } : {}),
+  };
+  const initialSnapshot: AppSnapshot = {
+    ...snapshot(conversations, runs, options.projects),
+    ...(options.projectProfiles ? { projectProfiles: options.projectProfiles } : {}),
+  };
   const onRender = options.onRender ?? (() => undefined);
-  const view = render(
-    <Profiler id="sidebar" onRender={onRender}>
-      <ScopedSidebar
-        snapshot={initialSnapshot}
-        {...sidebarProps}
-      />
-    </Profiler>,
-  );
+  const onCreateGroupChat = vi.fn();
+  const { groupRun } = options;
+  const tree = (current: AppSnapshot, collapsed: boolean): React.JSX.Element => {
+    const sidebar = (
+      <Profiler id="sidebar" onRender={onRender}>
+        <ScopedSidebar snapshot={current} collapsed={collapsed} {...sidebarProps} {...profileProps} />
+      </Profiler>
+    );
+    if (groupRun) {
+      return (
+        <SidebarGroupActionsProvider snapshot={current} run={groupRun} createConversation={onCreateGroupChat}>
+          {sidebar}
+        </SidebarGroupActionsProvider>
+      );
+    }
+    return options.groupActions ? (
+      <SidebarGroupConversationsContext.Provider value={current.conversations}>
+        {sidebar}
+      </SidebarGroupConversationsContext.Provider>
+    ) : sidebar;
+  };
+  const view = render(tree(initialSnapshot, false), groupRun ? undefined : {
+    wrapper: ({ children }) => (
+      <SidebarGroupActionsContext.Provider value={options.groupActions ?? null}>
+        {children}
+      </SidebarGroupActionsContext.Provider>
+    ),
+  });
   return {
     props: sidebarProps,
     onCreateConversation: sidebarProps.onCreateConversation,
@@ -199,15 +260,16 @@ export function renderSidebar(
     onOpenDailyWork,
     onClose,
     onViewChange,
+    onCreateGroupChat,
     rerenderSnapshot(nextSnapshot: AppSnapshot, collapsed = false) {
-      view.rerender(
-        <Profiler id="sidebar" onRender={onRender}>
-          <ScopedSidebar snapshot={nextSnapshot} collapsed={collapsed} {...sidebarProps} />
-        </Profiler>,
-      );
+      view.rerender(tree(nextSnapshot, collapsed));
     },
     ...view,
   };
+}
+
+export function searchField(): HTMLElement {
+  return screen.getByRole("searchbox", { name: "Search projects and conversations" });
 }
 
 export function runningRun(conversation: ConversationShell): WorkspaceRun {

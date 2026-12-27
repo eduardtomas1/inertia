@@ -4,11 +4,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
 import type { SidebarProps } from "../../src/renderer/src/components/sidebar/SidebarProps";
-import { setWorkingShelfEnabled } from "../../src/renderer/src/components/sidebar/sidebarPreferences";
 import {
   conversation,
+  searchField,
   renderSidebar,
-  runningRun,
   ScopedSidebar,
   SIDEBAR_WORK_SECTIONS_STORAGE_KEY,
   snapshot,
@@ -20,7 +19,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.removeItem(SIDEBAR_WORK_SECTIONS_STORAGE_KEY);
-  setWorkingShelfEnabled(true);
 });
 
 describe("sidebar undo", () => {
@@ -37,15 +35,15 @@ describe("sidebar undo", () => {
     const undo = within(notice).getByRole("button", { name: "Undo settled Undo me" });
     expect(undo).toHaveAttribute("aria-keyshortcuts", "Control+Z");
     fireEvent.click(undo);
-    expect(view.props.onRestoreConversation).toHaveBeenCalledExactlyOnceWith(row);
+    expect(view.props.onRestoreSettledState).toHaveBeenCalledExactlyOnceWith(row);
     expect(notice).toBeEmptyDOMElement();
 
     fireEvent.click(screen.getByRole("button", { name: "Settle Undo me" }));
-    const search = screen.getByRole("searchbox");
+    const search = searchField();
     fireEvent.keyDown(search, { key: "z", ctrlKey: true });
-    expect(view.props.onRestoreConversation).toHaveBeenCalledTimes(1);
+    expect(view.props.onRestoreSettledState).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    expect(view.props.onRestoreConversation).toHaveBeenCalledTimes(2);
+    expect(view.props.onRestoreSettledState).toHaveBeenCalledTimes(2);
     expect(notice).toBeEmptyDOMElement();
 
     fireEvent.click(screen.getByRole("button", { name: "Snooze Undo me" }));
@@ -76,7 +74,7 @@ describe("sidebar undo", () => {
     act(() => { vi.advanceTimersByTime(1); });
     expect(notice).toBeEmptyDOMElement();
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    expect(view.props.onRestoreConversation).not.toHaveBeenCalled();
+    expect(view.props.onRestoreSettledState).not.toHaveBeenCalled();
   });
 
   it("holds the Undo notice while the pointer or focus is on it", () => {
@@ -110,7 +108,7 @@ describe("sidebar undo", () => {
     try {
       fireEvent.keyDown(host.querySelector(".xterm-screen")!, { key: "z", ctrlKey: true });
       fireEvent.keyDown(host.querySelector("[contenteditable] span")!, { key: "z", ctrlKey: true });
-      expect(view.props.onRestoreConversation).not.toHaveBeenCalled();
+      expect(view.props.onRestoreSettledState).not.toHaveBeenCalled();
       const dialog = document.createElement("div");
       dialog.setAttribute("role", "dialog");
       dialog.setAttribute("aria-modal", "true");
@@ -118,10 +116,10 @@ describe("sidebar undo", () => {
       host.append(dialog);
       fireEvent.keyDown(dialog.querySelector("button")!, { key: "z", ctrlKey: true });
       fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-      expect(view.props.onRestoreConversation).not.toHaveBeenCalled();
+      expect(view.props.onRestoreSettledState).not.toHaveBeenCalled();
       dialog.remove();
       fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-      expect(view.props.onRestoreConversation).toHaveBeenCalledExactlyOnceWith(row);
+      expect(view.props.onRestoreSettledState).toHaveBeenCalledExactlyOnceWith(row);
     } finally {
       host.remove();
     }
@@ -141,7 +139,7 @@ describe("sidebar undo", () => {
     rerender({ concealed: true });
     expect(notice).toBeEmptyDOMElement();
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    expect(view.props.onRestoreConversation).not.toHaveBeenCalled();
+    expect(view.props.onRestoreSettledState).not.toHaveBeenCalled();
 
     rerender({ concealed: false });
     fireEvent.click(screen.getByRole("button", { name: "Settle Leave me" }));
@@ -149,7 +147,7 @@ describe("sidebar undo", () => {
     rerender({ view: "settings" });
     expect(notice).toBeEmptyDOMElement();
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    expect(view.props.onRestoreConversation).not.toHaveBeenCalled();
+    expect(view.props.onRestoreSettledState).not.toHaveBeenCalled();
   });
 
   it("drops the undo once the chat changes again after the action landed", () => {
@@ -163,7 +161,7 @@ describe("sidebar undo", () => {
     view.rerenderSnapshot(snapshot([{ ...row, settledAt: null }]));
     expect(notice).toBeEmptyDOMElement();
     fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-    expect(view.props.onRestoreConversation).not.toHaveBeenCalled();
+    expect(view.props.onRestoreSettledState).not.toHaveBeenCalled();
   });
 
   it("moves focus to the restored row after Undo", () => {
@@ -175,22 +173,7 @@ describe("sidebar undo", () => {
       .getByRole("button", { name: "Undo settled Focus me" });
     undo.focus();
     fireEvent.click(undo);
-    expect(view.props.onRestoreConversation).toHaveBeenCalledExactlyOnceWith(row);
+    expect(view.props.onRestoreSettledState).toHaveBeenCalledExactlyOnceWith(row);
     expect(screen.getByRole("button", { name: /^Focus me,/u })).toHaveFocus();
-  });
-
-  it("restores the expanded Working shelf after the sidebar remounts", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 7, 11, 12));
-    const open = conversation("open-run", "Open running chat", new Date(2026, 7, 11, 11), { status: "running" });
-    const background = conversation("bg-run", "Background running chat", new Date(2026, 7, 11, 10), { status: "running" });
-    const runs = [runningRun(open), runningRun(background)];
-    const first = renderSidebar([open, background], vi.fn(), runs);
-    fireEvent.click(screen.getByRole("button", { name: "Working 2" }));
-    expect(screen.getByRole("button", { name: "Working 2" })).toHaveAttribute("aria-expanded", "true");
-    first.unmount();
-    renderSidebar([open, background], vi.fn(), runs);
-    expect(screen.getByRole("button", { name: "Working 2" })).toHaveAttribute("aria-expanded", "true");
-    expect(within(screen.getByRole("list", { name: "Working" })).getByText("Background running chat")).toBeInTheDocument();
   });
 });

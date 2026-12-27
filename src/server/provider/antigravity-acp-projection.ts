@@ -3,7 +3,6 @@ import type {
   RequestPermissionRequest,
   SessionConfigOption,
   ToolCallStatus,
-  Usage,
 } from "@agentclientprotocol/sdk/unstable";
 
 import { clipCodeUnits } from "../../shared/code-units";
@@ -16,6 +15,7 @@ import {
 } from "./approval-display";
 import { INERTIA_HOST_MCP_NAME } from "./host-tool-mcp-config";
 import type { AgentInputRequest, AgentPlanStep } from "./interactions";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
 const MAX_SESSION_TITLE_CHARS = 240;
@@ -32,11 +32,6 @@ const EFFORT_LABELS: Readonly<Record<string, string>> = {
   xhigh: "Extra high",
   max: "Max",
 };
-
-export interface AntigravityContextUsage {
-  usedTokens: number | null;
-  maxTokens: number | null;
-}
 
 interface AntigravityInitializeCapabilities {
   supportsImages: boolean;
@@ -156,14 +151,14 @@ export function validateAntigravityInitialize(
       `The selected executable exposed ACP as '${bounded(initialized.agentInfo?.name ?? "unknown")}', not Antigravity.`,
     );
   }
-  const capabilities = objectValue(initialized.agentCapabilities);
-  const promptCapabilities = objectValue(
+  const capabilities = plainObjectOrNull(initialized.agentCapabilities);
+  const promptCapabilities = plainObjectOrNull(
     capabilities?.promptCapabilities ?? capabilities?.prompt_capabilities,
   );
-  const mcpCapabilities = objectValue(
+  const mcpCapabilities = plainObjectOrNull(
     capabilities?.mcpCapabilities ?? capabilities?.mcp_capabilities,
   );
-  const sessionCapabilities = objectValue(
+  const sessionCapabilities = plainObjectOrNull(
     capabilities?.sessionCapabilities ?? capabilities?.session_capabilities,
   );
   return {
@@ -277,7 +272,7 @@ export function resolveAntigravityInputOptionId(
 }
 
 export function antigravityRawCommand(
-  rawInput: Record<string, unknown> | undefined,
+  rawInput: Record<string, unknown> | null,
 ): string | undefined {
   if (!rawInput) return undefined;
   for (const key of ["command", "CommandLine", "command_line", "commandLine"] as const) {
@@ -288,7 +283,7 @@ export function antigravityRawCommand(
 }
 
 function antigravityRawCwd(
-  rawInput: Record<string, unknown> | undefined,
+  rawInput: Record<string, unknown> | null,
 ): string | undefined {
   if (!rawInput) return undefined;
   for (const key of ["cwd", "Cwd", "WorkingDirectory", "working_dir", "workingDir"] as const) {
@@ -299,7 +294,7 @@ function antigravityRawCwd(
 }
 
 function antigravityRawDescription(
-  rawInput: Record<string, unknown> | undefined,
+  rawInput: Record<string, unknown> | null,
 ): string | undefined {
   if (!rawInput) return undefined;
   for (const key of ["description", "Description"] as const) {
@@ -313,7 +308,7 @@ export function isAntigravityInertiaMcpRequest(
   params: Pick<RequestPermissionRequest, "toolCall">,
 ): boolean {
   const title = params.toolCall.title?.trim() ?? "";
-  const rawInput = objectValue(params.toolCall.rawInput);
+  const rawInput = plainObjectOrNull(params.toolCall.rawInput);
   if (antigravityRawCommand(rawInput) !== undefined) return false;
   const proxiedTool = ANTIGRAVITY_PROXIED_MCP_TITLE.exec(title)?.groups?.tool;
   if (proxiedTool !== undefined) {
@@ -330,7 +325,7 @@ export function antigravityApprovalBody(
   params: RequestPermissionRequest,
   fallbackCwd: string,
 ): { command?: string; detail?: string; cwd: string } {
-  const rawInput = objectValue(params.toolCall.rawInput);
+  const rawInput = plainObjectOrNull(params.toolCall.rawInput);
   const rawCwd = antigravityRawCwd(rawInput);
   const cwd = rawCwd && isSafeApprovalDisplayText(rawCwd)
     ? bounded(rawCwd)
@@ -387,37 +382,6 @@ function boundQuestionText(text: string, limit: number): string {
   return `${prefix}...`;
 }
 
-export function emitAntigravityPromptUsage(
-  usage: Usage,
-  contextUsage: AntigravityContextUsage,
-  emitter: ReturnType<typeof createAgentHarnessEmitter>,
-): void {
-  emitter.capability("usage-tokens", true);
-  emitter.rich({
-    type: "usage",
-    usage: {
-      usedTokens: contextUsage.usedTokens,
-      totalProcessedTokens: tokenCount(usage.totalTokens),
-      totalProcessedScope: "session",
-      maxTokens: contextUsage.maxTokens,
-      inputTokens: tokenCount(usage.inputTokens),
-      cachedInputTokens: tokenCount(usage.cachedReadTokens),
-      cacheWriteInputTokens: tokenCount(usage.cachedWriteTokens),
-      outputTokens: tokenCount(usage.outputTokens),
-      reasoningOutputTokens: tokenCount(usage.thoughtTokens),
-      compactsAutomatically: null,
-    },
-  });
-}
-
-export function tokenCount(value: unknown): number | null {
-  return typeof value === "number"
-    && Number.isSafeInteger(value)
-    && value >= 0
-    ? value
-    : null;
-}
-
 function effortLabel(value: string, name: string | undefined): string {
   const known = EFFORT_LABELS[value.toLowerCase()];
   if (known) return known;
@@ -435,12 +399,6 @@ function selectChoices(
   return option.options
     .flatMap((entry) => "options" in entry ? entry.options : [entry])
     .slice(0, 64);
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }
 
 function bounded(value: string): string {

@@ -274,7 +274,7 @@ describe("closed panel tabs", () => {
       exitGlobalChat: vi.fn(),
       conversationSelectionGenerationRef: { current: 0 },
       splitSelectionTransitionsRef: { current: 0 },
-      setSuppressedMainConversationIds: vi.fn(),
+      showInMain: vi.fn(),
       setSecondaryPaneFirst: vi.fn(),
       selectConversationCommand: select,
       updateSplitConversationId: vi.fn(),
@@ -303,13 +303,13 @@ describe("closed panel tabs", () => {
   });
 
   it("drops a lineage open whose panel host never registered once it expires", () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers();
     try {
       openPanelTabSurface(parent, delegatedAgentSurface(child));
-      vi.setSystemTime(Date.now() + PENDING_PANEL_OPEN_TTL_MS - 1);
+      vi.advanceTimersByTime(PENDING_PANEL_OPEN_TTL_MS - 1);
       expect(takePendingReopen(parent)).toBe(delegatedAgentSurface(child));
       openPanelTabSurface(parent, delegatedAgentSurface(child));
-      vi.setSystemTime(Date.now() + PENDING_PANEL_OPEN_TTL_MS + 1);
+      vi.advanceTimersByTime(PENDING_PANEL_OPEN_TTL_MS + 1);
       expect(takePendingReopen(parent)).toBeNull();
     } finally {
       vi.useRealTimers();

@@ -14,13 +14,12 @@ import { sidebarWorkLayoutKey } from "../src/renderer/src/hooks/useSidebarWorkIn
 import { applyConversationShellEvent } from "../src/renderer/src/utils/runtimeSnapshotProjection";
 import { indexConversationWorkspaceRuns } from "../src/shared/attention";
 import {
-  groupWorkThreads,
   sidebarThreadView,
   sidebarThreadViewMap,
   sortSidebarThreadViews,
   type SidebarThreadView,
-  type SidebarWorkSection,
 } from "../src/renderer/src/utils/sidebarModel";
+import { groupWorkThreads } from "../src/renderer/src/utils/sidebarSections";
 import { conversationWorkspaceOptions } from "../src/renderer/src/components/workspace-scene/conversationWorkspaceOptions";
 import { buildWorkspaceSurfaceSummary } from "../src/renderer/src/utils/environmentSummary";
 import { structurallyEqual } from "../src/renderer/src/utils/structuralEquality";
@@ -48,41 +47,6 @@ function measure(operation: () => void): Omit<Measurement, "case" | "mode"> {
     medianMs: samples[Math.floor(samples.length / 2)]!,
     maximumMs: samples.at(-1)!,
   };
-}
-
-function legacyDayOffset(value: string, now: number): number {
-  const date = new Date(value);
-  const current = new Date(now);
-  if (!Number.isFinite(date.getTime()) || !Number.isFinite(current.getTime())) {
-    return Number.POSITIVE_INFINITY;
-  }
-  const dateDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const currentDay = new Date(current.getFullYear(), current.getMonth(), current.getDate()).getTime();
-  return Math.round((currentDay - dateDay) / 86_400_000);
-}
-
-function legacyGroupWorkThreads(
-  threads: readonly SidebarThreadView[],
-  now: number,
-): SidebarWorkSection[] {
-  const isOrdinarilySnoozed = ({ conversation, needsAttention, status }: SidebarThreadView) => Boolean(
-    conversation.snoozedUntil
-    && Date.parse(conversation.snoozedUntil) > now
-    && !needsAttention
-    && status !== "working"
-  );
-  const snoozed = threads.filter(isOrdinarilySnoozed);
-  const active = threads.filter((thread) => !thread.settled && !thread.hidden && !isOrdinarilySnoozed(thread));
-  const done = threads.filter((thread) => thread.settled && !thread.hidden && !isOrdinarilySnoozed(thread));
-  const dayOffset = ({ conversation }: SidebarThreadView) => legacyDayOffset(conversation.updatedAt, now);
-  const urgent = ({ needsAttention, status }: SidebarThreadView) => needsAttention || status === "working";
-  return [
-    { id: "recent", label: "Recent", threads: active.filter((thread) => urgent(thread) || dayOffset(thread) <= 0) },
-    { id: "yesterday", label: "Yesterday", threads: active.filter((thread) => !urgent(thread) && dayOffset(thread) === 1) },
-    { id: "earlier", label: "Earlier", threads: active.filter((thread) => !urgent(thread) && dayOffset(thread) > 1) },
-    { id: "done", label: "Done", threads: done },
-    { id: "snoozed", label: "Snoozed", threads: snoozed },
-  ];
 }
 
 function legacyDescendingTimestamp(
@@ -204,7 +168,9 @@ describe("sidebar Work model benchmark", () => {
       runs: structuredClone([command, run]),
     };
 
-    expect(groupWorkThreads(views, NOW)).toEqual(legacyGroupWorkThreads(views, NOW));
+    const listed = groupWorkThreads(views, NOW).flatMap(({ threads }) => threads);
+    expect(listed).toHaveLength(views.length);
+    expect(new Set(listed)).toEqual(new Set(views));
     const projected = applyConversationShellEvent(snapshot, event);
     const legacyProjected = legacyApplyConversationShellEvent(snapshot, event);
     expect(projected.conversations).toEqual(legacyProjected.conversations);
@@ -218,7 +184,7 @@ describe("sidebar Work model benchmark", () => {
       const next = legacyApplyConversationShellEvent(snapshot, event);
       const nextViews = legacyViewMap(next.conversations, next.runs);
       const sorted = sortSidebarThreadViews([...nextViews.values()]);
-      const sections = legacyGroupWorkThreads(sorted, NOW);
+      const sections = groupWorkThreads(sorted, NOW);
       sidebarWorkLayoutKey(false, sections.flatMap(({ threads }) => threads.map(({ conversation: entry }) => ({ id: `thread:${entry.id}` }))));
     };
     const currentEvent = () => {
@@ -258,7 +224,7 @@ describe("sidebar Work model benchmark", () => {
       const next = legacyApplyConversationShellEvent(snapshot, mutatedEvent);
       const nextViews = legacyViewMap(next.conversations, next.runs);
       const sorted = sortSidebarThreadViews([...nextViews.values()]);
-      const sections = legacyGroupWorkThreads(sorted, NOW);
+      const sections = groupWorkThreads(sorted, NOW);
       JSON.stringify([false, sections.flatMap(({ threads }) => threads.map(({ conversation: entry }) => `thread:${entry.id}`))]);
     };
     const currentMutatedEvent = () => {
@@ -303,7 +269,6 @@ describe("sidebar Work model benchmark", () => {
 
     const measurements: Measurement[] = [];
     for (const [label, mode, operation] of [
-      [`groupWorkThreads × ${THREADS}`, "legacy", () => legacyGroupWorkThreads(views, NOW)],
       [`groupWorkThreads × ${THREADS}`, "current", () => groupWorkThreads(views, NOW)],
       [`shell projection × ${THREADS}`, "legacy", () => legacyApplyConversationShellEvent(snapshot, event)],
       [`shell projection × ${THREADS}`, "current", () => applyConversationShellEvent(snapshot, event)],

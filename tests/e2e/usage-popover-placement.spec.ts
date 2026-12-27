@@ -4,12 +4,14 @@ import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture } from "./support/app-fixture";
+import { seedContextUsage } from "./support/context-usage";
 import { ensureWorkspaceTools } from "./support/workspace-tools";
 
 test("contains usage details and the Limits shortcut in a constrained workspace", async ({ browserName: _browserName }, testInfo) => {
   const app = await createAppFixture({ name: "usage-popover-placement",
     initialState: "conversation" });
   try {
+    seedContextUsage(app.testDirectory, app.workspaceDirectory);
     for (const theme of ["dark", "light"] as const) {
       const store = new RuntimeStore(join(app.testDirectory, "data", "inertia.sqlite"),
         app.workspaceDirectory, { recoverInterruptedRuns: false });

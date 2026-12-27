@@ -7,6 +7,8 @@ import { RuntimeStore } from "../../src/server/database";
 import { writeNodeFlagExecutable } from "../helpers/portable-provider-fixture";
 import { createAppFixture } from "./support/app-fixture";
 import { openLocalProjectFromDialog } from "./support/add-project";
+import { openSettingsCategory } from "./support/settings-navigation";
+import { routeNotices } from "./support/status-surface";
 
 const provider = `
 const fs = require("node:fs");
@@ -70,7 +72,7 @@ test("starts without a project, runs in separate folders, and restores after res
     expect(await readdir(join(app.testDirectory, "data", "scratch"))).toEqual([]);
     await page.getByRole("textbox", { name: "Message" }).fill("Help me plan a relaxed weekend in a new city.");
     await page.screenshot({ path: info.outputPath("scratch-draft-light.png"), animations: "disabled" });
-    await expect.poll(() => page.locator(".composer .provider-readiness").allTextContents()).toEqual([]);
+    await expect.poll(() => routeNotices(page).allTextContents()).toEqual([]);
     await page.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(page.getByText("A calm weekend:", { exact: false }).first()).toBeVisible();
     await expect.poll(() => chats().length).toBe(1);
@@ -90,7 +92,7 @@ test("starts without a project, runs in separate folders, and restores after res
     await expect(page.getByText("A calm weekend:", { exact: false }).first()).toBeVisible();
     expect(JSON.parse(await readFile(join(second.worktree_path, "scratch-proof.json"), "utf8"))).toEqual({ processCwd: await realpath(second.worktree_path), requestedCwd: second.worktree_path });
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: "Dark", exact: true }).click();
     await page.getByRole("button", { name: "Workspace", exact: true }).click();
     await app.expectNoViewportOverflow();

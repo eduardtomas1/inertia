@@ -14,6 +14,7 @@ import { byteLength } from "../persistence/bounded-message-text";
 import type { CreateConversationContextPacketInput } from "../persistence/conversation-context-packet-repository";
 import { PairedLaunchRepository } from "../persistence/paired-launch-repository";
 import { MAX_PROVIDER_HANDOFF_FILES } from "../persistence/provider-handoff-files";
+import { cachedStatement } from "../persistence/statement-cache";
 import { scrubCommandSecrets } from "../provider/command-secrets";
 import { boundedSubagentText } from "../provider/subagent-trace";
 import { neutralizeUntrustedAgentText } from "../runtime/untrusted-agent-text";
@@ -400,7 +401,7 @@ export class MergeBackRepository {
   }
 
   private rows(where: string, ...parameters: string[]): MergeBack[] {
-    return (this.database.prepare(`SELECT payload_json FROM orchestration_v2_entities WHERE kind = 'merge-back' AND ${where}
+    return (cachedStatement(this.database, `SELECT payload_json FROM orchestration_v2_entities WHERE kind = 'merge-back' AND ${where}
       ORDER BY revision DESC LIMIT 256`).all(...parameters) as { payload_json: string }[])
       .map(({ payload_json }) => mergeBackSchema.parse(JSON.parse(payload_json)));
   }

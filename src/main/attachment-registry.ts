@@ -50,7 +50,6 @@ import {
   MAX_SESSION_ATTACHMENT_BYTES,
   MAX_SESSION_ATTACHMENT_RECORDS,
   TEMPORARY_ATTACHMENT_STORAGE_FULL,
-  isContained,
   sameIdentity,
   securePrivateDirectory,
   temporaryStorageWriteError,
@@ -58,6 +57,7 @@ import {
   waitForReleaseRetry,
   type AttachmentStorageReservation,
 } from "./attachment-storage-session.js";
+import { isInsideOrEqual } from "../node/path-containment.js";
 
 export {
   createAttachmentStorageSession,
@@ -603,7 +603,7 @@ export class AttachmentRegistry {
     const canonicalPath = await realpath(record.path);
     const expectedPath = join(canonicalRoot, `${record.id}.${record.extension}`);
     if (
-      !isContained(canonicalRoot, canonicalPath)
+      !isInsideOrEqual(canonicalRoot, canonicalPath)
       || canonicalPath !== expectedPath
       || basename(canonicalPath) !== `${record.id}.${record.extension}`
     ) {

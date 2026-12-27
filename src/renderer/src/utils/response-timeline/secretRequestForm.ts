@@ -11,8 +11,16 @@ const KNOWN_FAILURES: readonly string[] = [
   ...Object.values(AGENT_SECRET_SAVE_ERRORS),
 ];
 
+function accessHours(ttlHours: number): number {
+  return Number.isSafeInteger(ttlHours) && ttlHours > 0 ? ttlHours : 24;
+}
+
+export function secretRequestAccess(ttlHours: number): string {
+  return `Agent access for ${accessHours(ttlHours)}h`;
+}
+
 export function secretRequestFootnote(ttlHours: number): string {
-  const hours = Number.isSafeInteger(ttlHours) && ttlHours > 0 ? ttlHours : 24;
+  const hours = accessHours(ttlHours);
   return `Kept out of chat, in a private file this agent's commands can read for ${hours} ${hours === 1 ? "hour" : "hours"}`;
 }
 

@@ -59,6 +59,7 @@ import {
 } from "./host-tool-mcp-config";
 import {
   BoundedKimiJsonLineTransform,
+  KIMI_ACP_NEGOTIATED_UPDATES,
   kimiErrorDetail,
   kimiRuntimeFailure,
   kimiSpawnFailure,
@@ -73,15 +74,14 @@ import {
 import { providerProcessInvocation } from "./process";
 import {
   emitKimiMetadata,
-  emitKimiPromptUsage,
-  type KimiContextUsage,
   planSteps,
-  tokenCount,
   toolActivityPhase,
   validateKimiInitialize,
 } from "./kimi-acp-projection";
 import { selectKimiAcpAuthMethod } from "./acp-terminal-auth";
 import { AcpCompactionProjection } from "./acp-compaction-projection";
+import { AcpPromptFrames } from "./acp-prompt-frames";
+import { AcpUsageProjection } from "./acp-usage-projection";
 import {
   AcpCommandAdvertisements,
   parseAcpSessionNotificationOrIgnoredCommands,
@@ -104,6 +104,7 @@ import {
 } from "./kimi-input-options";
 import { clipCodeUnits } from "../../shared/code-units";
 import { acpPermissionPreflight } from "./acp-erp-build-permission";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const MAX_WIRE_LINE_BYTES = 1024 * 1024;
 const MAX_EVENT_TEXT_CHARS = 1024 * 1024;
@@ -219,10 +220,8 @@ function startKimiRun(
   const approvals = new Map<string, PendingApproval>();
   const inputs = new Map<string, PendingInput>();
   const toolActivities = new Map<string, ToolActivity>();
-  const contextUsage: KimiContextUsage = {
-    usedTokens: null,
-    maxTokens: null,
-  };
+  const usageProjection = new AcpUsageProjection("Kimi Code", emitter);
+  const promptFrames = new AcpPromptFrames();
   const turnEvidence: TurnEvidence = { seen: false };
   const compactions = new AcpCompactionProjection(
     "Kimi Code",
@@ -329,7 +328,10 @@ function startKimiRun(
     )
     .onNotification(acp.methods.client.session.update, (value) => {
       try {
-        return parseAcpSessionNotificationOrIgnoredCommands(value) as SessionNotification | null;
+        return parseAcpSessionNotificationOrIgnoredCommands(
+          value,
+          KIMI_ACP_NEGOTIATED_UPDATES,
+        ) as SessionNotification | null;
       } catch (error) {
         wireError = error instanceof Error
           ? error
@@ -359,7 +361,7 @@ function startKimiRun(
           resultText,
           emitter,
           supportsImages,
-          contextUsage,
+          usageProjection,
           toolActivities,
           turnEvidence,
           compactions,
@@ -424,15 +426,16 @@ function startKimiRun(
       MAX_RUN_EVENTS,
       MAX_RUN_EVENT_BYTES,
     ),
+    KIMI_ACP_NEGOTIATED_UPDATES,
   );
   wireGuard.once("error", (error: Error) => {
     wireError ??= error;
   });
   child.stdout.pipe(wireGuard);
-  const stream = acp.ndJsonStream(
+  const stream = promptFrames.wrap(acp.ndJsonStream(
     Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
     Readable.toWeb(wireGuard) as ReadableStream<Uint8Array>,
-  );
+  ));
   const terminateOwnedProcessTree = createOwnedProcessTreeTermination(
     child,
     "Kimi ACP process tree",
@@ -451,9 +454,7 @@ function startKimiRun(
 
   const completeTurn = (response: acp.PromptResponse): ProviderRunResult => {
     if (wireError) throw wireError;
-    if (response.usage) {
-      emitKimiPromptUsage(response.usage, contextUsage, emitter);
-    }
+    usageProjection.observePromptResponse(promptFrames.responseUsage());
     if (
       !cancelRequested
       && response.stopReason === "end_turn"
@@ -498,7 +499,11 @@ function startKimiRun(
       const initialized = await requestControl(
         context.request(acp.methods.agent.initialize, {
           protocolVersion: 1,
-          clientCapabilities: { auth: { terminal: true }, plan: {}, session: { compaction: {} } },
+          clientCapabilities: {
+            auth: { terminal: true },
+            plan: {},
+            session: { compaction: {}, notices: {} },
+          },
           clientInfo: { name: "Inertia", version: INERTIA_VERSION },
         }),
         "initialize",
@@ -952,7 +957,7 @@ function handleKimiUpdate(
   resultText: CappedProviderBuffer,
   emitter: ReturnType<typeof createAgentHarnessEmitter>,
   supportsImages: boolean,
-  contextUsage: KimiContextUsage,
+  usageProjection: AcpUsageProjection,
   toolActivities: Map<string, ToolActivity>,
   turnEvidence: TurnEvidence,
   compactions: AcpCompactionProjection,
@@ -990,7 +995,7 @@ function handleKimiUpdate(
       const kind = update.kind === "execute" ? "command" : "tool";
       const label = boundedToolStateText(update.title || "Kimi Code tool");
       const phase = toolActivityPhase(update.status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const command = typeof rawInput?.command === "string"
         ? boundedToolStateText(rawInput.command)
         : undefined;
@@ -1034,7 +1039,7 @@ function handleKimiUpdate(
       const status = update.status ?? existing?.status;
       const toolKind = update.kind ?? existing?.toolKind;
       const phase = toolActivityPhase(status);
-      const rawInput = objectValue(update.rawInput);
+      const rawInput = plainObjectOrNull(update.rawInput);
       const command = typeof rawInput?.command === "string"
         ? boundedToolStateText(rawInput.command)
         : existing?.command;
@@ -1109,33 +1114,9 @@ function handleKimiUpdate(
         );
       }
       return;
-    case "usage_update": {
-      const usedTokens = tokenCount(update.used);
-      const maxTokens = tokenCount(update.size);
-      if (usedTokens === null || maxTokens === null) {
-        throw new Error("Kimi Code ACP sent a malformed usage update.");
-      }
-      if (usedTokens > maxTokens) return;
-      contextUsage.usedTokens = usedTokens;
-      contextUsage.maxTokens = maxTokens;
-      emitter.capability("usage-tokens", true);
-      emitter.rich({
-        type: "usage",
-        usage: {
-          usedTokens: contextUsage.usedTokens,
-          totalProcessedTokens: null,
-          totalProcessedScope: "session",
-          maxTokens: contextUsage.maxTokens,
-          inputTokens: null,
-          cachedInputTokens: null,
-          cacheWriteInputTokens: null,
-          outputTokens: null,
-          reasoningOutputTokens: null,
-          compactsAutomatically: null,
-        },
-      });
+    case "usage_update":
+      usageProjection.observeContextWindow(update);
       return;
-    }
     case "compaction_update":
       compactions.observeUpdate(update);
       return;
@@ -1147,9 +1128,12 @@ function handleKimiUpdate(
       return;
     case "prompt_suggestions_update":
     case "cursor_update":
+    case "token_usage":
       return;
     case "notice":
-      throw new Error("Kimi ACP sent a notice without negotiated support.");
+      emitter.activity("system", update.severity === "error" ? "failed" : "info", kimiNoticeLabel(update.severity, update.title),
+        update.description ? { detail: bounded(update.description) } : {});
+      return;
     case "subagent_update":
     case "session_message":
     case "session_message_chunk":
@@ -1186,6 +1170,11 @@ function failedKimiRun(
   };
 }
 
+function kimiNoticeLabel(severity: string, title: string): string {
+  const kind = severity === "warning" || severity === "error" ? severity : "notice";
+  return `Kimi Code ${kind}: ${bounded(title)}`;
+}
+
 function bounded(value: string): string {
   return clipCodeUnits(value, MAX_EVENT_TEXT_CHARS);
 }
@@ -1199,10 +1188,4 @@ function boundedId(value: string, label: string): string {
     throw new Error(`Kimi ACP sent an invalid ${label} identity.`);
   }
   return value;
-}
-
-function objectValue(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
 }

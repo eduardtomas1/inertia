@@ -20,6 +20,7 @@ import { StreamingResponseTimeline } from "../../src/renderer/src/components/res
 import { useConversationProjection } from "../../src/renderer/src/hooks/useConversationProjection";
 import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommands";
 import { continuedLiveSegment } from "../../src/renderer/src/utils/response-timeline/execution";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const conversationId = "61616161-6161-4161-8161-616161616161";
 const turnId = "62626262-6262-4262-8262-626262626262";
@@ -185,7 +186,9 @@ function harness(initial: StoredDetail) {
     listeners.add(listener);
     return () => listeners.delete(listener);
   };
+  const pendingInteractions = new PendingInteractionStore();
   const emit = (event: ServerEvent): void => act(() => {
+    pendingInteractions.apply(event);
     for (const listener of listeners) listener(event);
   });
   const text = (value: string): void => emit({ type: "agent.text", conversationId, runId, turnId, text: value });
@@ -197,7 +200,7 @@ function harness(initial: StoredDetail) {
       await Promise.resolve();
     });
   };
-  return { stored, request, subscribe, emit, text, refresh };
+  return { stored, request, subscribe, pendingInteractions, emit, text, refresh };
 }
 
 const noop = (): void => undefined;
@@ -210,6 +213,7 @@ function Transcript({ connection }: { connection: ReturnType<typeof harness> }):
     status: "online",
     request: connection.request,
     subscribe: connection.subscribe,
+    pendingInteractions: connection.pendingInteractions,
     enabled: true,
     autoOpenPlan: false,
     onOpenPlan: noop,
@@ -237,7 +241,6 @@ function Transcript({ connection }: { connection: ReturnType<typeof harness> }):
       autoCollapseWorkLog={false}
       showChangedFileSummaries={false}
       checkpointRestoreDisabled={false}
-      onRespondToApproval={respond}
       onRespondToInput={respond}
       onRevertCheckpoint={noop}
       onOpenTurnDiff={noop}

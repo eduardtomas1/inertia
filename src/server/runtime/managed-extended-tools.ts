@@ -47,6 +47,7 @@ import {
   SINGLE_LINE_PATTERN,
 } from "./agent-thread-schemas";
 import type { BackendProfileController } from "./backends/backend-profile-controller";
+import { agentVisibleConversationGroup } from "./conversation-group-tool";
 import { assertInteractionWithinParent } from "./delegation/task-tools";
 import { delegationTaskServiceForStore, type DelegationTaskService } from "./delegation/task-service";
 import {
@@ -1086,6 +1087,7 @@ async function executeReadConversation(
   const hasMoreByLimit = rows.length > limit;
   const pageRows = rows.slice(0, limit);
   const safeTitle = boundedUntrustedAgentText(target.title, 200).text;
+  const safeGroup = agentVisibleConversationGroup(target);
   const messages: Array<{
     messageId: string;
     turnId: string | null;
@@ -1112,6 +1114,7 @@ async function executeReadConversation(
     const candidatePayload = JSON.stringify({
       conversationId: target.id,
       title: safeTitle,
+      ...safeGroup,
       messages: [...messages, entry],
       hasMore: true,
       nextBeforeMessageId: entry.messageId,
@@ -1148,6 +1151,7 @@ async function executeReadConversation(
   return json({
     conversationId: target.id,
     title: safeTitle,
+    ...safeGroup,
     messages,
     hasMore,
     nextBeforeMessageId,

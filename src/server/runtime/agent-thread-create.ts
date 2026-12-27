@@ -330,6 +330,7 @@ export async function createManagedConversation(
       sourceHarnessId: source.turn.harnessId,
       now: dependencies.now(),
     }, operationId);
+    if (!delegated) dependencies.store.conversationGroups.joinSourceGroup(current.id, inserted.id);
   }, internalOptions);
   try {
     if (signal.aborted) {

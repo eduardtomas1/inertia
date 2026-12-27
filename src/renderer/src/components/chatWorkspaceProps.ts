@@ -41,7 +41,7 @@ import type { WorkspaceFileLocation } from "../utils/workspaceFileReference";
 import type { ComposerAttachmentImportLease } from "../utils/composerAttachments";
 import type { StreamingAgentSource } from "../hooks/useStreamingAgentState";
 import type { TerminalTurnProjections } from "../utils/terminalTurnProjection";
-import type { SecretRequestCommandRunner } from "../utils/response-timeline/secretRequests";
+import type { SecretRequestCommandRunner, SecretRequestMessage } from "../utils/response-timeline/secretRequests";
 import type { TranscriptMessageSendAcceptance } from "../utils/transcriptNavigation";
 import type { LimitResetCommandRunner } from "./composer/limitResetClient";
 import type { QueueCommandRunner } from "./composer/runtimeQueueClient";
@@ -89,8 +89,8 @@ export type ChatWorkspaceProps = {
   agentContextRequestEnabled?: boolean;
   goal?: ChatGoalControlProps | null;
   approvals: AgentApprovalRequest[];
-  allApprovals?: readonly AgentApprovalRequest[];
   inputRequests: AgentInputRequest[];
+  secretRequest?: SecretRequestMessage | null;
   providers: ProviderInfo[];
   backendProfiles: ModelBackendProfileView[];
   maintenanceStatus: ProviderMaintenanceStatus | null;
@@ -188,6 +188,7 @@ export type ChatWorkspaceProps = {
   onClearPromptContext?: () => void;
   onLatestContentVisibilityChange?: (visible: boolean) => void;
   readOnlyBar?: ReactNode;
+  statusItems?: ReactNode;
   sidePanel?: boolean;
   delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; openNativeAgent?: OpenNativeAgent | undefined; panelUnavailableReason?: string } | null;
   lineage?: ChatDetailsSource | null;

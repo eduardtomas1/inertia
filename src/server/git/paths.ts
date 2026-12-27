@@ -18,16 +18,7 @@ import {
 } from "./runner";
 import { GitError, isGitProcessTreeTerminationFailure } from "./types";
 import { isBroadWorkspaceDirectory } from "../workspace-git-discovery-policy";
-
-export function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === ""
-    || (
-      child !== ".."
-      && !child.startsWith(`..${sep}`)
-      && !isAbsolute(child)
-    );
-}
+import { isInsideOrEqual, isStrictlyInside } from "../../node/path-containment";
 
 export interface GitPathInspectionOptions {
   deadlineAt?: number;
@@ -627,7 +618,7 @@ async function validatedRepositoryPaths(
       throw new GitError("invalid-input", "A selected file path is invalid.");
     }
     const absolute = resolve(root, input);
-    if (!isContained(root, absolute) || absolute === root) {
+    if (!isStrictlyInside(root, absolute)) {
       throw new GitError(
         "invalid-input",
         "A selected file is outside the repository.",
@@ -640,7 +631,7 @@ async function validatedRepositoryPaths(
         options,
       );
       requirePathInspectionTime(options);
-      if (!isContained(root, canonical)) {
+      if (!isInsideOrEqual(root, canonical)) {
         throw new GitError(
           "invalid-input",
           "A selected file resolves outside the repository.",
@@ -668,7 +659,7 @@ async function validatedRepositoryPaths(
             options,
           );
           requirePathInspectionTime(options);
-          if (!isContained(root, canonicalAncestor)) {
+          if (!isInsideOrEqual(root, canonicalAncestor)) {
             throw new GitError(
               "invalid-input",
               "A selected file resolves outside the repository.",

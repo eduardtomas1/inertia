@@ -94,6 +94,7 @@ const focusSelectors = all
 const PROGRAMMATIC_CONTAINERS = new Map([
   [".cli-import-dialog", "dialog surface focused on open; its controls carry the ring"],
   [".welcome-guide", "dialog surface focused on open; its controls carry the ring"],
+  [".whats-new", "dialog surface that keeps focus inside when its background is clicked; its controls carry the ring"],
   [".html-render-dialog", "dialog surface focused on open; its controls carry the ring"],
   [".project-customize-loading", "transient loading placeholder focused while the panel loads"],
   [".multi-spawn-prompt-zone textarea", "field focus is the shared accent border"],

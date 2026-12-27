@@ -4,6 +4,7 @@ import {
   createDurationAwareShards,
   discoverVitestFiles,
   loadWindowsDurationManifest,
+  shardVitestArguments,
   validateWindowsDurationManifest,
 } from "../../scripts/ci/windows-test-shards.mjs";
 
@@ -112,5 +113,26 @@ describe("duration-aware Windows test shards", () => {
     expect([...allFiles].sort()).toEqual(files);
     const weights = shards.map((shard) => shard.weightMs);
     expect(Math.max(...weights) - Math.min(...weights)).toBeLessThan(10_000);
+  });
+});
+
+describe("Windows shard reporters", () => {
+  const files = ["tests/a.test.ts", "tests/b.test.ts"];
+
+  it("annotates failing tests on GitHub Actions and still records the duration evidence", () => {
+    expect(shardVitestArguments(files, "test-results/windows-unit-2.json", { GITHUB_ACTIONS: "true" })).toEqual([
+      "run",
+      "--maxWorkers=1",
+      "--reporter=default",
+      "--reporter=github-actions",
+      "--reporter=json",
+      "--outputFile=test-results/windows-unit-2.json",
+      ...files,
+    ]);
+  });
+
+  it("emits no workflow commands outside GitHub Actions", () => {
+    expect(shardVitestArguments(files, "test-results/windows-unit-2.json", {}))
+      .not.toContain("--reporter=github-actions");
   });
 });

@@ -11,6 +11,7 @@ import {
   WELCOME_GUIDE_STORAGE_KEY,
   welcomeGuideIsOpen,
 } from "../../src/renderer/src/utils/welcomeGuide";
+import { closeWhatsNew, whatsNewIsOpen } from "../../src/renderer/src/utils/whatsNew";
 
 function hostProps() {
   return {
@@ -22,7 +23,6 @@ function hostProps() {
       "daily-work": vi.fn(),
       tasks: vi.fn(),
       library: vi.fn(),
-      "welcome-guide": vi.fn(),
     },
     onOpenSettings: vi.fn(),
     onLeave: vi.fn(),
@@ -62,6 +62,7 @@ afterEach(() => {
   act(() => {
     closeHelpGuide();
     closeWelcomeGuide();
+    closeWhatsNew();
   });
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -242,7 +243,7 @@ describe("Help", () => {
     const panel = within(dialog).getByRole("tabpanel", { name: "Keyboard" });
     expect([...panel.querySelectorAll(".help-guide-entries kbd")].map((key) => key.textContent))
       .toEqual(["⌘Y", "⌘N", "⌘B", "⌘J", "⌘T", "⌘G"]);
-    expect(within(panel).getByText(/⌘, on macOS or Ctrl\+, elsewhere opens and closes Settings\. Search settings finds a setting by name; ↑, ↓ and Enter open it\. Escape clears the search, then leaves Settings\./u)).toBeInTheDocument();
+    expect(within(panel).getByText(/⌘, on macOS or Ctrl\+, elsewhere opens and closes Settings\. It opens on a list of categories, each with its current value\. \/ moves to Search settings, which finds a setting by name; ↑, ↓ and Enter open it\. Escape clears the search, returns from a category to the list, then leaves Settings\./u)).toBeInTheDocument();
     const demo = panel.querySelector(".welcome-demo");
     expect(demo).toHaveAttribute("aria-hidden", "true");
     expect([...demo!.querySelectorAll(".d-key kbd")].map((key) => key.textContent))
@@ -269,7 +270,13 @@ describe("Help", () => {
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         if ("command" in target) {
           commandCalls += 1;
-          expect(props.commands[target.command]).toHaveBeenCalled();
+          if (target.command === "welcome-guide") expect(welcomeGuideIsOpen()).toBe(true);
+          else if (target.command === "whats-new") expect(whatsNewIsOpen()).toBe(true);
+          else expect(props.commands[target.command]).toHaveBeenCalled();
+          act(() => {
+            closeWelcomeGuide();
+            closeWhatsNew();
+          });
         } else {
           expectedSettings.push(target.settings);
         }

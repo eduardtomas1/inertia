@@ -16,6 +16,7 @@ import type { OrchestrationEventStore } from "./event-store";
 import { commandFingerprint, durableJson } from "./json";
 import { providerInstanceId } from "./provider-instance";
 import { harnessDeclaresCapability } from "../provider/capability-manifest";
+import { cachedStatement } from "../persistence/statement-cache";
 import { OrchestrationConflict } from "./types";
 
 const UNCLEAN_RECOVERY_REASONS = new Set(["runtime-restart", "runtime-crash"]);
@@ -57,7 +58,7 @@ export class ProviderBackingRepository {
   /** Newest first. A native rewind writes the retired and the new backing in one event; the live one wins the tie. */
   find(input: { threadId: string; providerId: string; workspaceKey: string; identity: ContinuationIdentity;
     nativeSessionId?: string }): ProviderBacking | null {
-    const rows = this.database.prepare(`SELECT payload_json FROM orchestration_v2_entities
+    const rows = cachedStatement(this.database, `SELECT payload_json FROM orchestration_v2_entities
       WHERE kind = 'provider-backing' AND thread_id = ?
         AND json_extract(payload_json, '$.providerInstanceId') = ?
         AND json_extract(payload_json, '$.workspaceKey') = ?
@@ -146,7 +147,7 @@ export class ProviderBackingRepository {
   handoff(runId: string): ContextHandoff | null {
     const run = this.run(runId);
     if (!run) return null;
-    const row = this.database.prepare(`SELECT payload_json FROM orchestration_v2_entities
+    const row = cachedStatement(this.database, `SELECT payload_json FROM orchestration_v2_entities
       WHERE thread_id = ? AND kind = 'context-handoff' AND json_extract(payload_json, '$.runId') = ?
       ORDER BY revision DESC LIMIT 1`).get(run.threadId, run.id) as { payload_json: string } | undefined;
     return row ? contextHandoffSchema.parse(JSON.parse(row.payload_json)) : null;
@@ -794,7 +795,7 @@ export class ProviderBackingRepository {
   }
 
   private turnIdentity(turnId: string): ContinuationIdentity {
-    const row = this.database.prepare("SELECT continuation_identity_json FROM agent_turns WHERE id = ?").get(turnId) as { continuation_identity_json: string };
+    const row = cachedStatement(this.database, "SELECT continuation_identity_json FROM agent_turns WHERE id = ?").get(turnId) as { continuation_identity_json: string };
     return JSON.parse(row.continuation_identity_json) as ContinuationIdentity;
   }
 

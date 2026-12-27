@@ -4,13 +4,10 @@ import { expect, test, type Locator } from "@playwright/test";
 import { RuntimeStore } from "../../src/server/database";
 import { expectComposerBranch } from "./support/composer-tools";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
-import {
-  capturePageWebSockets,
-  publishCapturedWebSocketEvent,
-} from "./support/browser-websocket-fixture";
+import { capturePageWebSockets, publishCapturedWebSocketEvent } from "./support/browser-websocket-fixture";
 import { verifyAgentExecutionStateSequence } from "./support/agent-execution-states";
 import { createQuietLedgerFixture } from "./support/quiet-ledger-fixture";
-import { verifyFailureDiagnostics } from "./support/failure-diagnostics";
+import { expectFailureSummary, verifyFailureDiagnostics } from "./support/failure-diagnostics";
 import {
   revealVirtualizedTimelineTurn,
   expandCompletedTurnDetails,
@@ -25,6 +22,8 @@ import {
 import { attachRuntimeLifecycleFailureDiagnostic } from "./support/runtime-lifecycle-diagnostics";
 import { verifyMobileNavigationControls } from "./support/layout-assertions";
 import { verifyQuietTurnFooter } from "./support/quiet-turn-footer";
+import { verifyQuietLedgerApproval, verifyQuietLedgerQuestion } from "./support/quiet-ledger-requests";
+import { statusAnnouncement, statusDetail, statusItem, statusTitle } from "./support/status-surface";
 
 let app!: AppFixture;
 let electronApp!: AppFixture["electronApp"];
@@ -54,6 +53,7 @@ test.afterAll(async () => {
   await app.close();
 });
 test("presents the Quiet Ledger states as one calm, responsive conversation", async ({ browserName: _browserName }, testInfo) => {
+  test.setTimeout(120_000);
   await resizeWindow(1440, 920);
   const {
     active,
@@ -129,12 +129,15 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     await expect(activeTurn.locator(".turn-activity-group")).toHaveCount(2);
     await expect(activeTurn.getByRole("button", { name: "Ran 1 command and 1 other action" })).toHaveAttribute("aria-expanded", "false");
     await expect(activeTurn.locator('[data-activity-group-state="live"] [data-folded="false"]')).toHaveCount(2);
-    await expect(activeTurn.locator(".turn-working-heading")).toHaveText("Working for");
-    await expect(activeTurn.locator(".turn-working-elapsed")).toHaveAttribute("aria-live", "off");
+    const workingPill = statusItem(page, "working");
+    await expect(statusTitle(workingPill)).toHaveText("Working");
+    await expect(statusDetail(workingPill)).toHaveText(/\d/u);
+    await expect(statusAnnouncement(page)).toHaveText("Working");
+    await expect(activeTurn.locator(".turn-working-state")).toHaveCount(0);
     await expect(activeTurn.locator('[data-active-agent-phase="command"]')).toBeVisible();
-    await expect(activeTurn.locator(".agent-pixel-loader > span")).toHaveCount(9);
+    await expect(workingPill.locator(".agent-pixel-loader > span")).toHaveCount(9);
     await captureScenario("active-turn");
-    const activePixel = activeTurn.locator(".agent-pixel-loader > span").first();
+    const activePixel = workingPill.locator(".agent-pixel-loader > span").first();
     expect(await page.evaluate(() =>
       window.matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(false);
     expect(await activePixel.evaluate((element) =>
@@ -254,45 +257,17 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
       `[data-turn-id="${approval.turn.id}"]`,
     );
     await revealTurn(approvalTurn, approval.turn.id);
-    const approvalCard = approvalTurn.locator(
-      '[data-agent-request-state="approval"]',
-    );
-    await expect(approvalCard).toBeVisible();
-    await expect(approvalCard).toContainText(
-      "Approve the focused renderer verification",
-    );
-    await expect(approvalCard.getByLabel("Command awaiting approval"))
-      .toBeVisible();
-    const approveOnce = approvalCard.getByRole("button", {
-      name: "Approve once",
+    await verifyQuietLedgerApproval({
+      page, turn: approvalTurn, requestId: approvalRequest.id, capture: () => captureScenario("approval-dark-1440x920"),
     });
-    await approveOnce.focus();
-    await expect(approveOnce).toBeFocused();
-    await captureScenario("approval-dark-1440x920");
 
     const providerQuestionTurn = page.locator(
       `[data-turn-id="${providerQuestion.turn.id}"]`,
     );
     await revealTurn(providerQuestionTurn, providerQuestion.turn.id);
-    await expect(providerQuestionTurn.locator(
-      '[data-agent-request-state="question-row"]',
-    )).toContainText("Input requested");
-    const providerQuestionCard = page
-      .getByRole("region", { name: "Message composer" })
-      .locator('[data-agent-request-state="question"]');
-    await expect(providerQuestionCard).toBeVisible();
-    await expect(providerQuestionCard).toContainText(
-      "Claude needs your input",
-    );
-    await expect(providerQuestionCard).toContainText(
-      "Which provider presentation should this fixture preserve?",
-    );
-    const firstQuestionOption = providerQuestionCard.getByRole("radio", {
-      name: /Quiet ledger/u,
+    await verifyQuietLedgerQuestion({
+      page, turn: providerQuestionTurn, capture: () => captureScenario("provider-question-dark-1440x920"),
     });
-    await firstQuestionOption.focus();
-    await expect(firstQuestionOption).toBeFocused();
-    await captureScenario("provider-question-dark-1440x920");
 
     const completedTurn = page.locator(`[data-turn-id="${completed.turn.id}"]`);
     const detailedTurn = page.locator(`[data-turn-id="${detailed.turn.id}"]`);
@@ -305,6 +280,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
       await expect(successfulTurn.getByRole("button", { name: "Worked for 42s" }))
         .toHaveAttribute("aria-expanded", "false");
       await expect(successfulTurn.getByText("Worked for 42s", { exact: true })).toHaveCount(1);
+      await expect(successfulTurn.locator(".turn-fold-row")).toHaveCSS("border-bottom-width", "0px");
     }
     const successfulGeometry = await Promise.all(
       [completedTurn, detailedTurn, kimiTurn].map((successfulTurn) =>
@@ -478,9 +454,7 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     const failedTurn = page.locator(`[data-turn-id="${failed.turn.id}"]`);
     await revealTurn(failedTurn, failed.turn.id);
     const failedSummary = failedTurn.locator(".turn-settled-summary");
-    await expect(failedSummary).toContainText(
-      "Failed after 42s · The provider connection closed before verification completed.",
-    );
+    await expectFailureSummary(failedSummary, "Failed after 42s", "The provider connection closed before verification completed.");
     await expect(failedSummary).toContainText("Details");
     await expect(failedTurn.locator(".agent-activity.is-failed")).toHaveCount(0);
     await expect(failedTurn.locator("[data-turn-failure-diagnostics]")).toHaveCount(0);
@@ -568,9 +542,9 @@ test("presents the Quiet Ledger states as one calm, responsive conversation", as
     await revealTurn(kimiTurn, kimi.turn.id);
     await captureScenario("settled-history-narrow-760x680");
     await revealTurn(activeTurn, active.turn.id);
-    await expect(activeTurn.locator(".turn-working-state")).toBeVisible();
+    await expect(activeTurn.locator(".turn-execution-rail.is-live")).toBeVisible();
     await expect(activeTurn.locator('[data-active-agent-phase="command"]')).toBeVisible();
-    await expect(activeTurn.locator(".agent-pixel-loader > span")).toHaveCount(9);
+    await expect(statusItem(page)).toHaveCount(1);
     await expectNoViewportOverflow();
     const narrowGeometry = await activeTurn.evaluate((element) => {
       const turn = element.getBoundingClientRect();

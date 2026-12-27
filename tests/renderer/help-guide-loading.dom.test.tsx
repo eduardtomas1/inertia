@@ -16,6 +16,7 @@ import {
   WELCOME_GUIDE_STORAGE_KEY,
 } from "../../src/renderer/src/utils/welcomeGuide";
 import type { AppSnapshot, ServerEvent } from "../../src/shared/contracts";
+import { FixedSidebarProfiles } from "./work-scope-fixtures";
 
 const chunk = vi.hoisted(() => ({
   loaded: null as unknown,
@@ -59,7 +60,6 @@ function hostProps() {
       "daily-work": vi.fn(),
       tasks: vi.fn(),
       library: vi.fn(),
-      "welcome-guide": vi.fn(),
     },
     onOpenSettings: vi.fn(),
     onLeave: vi.fn(),
@@ -126,7 +126,7 @@ afterEach(async () => {
 
 describe("Help native preview suspension", () => {
   it("holds the preview from the palette request through a slow chunk until Help has fully closed", async () => {
-    render(<PaletteAndHelp props={hostProps()} />);
+    render(<PaletteAndHelp props={hostProps()} />, { wrapper: FixedSidebarProfiles });
     await screen.findByRole("combobox", { name: "Search commands, projects, chats, and messages" });
     expect(nativePreviewSuspended()).toBe(true);
 

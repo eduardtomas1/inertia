@@ -8,38 +8,61 @@ import {
 } from "react";
 import type { Conversation } from "@shared/contracts";
 
-import type {
-  SidebarThreadView,
-  SidebarWorkSection,
-  SidebarWorkSectionId,
-} from "../utils/sidebarModel";
+import {
+  entryThreads,
+  groupExpanded,
+  groupStartsCollapsed,
+  type SidebarGroupBlock,
+  type SidebarSectionEntry,
+} from "../utils/sidebarGroups";
+import { asksYou, type SidebarThreadView, type SidebarWorkSectionId } from "../utils/sidebarModel";
+import { workSectionCount, type SidebarWorkSection } from "../utils/sidebarSections";
 import { useSidebarIndexMotion } from "./useSidebarIndexMotion";
 import "../sidebar-work-index.css";
 
 const WORK_INDEX_VIRTUALIZATION_THRESHOLD = 60;
 const WORK_INDEX_INITIAL_HEIGHT = 720;
 const WORK_INDEX_OVERSCAN = 8;
-export const WORK_ROW_HEIGHT = 58;
-export const WORK_ROW_COMPACT_HEIGHT = 50;
-const WORK_WATCHER_ROW_HEIGHT = 36;
-const WORK_SECTION_HEIGHT = 36;
+export const WORK_ROW_HEIGHT = 46;
+export const WORK_ROW_COMPACT_HEIGHT = 40;
+const WORK_WATCHER_ROW_HEIGHT = 30;
+export const WORK_SECTION_HEIGHT = 34;
 const WORK_SHOW_MORE_HEIGHT = 30;
+export const WORK_GROUP_HEIGHT = 32;
+export const WORK_PAGE_SIZE = 10;
 
-export const COLLAPSIBLE_WORK_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set([
-  "earlier",
-  "done",
-  "snoozed",
-  "no-project-done",
-  "no-project-snoozed",
-]);
+export const COLLAPSIBLE_WORK_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set(["snoozed", "done"]);
+const PAGINATED_WORK_SECTIONS = ["idle", "done"] as const;
+
+export type PaginatedWorkSectionId = typeof PAGINATED_WORK_SECTIONS[number];
+export type WorkPages = Readonly<Record<PaginatedWorkSectionId, number>>;
+
+export const INITIAL_WORK_PAGES: WorkPages = { idle: WORK_PAGE_SIZE, done: WORK_PAGE_SIZE };
+
+export function paginatedSection(sectionId: SidebarWorkSectionId): PaginatedWorkSectionId | null {
+  return PAGINATED_WORK_SECTIONS.find((candidate) => candidate === sectionId) ?? null;
+}
+
+export interface WorkGroupMember {
+  block: SidebarGroupBlock;
+  last: boolean;
+}
 
 export type WorkIndexItem =
   | {
       id: `section:${SidebarWorkSectionId}`;
       kind: "section";
       section: SidebarWorkSection;
+      count: number;
       expanded: boolean;
       disclosure: boolean;
+    }
+  | {
+      id: `group:${string}`;
+      kind: "group";
+      block: SidebarGroupBlock;
+      count: number;
+      expanded: boolean;
     }
   | {
       id: `thread:${string}`;
@@ -47,23 +70,25 @@ export type WorkIndexItem =
       conversation: Conversation;
       position: number;
       sectionId: SidebarWorkSectionId;
+      member?: WorkGroupMember;
+      lifted?: boolean;
     }
   | {
       id: `watcher:${string}`;
       kind: "watcher";
       conversation: Conversation;
       parentId: string;
+      asks: boolean;
       position: number;
       sectionId: SidebarWorkSectionId;
+      member?: WorkGroupMember;
     }
   | {
-      id: "show-more:done" | "show-more:no-project-done";
+      id: `show-more:${PaginatedWorkSectionId}`;
       kind: "show-more";
       sectionId: PaginatedWorkSectionId;
       remaining: number;
     };
-
-export type PaginatedWorkSectionId = "done" | "no-project-done";
 
 function visibleWorkRange(
   offsets: readonly number[],
@@ -91,88 +116,215 @@ export function sidebarWorkLayoutKey(
   return key;
 }
 
-interface SidebarWorkIndexOptions {
+interface WorkIndexRows {
   activeConversationId: string | null;
-  compact: boolean;
-  doneVisible: Readonly<Record<PaginatedWorkSectionId, number>>;
-  enabled: boolean;
   expandedSections: ReadonlySet<SidebarWorkSectionId>;
+  foldedInSearch: ReadonlySet<string>;
+  groupToggles: ReadonlySet<string>;
+  movingConversationIds: ReadonlySet<string>;
+  pages: WorkPages;
+  searchActive: boolean;
+  watchersByParent?: ReadonlyMap<string, SidebarThreadView>;
+}
+
+interface WorkIndexArrangement {
+  sections: readonly SidebarWorkSection[];
+  restingSections: readonly SidebarWorkSection[];
+  countedSections: readonly SidebarWorkSection[];
+  liftedConversationId: string | null;
+}
+
+function workIndexItems(
+  {
+    activeConversationId,
+    expandedSections,
+    foldedInSearch,
+    groupToggles,
+    movingConversationIds,
+    pages,
+    searchActive,
+    watchersByParent,
+  }: WorkIndexRows,
+  { sections, restingSections, countedSections, liftedConversationId }: WorkIndexArrangement,
+): WorkIndexItem[] {
+  const items: WorkIndexItem[] = [];
+  const groupCounts = groupMemberCounts(countedSections);
+  let threadPosition = 0;
+  const held = (conversationId: string | undefined): boolean => conversationId !== undefined
+    && (conversationId === activeConversationId || movingConversationIds.has(conversationId));
+  const holdsPlace = (entry: SidebarSectionEntry): boolean => entryThreads(entry).some(({ conversation }) => (
+    held(conversation.id) || held(watchersByParent?.get(conversation.id)?.conversation.id)
+  ));
+  sections.forEach((section, sectionIndex) => {
+    if (section.entries.length === 0 && restingSections[sectionIndex]?.entries.length === 0) return;
+    const disclosure = COLLAPSIBLE_WORK_SECTIONS.has(section.id) && !searchActive;
+    const expanded = !disclosure || expandedSections.has(section.id);
+    items.push({
+      id: `section:${section.id}`,
+      kind: "section",
+      section,
+      count: countedSections[sectionIndex] ? workSectionCount(countedSections[sectionIndex]) : 0,
+      expanded,
+      disclosure,
+    });
+    const pageId = paginatedSection(section.id);
+    const { entries } = section;
+    const limit = pageId ? pages[pageId] : entries.length;
+    const shown = expanded ? entries.filter((entry, index) => index < limit || holdsPlace(entry)) : [];
+    const pushThread = ({ conversation }: SidebarThreadView, member?: WorkGroupMember): void => {
+      threadPosition += 1;
+      items.push({
+        id: `thread:${conversation.id}`,
+        kind: "thread",
+        conversation,
+        position: threadPosition,
+        sectionId: section.id,
+        ...(member ? { member } : {}),
+        ...(conversation.id === liftedConversationId ? { lifted: true } : {}),
+      });
+      const watcher = watchersByParent?.get(conversation.id);
+      if (watcher) {
+        threadPosition += 1;
+        items.push({
+          id: `watcher:${watcher.conversation.id}`,
+          kind: "watcher",
+          conversation: watcher.conversation,
+          parentId: conversation.id,
+          asks: asksYou(watcher),
+          position: threadPosition,
+          sectionId: section.id,
+          ...(member ? { member } : {}),
+        });
+      }
+    };
+    for (const entry of shown) {
+      if (entry.kind === "thread") {
+        pushThread(entry.thread);
+        continue;
+      }
+      const { block } = entry;
+      const open = searchActive
+        ? !foldedInSearch.has(block.key)
+        : groupExpanded(groupToggles, block.key, groupStartsCollapsed(section.id));
+      items.push({ id: `group:${block.key}`, kind: "group", block, count: groupCounts.get(block.key) ?? 0, expanded: open });
+      const members = open
+        ? block.members
+        : block.members.filter(({ conversation }) => conversation.id === activeConversationId);
+      members.forEach((thread, index) => pushThread(thread, { block, last: index === members.length - 1 }));
+    }
+    if (expanded && pageId && shown.length < entries.length) {
+      const listed = shown.reduce((count, entry) => count + entryThreads(entry).length, 0);
+      items.push({
+        id: `show-more:${pageId}`,
+        kind: "show-more",
+        sectionId: pageId,
+        remaining: section.threads.length - listed,
+      });
+    }
+  });
+  return items;
+}
+
+function groupMemberCounts(sections: readonly SidebarWorkSection[]): ReadonlyMap<string, number> {
+  return new Map(sections.flatMap(({ entries }) => entries.flatMap((entry) => (
+    entry.kind === "group" ? [[entry.block.key, entry.block.members.length] as const] : []
+  ))));
+}
+
+function workItemSize(item: WorkIndexItem | undefined, compact: boolean): number {
+  if (item?.kind === "section") return WORK_SECTION_HEIGHT;
+  if (item?.kind === "group") return WORK_GROUP_HEIGHT;
+  if (item?.kind === "show-more") return WORK_SHOW_MORE_HEIGHT;
+  if (item?.kind === "watcher" && !item.asks) return WORK_WATCHER_ROW_HEIGHT;
+  return compact ? WORK_ROW_COMPACT_HEIGHT : WORK_ROW_HEIGHT;
+}
+
+export interface WorkIndexLayout {
+  items: readonly WorkIndexItem[];
+  offsets: readonly number[];
+  sizeOf: (index: number) => number;
+  totalSize: number;
+}
+
+function workIndexLayout(items: readonly WorkIndexItem[], compact: boolean): WorkIndexLayout {
+  const sizeOf = (index: number): number => workItemSize(items[index], compact);
+  let totalSize = 0;
+  const offsets = items.map((_, index) => {
+    const start = totalSize;
+    totalSize += sizeOf(index);
+    return start;
+  });
+  return { items, offsets, sizeOf, totalSize };
+}
+
+interface SidebarWorkIndexOptions extends Omit<WorkIndexRows, "movingConversationIds"> {
+  compact: boolean;
+  drag: {
+    held: boolean;
+    liftedConversationId: string | null;
+    movingConversationIds: ReadonlySet<string>;
+  };
+  enabled: boolean;
   motionEnabled: boolean;
   navigationRef: RefObject<HTMLDivElement | null>;
-  searchActive: boolean;
-  sections: SidebarWorkSection[];
-  watchersByParent?: ReadonlyMap<string, SidebarThreadView>;
+  restingSections: readonly SidebarWorkSection[];
+  sections: readonly SidebarWorkSection[];
+  streamRef: RefObject<HTMLDivElement | null>;
 }
 
 export function useSidebarWorkIndex({
   activeConversationId,
   compact,
-  doneVisible,
+  drag: { held, liftedConversationId, movingConversationIds },
+  pages,
   enabled,
   expandedSections,
+  foldedInSearch,
+  groupToggles,
   motionEnabled,
   navigationRef,
+  restingSections,
   searchActive,
   sections,
+  streamRef,
   watchersByParent,
 }: SidebarWorkIndexOptions) {
   const [retainedIdentity, setRetainedIdentity] = useState<string | null>(null);
-  const streamRef = useRef<HTMLDivElement>(null);
-  const items = useMemo<WorkIndexItem[]>(() => {
-    const next: WorkIndexItem[] = [];
-    let threadPosition = 0;
-    for (const section of sections) {
-      if ((section.totalCount ?? section.threads.length) === 0) continue;
-      const collapsible = COLLAPSIBLE_WORK_SECTIONS.has(section.id);
-      const disclosure = collapsible && !searchActive;
-      const expanded = !collapsible
-        || searchActive
-        || expandedSections.has(section.id);
-      if (section.id !== "recent" && section.id !== "yesterday") next.push({
-        id: `section:${section.id}`,
-        kind: "section",
-        section,
-        expanded,
-        disclosure,
-      });
-      if (!expanded) continue;
-      const pageId = section.id === "done" || section.id === "no-project-done" ? section.id : null;
-      const visibleThreads = pageId
-        ? section.threads.slice(0, doneVisible[pageId])
-        : section.threads;
-      for (const { conversation } of visibleThreads) {
-        threadPosition += 1;
-        next.push({
-          id: `thread:${conversation.id}`,
-          kind: "thread",
-          conversation,
-          position: threadPosition,
-          sectionId: section.id,
-        });
-        const watcher = watchersByParent?.get(conversation.id);
-        if (watcher) {
-          threadPosition += 1;
-          next.push({
-            id: `watcher:${watcher.conversation.id}`,
-            kind: "watcher",
-            conversation: watcher.conversation,
-            parentId: conversation.id,
-            position: threadPosition,
-            sectionId: section.id,
-          });
-        }
-      }
-      if (pageId && visibleThreads.length < section.threads.length) {
-        next.push({
-          id: `show-more:${pageId}`,
-          kind: "show-more",
-          sectionId: pageId,
-          remaining: section.threads.length - visibleThreads.length,
-        });
-      }
-    }
-    return next;
-  }, [doneVisible, expandedSections, searchActive, sections, watchersByParent]);
+  const rows = useMemo<WorkIndexRows>(() => ({
+    activeConversationId,
+    expandedSections,
+    foldedInSearch,
+    groupToggles,
+    movingConversationIds,
+    pages,
+    searchActive,
+    watchersByParent,
+  }), [
+    activeConversationId,
+    expandedSections,
+    foldedInSearch,
+    groupToggles,
+    movingConversationIds,
+    pages,
+    searchActive,
+    watchersByParent,
+  ]);
+  const restingLayout = useMemo(() => workIndexLayout(workIndexItems(rows, {
+    sections: restingSections,
+    restingSections,
+    countedSections: restingSections,
+    liftedConversationId: null,
+  }), compact), [compact, restingSections, rows]);
+  const layout = useMemo(() => {
+    if (liftedConversationId === null && sections === restingSections) return restingLayout;
+    return workIndexLayout(workIndexItems(rows, {
+      sections,
+      restingSections,
+      countedSections: held ? restingSections : sections,
+      liftedConversationId,
+    }), compact);
+  }, [compact, held, liftedConversationId, restingLayout, restingSections, rows, sections]);
+  const { items, offsets, sizeOf: estimateSize, totalSize } = layout;
   const {
     focusOrder,
     indexByIdentity,
@@ -202,22 +354,6 @@ export function useSidebarWorkIndex({
     };
   }, [items]);
   const virtualized = items.length >= WORK_INDEX_VIRTUALIZATION_THRESHOLD;
-  const estimateSize = useCallback((index: number): number => {
-    const item = items[index];
-    if (item?.kind === "section") return WORK_SECTION_HEIGHT;
-    if (item?.kind === "show-more") return WORK_SHOW_MORE_HEIGHT;
-    if (item?.kind === "watcher") return WORK_WATCHER_ROW_HEIGHT;
-    return compact ? WORK_ROW_COMPACT_HEIGHT : WORK_ROW_HEIGHT;
-  }, [compact, items]);
-  const { offsets, totalSize } = useMemo(() => {
-    const nextOffsets: number[] = [];
-    let total = 0;
-    for (let index = 0; index < items.length; index += 1) {
-      nextOffsets.push(total);
-      total += estimateSize(index);
-    }
-    return { offsets: nextOffsets, totalSize: total };
-  }, [estimateSize, items.length]);
   const [firstVisible, setFirstVisible] = useState(0);
   const [lastVisible, setLastVisible] = useState(() => visibleWorkRange(
     offsets,
@@ -238,7 +374,7 @@ export function useSidebarWorkIndex({
     );
     setFirstVisible(first);
     setLastVisible(last);
-  }, [navigationRef]);
+  }, [navigationRef, streamRef]);
   useLayoutEffect(() => {
     geometryRef.current = { estimateSize, offsets };
     if (enabled && virtualized) updateViewport();
@@ -345,23 +481,25 @@ export function useSidebarWorkIndex({
     };
     focus();
     return true;
-  }, [estimateSize, indexByIdentity, navigationRef, offsets, updateViewport, virtualized]);
+  }, [estimateSize, indexByIdentity, navigationRef, offsets, streamRef, updateViewport, virtualized]);
   const retainFocusedItem = useCallback((identity: string): void => {
     setRetainedIdentity(identity);
   }, []);
 
-  return [
-    focusIdentity,
-    focusOrder,
-    indexByIdentity,
-    navigationOrder,
-    renderedConversationIds,
-    renderedItems,
-    streamRef,
+  return {
+    items,
+    layout,
+    restingLayout,
     totalSize,
-    updateViewport,
     virtualized,
-    visibleConversationIds,
+    renderedItems,
+    renderedConversationIds,
+    listedConversationIds: visibleConversationIds,
+    focusOrder,
+    navigationOrder,
+    indexByIdentity,
+    focusIdentity,
     retainFocusedItem,
-  ] as const;
+    updateViewport,
+  };
 }

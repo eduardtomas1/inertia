@@ -47,10 +47,58 @@ describe("visual CSS contracts", () => {
     expect(maximize).not.toMatch(/\.watcher-dock(?:-resize-handle)?[,)]/u);
   });
 
-  it("shrinks a thread row's branch first, then its project name, never its status", () => {
-    expect(block(css("sidebar-work-index.css"), ".activity-thread-project-meta")).toContain("flex: 0 1 auto;");
-    // A weight of 100 still took up to 1.8px from the name, which is enough to add an ellipsis.
-    expect(block(css("sidebar-work-index.css"), ".activity-thread-branch-meta")).toContain("flex: 0 100000 auto;");
+  it("gives up a thread row's Watcher word, then its title, on the first line and its branch, then its context, on the second, never the dot, the age or the project mark", () => {
+    const index = css("sidebar-work-index.css");
+    const row = block(index, ".activity-thread-select");
+    expect(row).toContain("overflow: hidden;");
+    expect(row).toContain("min-width: 0;");
+    expect(block(index, ".activity-thread-topline,\n.activity-thread-context")).toContain("min-width: 0;");
+
+    expect(block(index, ".activity-thread-dot,\n.activity-thread-mark")).toContain("flex: 0 0 var(--thread-mark-slot);");
+    expect(block(index, ".activity-thread-time")).toContain("flex: 0 0 auto;");
+    expect(block(
+      index,
+      ".activity-thread-topline > :is(.conversation-pin, .conversation-detached-mark, .conversation-split-mark),\n.activity-thread-provider",
+    )).toContain("flex: 0 0 auto;");
+    const watcher = block(index, ".thread-watcher-mark");
+    for (const rule of ["min-width: 0;", "flex: 0 100000 auto;", "overflow: hidden;", "text-overflow: ellipsis;", "white-space: nowrap;"]) {
+      expect(watcher, rule).toContain(rule);
+    }
+    expect(block(css("components/sidebar/SidebarSubagentBadge.css"), ".sidebar-subagent-badge")).toContain("flex: 0 0 auto;");
+
+    const title = block(index, ".activity-thread-title");
+    for (const rule of ["min-width: 20px;", "flex: 1 1 64px;", "overflow: hidden;", "white-space: nowrap;"]) {
+      expect(title, rule).toContain(rule);
+    }
+    const context = block(index, ".activity-thread-context-text");
+    for (const rule of ["min-width: 0;", "flex: 0 1 auto;", "overflow: hidden;", "text-overflow: ellipsis;", "white-space: nowrap;"]) {
+      expect(context, rule).toContain(rule);
+    }
+    const branch = block(index, ".activity-thread-branch");
+    for (const rule of ["min-width: 0;", "flex: 0 100000 auto;", "overflow: hidden;"]) {
+      expect(branch, rule).toContain(rule);
+    }
+    expect(block(index, ".activity-thread-branch > span")).toContain("text-overflow: ellipsis;");
+    expect(index).not.toMatch(/\.activity-thread-(?:context-text|branch|title)[^{]*\{[^}]*flex-shrink: 0/u);
+  });
+
+  it("keeps a dialog's own heading and button rules off the real components in its demonstrations", () => {
+    const tour = css("components/whats-new/WhatsNew.css");
+    const guide = css("components/welcome-guide/WelcomeGuide.css");
+    expect(block(tour, ".whats-new h2:not(:where(.vg-stage *))")).toContain("font-size: var(--text-xl);");
+    expect(block(tour, ".whats-new button:not(:where(.vg-stage *))")).toContain("font: inherit;");
+    expect(block(guide, ".welcome-guide h2:not(:where(.welcome-demo *))")).toContain("font-size: var(--text-xl);");
+    expect(block(guide, ".welcome-guide button:not(:where(.welcome-demo *))")).toContain("font: inherit;");
+    for (const sheet of [tour, guide]) {
+      expect(sheet).not.toMatch(/^\.(?:whats-new|welcome-guide) (?:h[1-6]|button|svg|span|div) \{/mu);
+    }
+  });
+
+  it("shortens a long chat title in a tour action instead of running the text under the picture", () => {
+    const tour = css("components/whats-new/WhatsNew.css");
+    expect(block(tour, ".whats-new-copy")).toContain("grid-template-columns: minmax(0, 1fr);");
+    expect(block(tour, ".whats-new-action")).toContain("max-width: 100%;");
+    expect(block(tour, ".whats-new-action > span")).toContain("text-overflow: ellipsis;");
   });
 
   it("wraps the sidebar footer instead of pushing buttons past the sidebar", () => {

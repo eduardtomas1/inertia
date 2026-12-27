@@ -1,15 +1,15 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, posix, resolve } from "node:path";
 
 import {
   canonicalDirectoryPath,
-  isContained,
   repositoryRoot,
 } from "./git/paths";
 import { runGit as runBoundedGit } from "./git/runner";
 import { GitError, isGitProcessTreeTerminationFailure } from "./git/types";
 import { normalizeIdentityPath } from "./project-identity";
+import { isInsideOrEqual } from "../node/path-containment";
 
 export class CheckpointError extends Error {}
 
@@ -83,12 +83,13 @@ export function isValidCheckpointRef(ref: string): boolean {
 
 function isContainedCanonicalPath(root: string, target: string): boolean {
   if (process.platform === "win32") {
-    const normalizedRoot = normalizeIdentityPath(root, "win32");
-    const normalizedTarget = normalizeIdentityPath(target, "win32");
-    return normalizedTarget === normalizedRoot
-      || normalizedTarget.startsWith(`${normalizedRoot}/`);
+    return isInsideOrEqual(
+      normalizeIdentityPath(root, "win32"),
+      normalizeIdentityPath(target, "win32"),
+      posix,
+    );
   }
-  return isContained(root, target);
+  return isInsideOrEqual(root, target);
 }
 
 export async function resolveCheckpointRepository(

@@ -244,9 +244,13 @@ describe("composer Resume primary action, shared Stop/Resume latch, and unlocked
       />,
     );
 
-    await screen.findByText("Already queued", undefined, { timeout: 5_000 });
+    const queued = await screen.findByText("Already queued", undefined, { timeout: 5_000 });
     const composer = document.querySelector(".composer")!;
-    expect(composer.querySelector(":scope > [data-composer-banner-dock] + .composer-queue-slot")).not.toBeNull();
+    const queueSlot = composer.querySelector(":scope > .composer-queue-slot")!;
+    expect(queueSlot).toBe(composer.firstElementChild);
+    expect(queueSlot).toContainElement(queued);
+    expect(queueSlot.compareDocumentPosition(composer.querySelector(":scope > .composer-input-zone")!) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .toBeTruthy();
 
     // Controls are unlocked while running (Decision 4.8).
     expect(screen.getByRole("button", { name: /Choose project access/u })).toBeEnabled();

@@ -7,7 +7,7 @@ import type { CodexAppServerOptions } from "./types";
 type Request = (
   method: string,
   params: JsonObject,
-  onResponseFrame?: (result?: JsonObject) => void,
+  onResponseFrame?: (result: JsonObject | null) => void,
   recordFailure?: CodexRequestFailureRecording,
 ) => Promise<JsonObject>;
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type Database from "better-sqlite3";
 
+import { cachedStatement } from "../persistence/statement-cache";
 import { commandFingerprints, durableId, durableJson, durableTimestamp } from "./json";
 import { ORCHESTRATION_V2_PROJECTION_VERSION } from "./projector";
 import {
@@ -130,13 +131,19 @@ export class OrchestrationEventStore {
   }
 
   revision(threadId: string): number {
-    const row = this.database.prepare(`SELECT COALESCE(MAX(revision), 0) AS revision
+    const row = cachedStatement(this.database, `SELECT COALESCE(MAX(revision), 0) AS revision
       FROM orchestration_v2_events WHERE thread_id = ?`).get(threadId) as { revision: number };
     return row.revision;
   }
 
+  headEventId(threadId: string): string | null {
+    const row = cachedStatement(this.database, `SELECT id FROM orchestration_v2_events
+      WHERE thread_id = ? ORDER BY revision DESC LIMIT 1`).get(threadId) as { id: string } | undefined;
+    return row?.id ?? null;
+  }
+
   projection(kind: string, id: string): Projection | null {
-    const row = this.database.prepare(`SELECT * FROM orchestration_v2_entities
+    const row = cachedStatement(this.database, `SELECT * FROM orchestration_v2_entities
       WHERE kind = ? AND id = ?`).get(kind, id) as ProjectionRow | undefined;
     return row ? {
       kind: row.kind, id: row.id, projectId: row.project_id, threadId: row.thread_id,
@@ -216,7 +223,7 @@ export class OrchestrationEventStore {
     const committed = this.database.transaction((): CommitResult => {
       const existing = this.receipt(input, input.command, commandType);
       if (existing) return { replayed: true, receipt: existing, events: [] };
-      const head = this.database.prepare(`SELECT project_id, revision FROM orchestration_v2_events
+      const head = cachedStatement(this.database, `SELECT project_id, revision FROM orchestration_v2_events
         WHERE thread_id = ? ORDER BY revision DESC LIMIT 1`).get(input.threadId) as
         { project_id: string; revision: number } | undefined;
       if (head && head.project_id !== input.projectId) throw new OrchestrationConflict("scope-conflict");
@@ -226,7 +233,7 @@ export class OrchestrationEventStore {
       for (const [index, draft] of input.events.entries()) {
         const id = randomUUID();
         const revision = input.expectedRevision + index + 1;
-        const inserted = this.database.prepare(`INSERT INTO orchestration_v2_events
+        const inserted = cachedStatement(this.database, `INSERT INTO orchestration_v2_events
           (id, project_id, thread_id, revision, command_id, type, created_at, payload_json)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, input.projectId, input.threadId,
           revision, input.commandId, draft.type, now, payloads[index]!);
@@ -237,7 +244,7 @@ export class OrchestrationEventStore {
         events.push(event);
       }
       for (const effect of effects) {
-        this.database.prepare(`INSERT INTO orchestration_v2_effects
+        cachedStatement(this.database, `INSERT INTO orchestration_v2_effects
           (id, project_id, thread_id, event_sequence, kind, replay_policy, runtime_id,
            state, available_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
           .run(effect.id, input.projectId, input.threadId, events[effect.eventIndex]!.sequence,
@@ -249,14 +256,14 @@ export class OrchestrationEventStore {
         firstSequence: events[0]?.sequence ?? null,
         lastSequence: events.at(-1)?.sequence ?? null, result: input.result, createdAt: now,
         status: "accepted", error: null, commandType };
-      this.database.prepare(`INSERT INTO orchestration_v2_receipts
+      cachedStatement(this.database, `INSERT INTO orchestration_v2_receipts
         (actor_id, command_id, thread_id, project_id, fingerprint,
          first_sequence, last_sequence, result_json, created_at, status, error, command_type)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'accepted', NULL, ?)`)
         .run(receipt.actorId, receipt.commandId, receipt.threadId, receipt.projectId, fingerprint,
           receipt.firstSequence, receipt.lastSequence, resultJson, now, commandType);
       if (receipt.lastSequence !== null) {
-        this.database.prepare(`UPDATE orchestration_v2_projection_metadata
+        cachedStatement(this.database, `UPDATE orchestration_v2_projection_metadata
           SET last_sequence = ?, updated_at = ? WHERE projection_name = ?`)
           .run(receipt.lastSequence, now, PROJECTION_NAME);
       }
@@ -419,7 +426,7 @@ export class OrchestrationEventStore {
   }
 
   private receiptRow(identity: Pick<CommandIdentity, "actorId" | "commandId">): ReceiptRow | undefined {
-    return this.database.prepare(`SELECT * FROM orchestration_v2_receipts
+    return cachedStatement(this.database, `SELECT * FROM orchestration_v2_receipts
       WHERE actor_id = ? AND command_id = ?`).get(identity.actorId, identity.commandId) as ReceiptRow | undefined;
   }
 
@@ -431,7 +438,7 @@ export class OrchestrationEventStore {
       if (previous && (previous.threadId !== event.threadId || previous.projectId !== event.projectId)) {
         throw new OrchestrationConflict("scope-conflict");
       }
-      this.database.prepare(`INSERT INTO orchestration_v2_entities
+      cachedStatement(this.database, `INSERT INTO orchestration_v2_entities
         (kind, id, project_id, thread_id, revision, payload_json) VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(kind, id) DO UPDATE SET revision = excluded.revision, payload_json = excluded.payload_json`)
         .run(projection.kind, projection.id, event.projectId, event.threadId,

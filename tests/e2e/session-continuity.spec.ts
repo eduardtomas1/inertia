@@ -5,6 +5,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { routeNotices } from "./support/status-surface";
 
 const rejectionMarker = "reject-saved-session";
 const turnLog = "session-continuity-turns.jsonl";
@@ -58,7 +59,7 @@ let app: AppFixture | undefined;
 test.afterEach(async () => { await app?.close(); });
 
 async function send(fixture: AppFixture, content: string): Promise<void> {
-  const routeReadiness = fixture.page.locator(".composer .provider-readiness");
+  const routeReadiness = routeNotices(fixture.page);
   await expect.poll(async () => await routeReadiness.allTextContents()).toEqual([]);
   await fixture.page.getByRole("textbox", { name: "Message" }).fill(content);
   await fixture.page.getByRole("button", { name: "Send message", exact: true }).click();

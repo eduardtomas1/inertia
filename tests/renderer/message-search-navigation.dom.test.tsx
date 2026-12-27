@@ -30,7 +30,7 @@ function fixture(splitConversation: Conversation | null = null, detached = false
     detachedChats: { ready: true, windows: [], conversationIds: new Set(detached ? [other.id] : []), atLimit: false, focus, open: vi.fn() },
     exitGlobalChat,
     conversationSelectionGenerationRef: generation, splitSelectionTransitionsRef: { current: 0 },
-    setSuppressedMainConversationIds: vi.fn(), setSecondaryPaneFirst: secondaryFirst,
+    showInMain: vi.fn(), setSecondaryPaneFirst: secondaryFirst,
     selectConversationCommand: select, updateSplitConversationId: vi.fn(), request, setActionError: error,
   }));
   return { hook, generation, selected, revealed, focus, nativeWindows, select, request, secondaryFirst, error, exitGlobalChat };

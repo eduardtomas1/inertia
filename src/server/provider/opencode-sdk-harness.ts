@@ -104,7 +104,6 @@ import {
   finite,
   imageMime,
   isOpenCodeIdleEvent,
-  objectValue,
   openCodeRequestRefused,
   openCodeRuntimeFailure,
   openCodeSessionTitle,
@@ -113,6 +112,7 @@ import {
   safeError,
   serverDiagnostic,
 } from "./opencode-sdk-support";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export {
   readOpenCodeSdkModels,
@@ -1115,9 +1115,9 @@ export function exactOpenCodeSteerReceipt(
   text: string,
   fileUris: readonly string[],
 ): boolean {
-  const envelope = objectValue(value);
-  const receipt = objectValue(envelope?.data);
-  const prompt = objectValue(receipt?.prompt);
+  const envelope = plainObjectOrNull(value);
+  const receipt = plainObjectOrNull(envelope?.data);
+  const prompt = plainObjectOrNull(receipt?.prompt);
   const files = Array.isArray(prompt?.files) ? prompt.files : [];
   if (
     receipt?.id !== id
@@ -1127,7 +1127,7 @@ export function exactOpenCodeSteerReceipt(
     || files.length !== fileUris.length
   ) return false;
   return files.every((file, index) =>
-    objectValue(file)?.uri === fileUris[index]);
+    plainObjectOrNull(file)?.uri === fileUris[index]);
 }
 
 function completesRequestedOpenCodeCompaction(

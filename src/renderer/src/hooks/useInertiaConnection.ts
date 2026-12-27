@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PendingInteractionStore, type PendingInteractionSource } from "../utils/pendingInteractionStore";
+import { provideWindowPendingInteractions } from "../utils/waitingRequests";
 import type {
   AppSnapshot,
   ClientCommand,
@@ -57,7 +58,7 @@ export interface InertiaConnection {
   clearError: () => void;
   sendCommand: (command: ClientCommand) => Promise<ServerEvent>;
   subscribe: (listener: EventListener) => () => void;
-  pendingInteractions?: PendingInteractionSource;
+  pendingInteractions: PendingInteractionSource;
 }
 
 export function useInertiaConnection(
@@ -69,6 +70,7 @@ export function useInertiaConnection(
   const pendingInteractionsRef = useRef<PendingInteractionStore | null>(null);
   pendingInteractionsRef.current ??= new PendingInteractionStore();
   const pendingInteractions = pendingInteractionsRef.current;
+  useEffect(() => provideWindowPendingInteractions(pendingInteractions), [pendingInteractions]);
   const projectionRef = useRef(new RuntimeProjectionSequence());
   const detailSubscriptionsRef = useRef(new RuntimeDetailSubscriptions());
   const reconnectRef = useRef<(() => void) | null>(null);

@@ -39,6 +39,7 @@ describe("main window preload", () => {
     expect(Object.isFrozen(bridge)).toBe(true);
     expect(Object.keys(bridge).sort()).toEqual([
       "acknowledgeDetachedChatDraft",
+      "acknowledgeReleaseHighlights",
       "approvePrivateConnectPairing",
       "beginAttachmentImport",
       "cancelAppUpdateDownload",
@@ -67,6 +68,7 @@ describe("main window preload", () => {
       "getPendingDetachedChatDrafts",
       "getPlatform",
       "getPrivateConnectState",
+      "getReleaseHighlights",
       "getRuntimeConnection",
       "getWindowContext",
       "importAttachments",

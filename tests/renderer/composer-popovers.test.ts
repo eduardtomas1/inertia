@@ -96,6 +96,16 @@ describe("Composer popover state", () => {
     }
   });
 
+  it("keeps a menu that fits at its own width and beside its trigger", () => {
+    for (const [left, horizontal, start] of [[93, "start", 93], [515, "end", 221]] as const) {
+      expect(calculateComposerPopoverPlacement({
+        trigger: { top: 480, bottom: 506, left, right: left + 26 },
+        boundary: { top: 0, right: 720, bottom: 560, left: 0 },
+        popover: { width: 320, height: 200 },
+      })).toMatchObject({ left: start, horizontal });
+    }
+  });
+
   it("flips below when needed and constrains tall menus to internal scrolling", () => {
     const boundary = { top: 0, right: 500, bottom: 400, left: 0 };
     const below = calculateComposerPopoverPlacement({

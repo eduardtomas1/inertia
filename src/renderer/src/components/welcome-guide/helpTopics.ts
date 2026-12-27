@@ -11,6 +11,7 @@ export const HELP_COMMANDS = [
   "tasks",
   "library",
   "welcome-guide",
+  "whats-new",
 ] as const;
 
 export type HelpCommand = typeof HELP_COMMANDS[number];
@@ -72,7 +73,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       },
       {
         name: "Chats without a project",
-        detail: "Choose No project from the composer's Project button, or Start without a project in the command palette. The chat works in its own chat folder, appears under No project in the sidebar and keeps that folder when it is deleted.",
+        detail: "Choose No project from the composer's Project button, or Start without a project in the command palette. The chat works in its own chat folder, is listed in the sidebar as Chat folder and keeps that folder when it is deleted.",
       },
       {
         name: "Import CLI conversations",
@@ -89,12 +90,18 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         detail: "Replay the first-run tour at any time.",
         jump: "Show welcome guide",
       },
+      {
+        name: "What’s new",
+        detail: "A short tour of the latest release, with a link to the full release notes.",
+        jump: "Show what’s new",
+      },
     ],
     jumps: [
       { label: "Add a project", command: "add-project" },
       { label: "Open Settings → Agents", settings: "agents" },
       { label: "Open Settings → Projects", settings: "projects" },
       { label: "Show welcome guide", command: "welcome-guide" },
+      { label: "Show what’s new", command: "whats-new" },
     ],
   },
   {
@@ -152,11 +159,23 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     entries: [
       {
         name: "Work list",
-        detail: "The sidebar lists your chats with live activity and elapsed time. A chat that needs your input or finishes gets a brief cue.",
+        detail: "The sidebar lists your chats under Needs you, Idle and Working. A dot marks a chat that waits on you, has finished unread or is working, and a chat that waits on you shows the command or the question under its title.",
       },
       {
         name: "Organize chats",
         detail: "Right-click a chat, or focus it and press Shift+F10, to pin, snooze, settle, rename, archive or open it in another window.",
+      },
+      {
+        name: "Select several chats",
+        detail: "⌘-click chats in the sidebar on macOS, or Ctrl-click them elsewhere, to act on them together; Shift-click takes a range. Right-click one of them for their actions, or drag it to move them all. Escape clears the selection.",
+      },
+      {
+        name: "Chat groups",
+        detail: "A group keeps related chats under one heading in the sidebar. Right-click a chat and choose Add to group, or drag it onto a group; drag it out to remove it. Choose the heading to fold the group, or right-click it to act on every chat in it.",
+      },
+      {
+        name: "Profiles",
+        detail: "A profile is a named set of projects. The round buttons at the bottom of the sidebar switch between them, and the sidebar, Tasks and Schedules then show only that work. New profile adds one; right-click a profile to edit it.",
       },
       {
         name: "Plan, goal and subagents",
@@ -385,7 +404,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       },
       {
         name: "Resume at reset",
-        detail: "When a chat stops at a subscription limit, the sidebar shows it as Limited and the composer offers Resume at reset and Snooze until reset. Continue with another model opens the model chooser to carry the chat to another provider. Inertia must be running to resume. If the provider has not reported new quota within an hour of the reset, or Inertia was closed at the time, nothing is sent and Resume now waits for you.",
+        detail: "When a chat stops at a subscription limit, the sidebar lists it under Needs you and the composer offers Resume at reset and Snooze until reset. Continue with another model opens the model chooser to carry the chat to another provider. Inertia must be running to resume. If the provider has not reported new quota within an hour of the reset, or Inertia was closed at the time, nothing is sent and Resume now waits for you.",
       },
       {
         name: "In the composer",
@@ -496,10 +515,14 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         shortcut: "open-surface",
         jump: "Open Settings → Keyboard",
       },
-      { name: "Settings", detail: "⌘, on macOS or Ctrl+, elsewhere opens and closes Settings. Search settings finds a setting by name; ↑, ↓ and Enter open it. Escape clears the search, then leaves Settings." },
+      { name: "Settings", detail: "⌘, on macOS or Ctrl+, elsewhere opens and closes Settings. It opens on a list of categories, each with its current value. / moves to Search settings, which finds a setting by name; ↑, ↓ and Enter open it. Escape clears the search, returns from a category to the list, then leaves Settings." },
       {
         name: "Chats and transcript",
-        detail: "Shift+F10 opens a focused chat's actions. In the transcript, Alt+↑ and Alt+↓ move between turns.",
+        detail: "Shift+F10 opens a focused chat's actions, Shift+Space selects it, and Alt+↑ and Alt+↓ move it within its group. In the transcript, Alt+↑ and Alt+↓ move between turns.",
+      },
+      {
+        name: "Profiles",
+        detail: "⌃1 to ⌃9 on macOS or Alt+1 to Alt+9 elsewhere switch profiles in the order of their buttons. The first shows all projects.",
       },
       {
         name: "Composer",

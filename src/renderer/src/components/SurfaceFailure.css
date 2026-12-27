@@ -1,0 +1,26 @@
+.surface-failure {
+  display: grid;
+  margin: auto;
+  padding: 12px;
+  justify-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-chrome);
+  text-align: center;
+}
+
+.surface-failure > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.surface-failure-dialog {
+  --dialog-width: 400px;
+}
+
+.surface-failure-dialog p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

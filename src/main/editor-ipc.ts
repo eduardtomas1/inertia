@@ -4,7 +4,12 @@ import { extname } from "node:path";
 import { ipcMain, type IpcMainInvokeEvent } from "electron";
 
 import type { RuntimeEditorContextResult } from "../node/runtime-editor-protocol.js";
-import type { DesktopWindowContext, OpenProjectPathRequest } from "../shared/desktop.js";
+import {
+  parseOpenProjectPathRequest,
+  type DesktopWindowContext,
+  type OpenProjectPathRequest,
+} from "../shared/desktop.js";
+import { DESKTOP_IPC } from "../shared/desktop-ipc.js";
 import {
   isEditorId,
   parseGetAvailableEditorsRequest,
@@ -14,6 +19,7 @@ import {
 } from "../shared/editors.js";
 import type { EditorLauncher } from "./editor-launcher.js";
 import { openDesktopLink, type DesktopLinkShell } from "./external-link-open.js";
+import { openAuthorizedProjectPath } from "./project-path-open.js";
 
 interface EditorIpcOptions {
   channel: string;
@@ -56,7 +62,7 @@ export async function resolveContextMenuEditorState(
   return { preferredEditor: context.preferredEditor, detectedEditors };
 }
 
-export async function openProjectPathInEditor(
+async function openProjectPathInEditor(
   launcher: EditorLauncher,
   runtime: EditorRuntimeBridge,
   resolvedPath: string,
@@ -113,13 +119,12 @@ export async function openAuthorizedDesktopLink(
   launcher: EditorLauncher,
   runtime: EditorRuntimeBridge | null,
   conversationId?: string,
-  platform: NodeJS.Platform = process.platform,
 ): Promise<void> {
   let resolvedContext: RuntimeEditorContextResult | null = null;
   await openDesktopLink(
     value,
     shell,
-    platform,
+    process.platform,
     async (authorizedPath, position) => {
       if (!resolvedContext || resolvedContext.authorizedPath !== authorizedPath) {
         return false;
@@ -148,4 +153,40 @@ export async function openAuthorizedDesktopLink(
       return filePath;
     },
   );
+}
+
+interface ProjectLinkRuntime extends EditorRuntimeBridge {
+  resolveProjectPath(request: OpenProjectPathRequest): Promise<string>;
+}
+
+interface ProjectLinkIpcOptions {
+  assertTrusted: EditorIpcOptions["assertTrusted"];
+  launcher: EditorLauncher;
+  runtime(): ProjectLinkRuntime | null;
+  shell: DesktopLinkShell;
+}
+
+export function registerProjectLinkIpc(options: ProjectLinkIpcOptions): void {
+  ipcMain.handle(DESKTOP_IPC.openProjectPath, async (event, ...args) => {
+    const context = options.assertTrusted(event, args.length, 1);
+    const request = parseOpenProjectPathRequest(args[0]);
+    if (!request) throw new Error("Invalid project path request");
+    if (context.role === "detached-chat" && request.conversationId !== context.conversationId) {
+      throw new Error("Detached chats can open files only for their owned conversation");
+    }
+    const runtime = options.runtime();
+    if (!runtime) throw new Error("The local runtime is not available");
+    const path = await runtime.resolveProjectPath(request);
+    if (request.action === "open-in-editor") {
+      return openProjectPathInEditor(options.launcher, runtime, path, request);
+    }
+    return openAuthorizedProjectPath(path, request.action, options.shell);
+  });
+
+  ipcMain.handle(DESKTOP_IPC.openExternal, async (event, ...args) => {
+    const context = options.assertTrusted(event, args.length, 1);
+    const [value] = args;
+    const conversationId = context.role === "detached-chat" ? context.conversationId : undefined;
+    await openAuthorizedDesktopLink(value, options.shell, options.launcher, options.runtime(), conversationId);
+  });
 }

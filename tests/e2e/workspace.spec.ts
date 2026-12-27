@@ -14,6 +14,7 @@ import {
   createAppFixture,
   type AppFixture,
 } from "./support/app-fixture";
+import { settingsCategory } from "./support/settings-navigation";
 
 const execFileAsync = promisify(execFile);
 
@@ -54,10 +55,9 @@ test("filters Work by project and manages chat history", async () => {
   await expect(projectMenu.getByRole("menuitem", { name: "New chat in Inertia" })).toBeVisible();
   await expect(projectMenu.getByRole("menuitem", { name: "Rename" })).toBeVisible();
   await expect(projectMenu.getByRole("group", { name: "Grouping behavior" })).toBeVisible();
-  await sidebar.getByRole("searchbox", {
-    name: "Search projects and conversations",
-  }).click();
+  await sidebar.getByRole("searchbox", { name: "Search projects and conversations" }).click();
   await expect(projectMenu).toHaveCount(0);
+  await expect(sidebar.getByRole("searchbox", { name: "Search projects and conversations" })).toBeFocused();
   await sidebar.getByRole("button", { name: "Filter work by project" }).click();
   await page.getByRole("dialog", { name: "Choose project filter" }).getByRole("button", { name: "Project actions for Inertia" }).first().click();
   await projectMenu.getByRole("menuitemradio", { name: "Keep separate", exact: true }).click();
@@ -77,12 +77,12 @@ test("filters Work by project and manages chat history", async () => {
     name: newChatAccessibleName,
   });
   await expect(threadCard).toBeVisible();
-  const trailing = activityCard.locator(".activity-thread-trailing");
-  await expect(trailing.locator("time")).toBeVisible();
-  const trailingBox = await trailing.boundingBox();
+  const time = activityCard.locator(".activity-thread-time");
+  await expect(time).toBeVisible();
+  const timeBox = await time.boundingBox();
   await activityCard.hover();
-  await expect(trailing).toHaveCSS("opacity", "0");
-  expect(await trailing.boundingBox()).toEqual(trailingBox);
+  await expect(time).toBeVisible();
+  expect(await time.boundingBox()).toEqual(timeBox);
   await expect(activityCard.getByRole("button", { name: "Thread actions for New chat" })).toHaveCount(0);
   const inlineActions = activityCard.locator(".thread-inline-actions");
   await expect(inlineActions).toBeVisible();
@@ -105,7 +105,7 @@ test("filters Work by project and manages chat history", async () => {
   })).toBeVisible();
   await doneCard.getByRole("button", { name: newChatAccessibleName }).press("Shift+F10");
   await page.getByRole("menuitem", { name: "Reopen thread" }).click();
-  await expect(sidebar.locator('.activity-thread[data-work-section="recent"].is-active').getByRole("button", {
+  await expect(sidebar.locator('.activity-thread[data-work-section="idle"].is-active').getByRole("button", {
     name: newChatAccessibleName,
   })).toBeVisible();
 
@@ -183,7 +183,7 @@ test("collapses composer settings without displacing send and right-aligns user 
 
 test("contains commit dialog focus and restores its trigger", async () => {
   await resizeWindow(1440, 920);
-  const trigger = page.getByRole("button", { name: "Commit", exact: true });
+  const trigger = page.getByRole("group", { name: "Git actions" }).getByRole("button", { name: "Commit", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Commit changes" });
   const message = dialog.getByRole("textbox", { name: "Commit message" });
@@ -289,8 +289,7 @@ test("keeps the macOS brand in the native titlebar row and starts a new chat", a
   }
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Appearance", exact: true }))
-    .toHaveAttribute("aria-current", "page");
+  await expect(settingsCategory(page, "Appearance")).toBeVisible();
   await brand.click();
   await expect(page.getByRole("heading", {
     name: /^What should we build in .+\?$/u,

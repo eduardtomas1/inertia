@@ -3,12 +3,13 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { objectValue } from "../codex/protocol";
 import { isProcessTreeTerminationUnconfirmed, terminateProcessTreeAndWait, type ProcessTreeTerminator } from "../process-lifecycle";
 import type { ProviderInstallationUseTransfer } from "./contracts";
 import { CappedProviderBuffer } from "./io";
 import { startOwnedOpenCodeServer } from "./opencode-owned-server";
 import { OpenCode2Client } from "./opencode2-client";
+import { providerVersionAtLeast } from "./provider-version-floors";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 interface OpenCode2ServerOptions {
   executable: string;
@@ -21,8 +22,21 @@ interface OpenCode2ServerOptions {
   terminateProcessTree?: ProcessTreeTerminator;
 }
 
+const PLUGIN_POLICY_ACTION_VERSION = "2.2.3";
+
+export function openCode2PluginDenyConfig(installationVersion: string | null | undefined): Record<string, unknown> {
+  return providerVersionAtLeast(installationVersion, PLUGIN_POLICY_ACTION_VERSION)
+    ? { policies: [{ action: "plugin.use", resource: "*", effect: "deny" }] }
+    : { experimental: { policies: [{ action: "integration.use", resource: "plugin:*", effect: "deny" }] } };
+}
+
 /** A private config view leaves provider credentials and native history provider-owned. */
-export function openCode2Environment(environment: NodeJS.ProcessEnv, directory: string, password: string): NodeJS.ProcessEnv {
+export function openCode2Environment(
+  environment: NodeJS.ProcessEnv,
+  directory: string,
+  password: string,
+  installationVersion: string | null | undefined,
+): NodeJS.ProcessEnv {
   const inherited = Object.fromEntries(Object.entries(environment).filter(([key]) => ![
     "OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT", "OPENCODE_CONFIG_DIR", "OPENCODE_PASSWORD", "OPENCODE_SERVER_PASSWORD",
     "OPENCODE_SERVER_USERNAME", "OPENCODE_PTY_HANDOFF", "OPENCODE_SIMULATE", "OPENCODE_MODELS_URL", "OPENCODE_MODELS_PATH",
@@ -34,10 +48,7 @@ export function openCode2Environment(environment: NodeJS.ProcessEnv, directory: 
     OPENCODE_CONFIG_PROJECT_DISABLE: "1",
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
     OPENCODE_DISABLE_AUTOUPDATE: "1",
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({
-      // OpenCode 2.0's policy gate runs before package resolution and module import.
-      experimental: { policies: [{ action: "integration.use", resource: "plugin:*", effect: "deny" }] },
-    }),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(openCode2PluginDenyConfig(installationVersion)),
   };
 }
 
@@ -50,7 +61,7 @@ export async function openOwnedOpenCode2Server(options: OpenCode2ServerOptions) 
   let started: Awaited<ReturnType<typeof startOwnedOpenCodeServer>>;
   try {
     started = await startOwnedOpenCodeServer(options.executable, options.cwd,
-      openCode2Environment(options.environment, directory, password), new CappedProviderBuffer(32 * 1024),
+      openCode2Environment(options.environment, directory, password, options.installationVersion), new CappedProviderBuffer(32 * 1024),
       options.terminateProcessTree ?? terminateProcessTreeAndWait, "OpenCode 2 owned server", options.signal, false);
   } catch (error) {
     if (isProcessTreeTerminationUnconfirmed(error)) lease?.quarantine("opencode2-start-cleanup-unconfirmed");
@@ -78,7 +89,7 @@ export async function openOwnedOpenCode2Server(options: OpenCode2ServerOptions) 
   started.child.once("error", fail); started.child.once("exit", fail);
   const client = new OpenCode2Client(started.url, password, { signal: options.signal, timeoutMs: options.timeoutMs });
   try {
-    const info = objectValue(await Promise.race([client.request("GET", "/api/info"), failure.then((error) => { throw error; })]));
+    const info = plainObjectOrNull(await Promise.race([client.request("GET", "/api/info"), failure.then((error) => { throw error; })]));
     if (!info || typeof info.version !== "string" || !/^2\.\d+\.\d+(?:[-+][a-z0-9.-]+)?$/iu.test(info.version)
       || options.installationVersion != null && info.version !== options.installationVersion
       || typeof info.pid !== "number" || !Number.isSafeInteger(info.pid) || info.pid < 1) throw new Error("The selected executable is not a verified OpenCode 2 server.");

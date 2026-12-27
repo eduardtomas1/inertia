@@ -1,5 +1,5 @@
 import { accessModeUnavailableReason, effectiveAccessMode } from "@shared/access-modes";
-import { Check, ChevronDown, Gauge } from "lucide-react";
+import { Check, Gauge } from "lucide-react";
 import clsx from "clsx";
 import type {
   Conversation,
@@ -15,16 +15,7 @@ import { useWatcherRunLock, WATCHER_RUN_LOCK_LABEL } from "../watcher/watcherCon
 import type { ComposerMenuController } from "./useComposerMenus";
 import type { ComposerFoldKey } from "./useComposerChipFolding";
 import { ComposerErpBuildControl } from "./ComposerErpBuildControl";
-
-export function SettingChevron(): React.JSX.Element {
-  return (
-    <ChevronDown
-      className="composer-setting-chevron"
-      size={12}
-      aria-hidden="true"
-    />
-  );
-}
+import { SettingChevron } from "./SettingChevron";
 
 export interface ComposerSettingsModel {
   reasoningOptions: ReadonlyArray<{

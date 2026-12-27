@@ -9,6 +9,7 @@ import {
   type HomebrewInfoReader,
 } from "./maintenance-homebrew-latest";
 import type { HomebrewLatestSource } from "./maintenance-install-source";
+import { plainObject } from "../../shared/plain-object";
 
 export const PROVIDER_CLI_RELEASE_COOLDOWN_MS = 72 * 60 * 60 * 1_000;
 export const PROVIDER_CLI_RELEASE_COOLDOWN_HOURS =
@@ -78,10 +79,6 @@ function publicFailure(error: unknown): string {
   return "Latest-version information is temporarily unavailable.";
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isPrerelease(version: string): boolean {
   return version.split("+", 1)[0]!.includes("-");
 }
@@ -95,7 +92,7 @@ function registrySpecMatcher(
     return (version) => !isPrerelease(version)
       && version.split(".", parts.length).every((part, index) => part === parts[index]);
   }
-  if (!DIST_TAG.test(spec) || !isRecord(distTags)) return null;
+  if (!DIST_TAG.test(spec) || !plainObject(distTags)) return null;
   const tagged = distTags[spec];
   if (typeof tagged !== "string" || !REGISTRY_VERSION.test(tagged)) return null;
   const prereleases = isPrerelease(tagged);
@@ -109,9 +106,9 @@ export function selectProviderRelease(
   now: number,
 ): ProviderReleaseSelection {
   if (
-    !isRecord(packument)
-    || !isRecord(packument.versions)
-    || !isRecord(packument.time)
+    !plainObject(packument)
+    || !plainObject(packument.versions)
+    || !plainObject(packument.time)
   ) {
     throw new Error("registry response did not include release times");
   }
@@ -125,7 +122,7 @@ export function selectProviderRelease(
   for (const version of candidates) {
     const manifest = versions[version];
     if (
-      !isRecord(manifest)
+      !plainObject(manifest)
       || (typeof manifest.deprecated === "string" && manifest.deprecated.length > 0)
     ) continue;
     const published = typeof time[version] === "string"

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { join } from "node:path";
@@ -92,7 +93,12 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   if (message.method === "account/rateLimits/read") {
-    send({ id: message.id, result: { rateLimits: null, rateLimitsByLimitId: null } });
+    const now = ${VISUAL_FIXED_NOW / 1000};
+    send({ id: message.id, result: { rateLimits: {
+      limitId: "codex",
+      primary: { usedPercent: 38, windowDurationMins: 300, resetsAt: now + 2 * 60 * 60 },
+      secondary: { usedPercent: 11, windowDurationMins: 10080, resetsAt: now + 4 * 24 * 60 * 60 }
+    }, rateLimitsByLimitId: null } });
     return;
   }
   if (message.id !== undefined) {
@@ -188,6 +194,15 @@ export async function prepareVisualWorkspaces(input: {
   return { billingDirectory, docsDirectory };
 }
 
+export function seededId(name: string): string {
+  const digest = createHash("sha256").update(name).digest("hex");
+  return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
+}
+
+export function seededTurnId(name: string): string {
+  return seededId(`turn:${name}`);
+}
+
 interface TurnSeed {
   id: string;
   conversationId: string;
@@ -205,9 +220,9 @@ export function beginTurn(store: RuntimeStore, seed: TurnSeed) {
   const requestedAt = at(seed.requestedAt);
   const startedAt = at(seed.requestedAt - 2 * SECOND);
   const { turn } = store.beginAgentTurn({
-    id: `visual-${seed.id}`,
+    id: seededTurnId(seed.id),
     conversationId: seed.conversationId,
-    runId: `visual-${seed.id}-run`,
+    runId: seededId(`run:${seed.id}`),
     content: seed.prompt,
     providerId,
     modelSelection,
@@ -389,6 +404,20 @@ export function seedVisualHistory(input: {
       { path: "src/export/invoices.ts", insertions: 12, deletions: 9 },
       { path: "tests/export/schema.test.ts", insertions: 88, deletions: 0, status: "A" },
     ]);
+    store.upsertUsage({
+      conversationId: conversations.finished,
+      turnId: finished.turn.id,
+      usedTokens: 92_480,
+      totalProcessedTokens: 418_300,
+      totalProcessedScope: "session",
+      maxTokens: 272_000,
+      inputTokens: 78_900,
+      cachedInputTokens: 52_600,
+      cacheWriteInputTokens: null,
+      outputTokens: 13_580,
+      reasoningOutputTokens: 3_240,
+      compactsAutomatically: null,
+    });
 
     const claudeTurn = beginTurn(store, {
       id: "handoff-claude",
@@ -474,210 +503,225 @@ export function seedVisualHistory(input: {
       desktopNotifications: false,
     });
     store.selectConversation(conversations.finished);
+    const timestamps: Array<[VisualChat, number]> = [
+      ["welcome", 30 * SECOND],
+      ["finished", 9 * MINUTE - 2 * MINUTE - 16 * SECOND],
+      ["failed", 26 * MINUTE - 26 * SECOND],
+      ["handoff", 2 * HOUR - 38 * SECOND],
+      ["multi", 3 * HOUR - 72 * SECOND],
+      ["yesterday", DAY + 2 * HOUR - 54 * SECOND],
+      ["threeDays", 3 * DAY + HOUR - 54 * SECOND],
+      ["sixDays", 6 * DAY + 3 * HOUR - 54 * SECOND],
+    ];
+    pinConversationTimes(storeDatabase(store), conversations, timestamps, ["welcome", "finished", "handoff", "multi", "yesterday", "threeDays", "sixDays"]);
   } finally {
     store.close();
   }
-  const timestamps: Array<[VisualChat, number]> = [
-    ["welcome", 30 * SECOND],
-    ["finished", 9 * MINUTE - 2 * MINUTE - 16 * SECOND],
-    ["failed", 26 * MINUTE - 26 * SECOND],
-    ["handoff", 2 * HOUR - 38 * SECOND],
-    ["multi", 3 * HOUR - 72 * SECOND],
-    ["yesterday", DAY + 2 * HOUR - 54 * SECOND],
-    ["threeDays", 3 * DAY + HOUR - 54 * SECOND],
-    ["sixDays", 6 * DAY + 3 * HOUR - 54 * SECOND],
-  ];
-  pinConversationTimes(input.testDirectory, conversations, timestamps, ["welcome", "finished", "handoff", "multi", "yesterday", "threeDays", "sixDays"]);
   return { conversations, turns: { finished: { id: finishedTurnId } } };
 }
 
+export function storeDatabase(store: RuntimeStore): Database.Database {
+  const database: unknown = Reflect.get(store, "database");
+  if (!(database instanceof Database)) throw new Error("The runtime store no longer keeps its connection in `database`.");
+  return database;
+}
+
 function pinConversationTimes(
-  testDirectory: string,
+  database: Database.Database,
   conversations: Partial<Record<VisualChat, string>>,
   timestamps: ReadonlyArray<readonly [VisualChat, number]>,
   viewed: readonly VisualChat[],
 ): void {
-  const database = new Database(join(testDirectory, "data", "inertia.sqlite"));
-  try {
-    const update = database.prepare("UPDATE conversations SET created_at = ?, updated_at = ?, last_viewed_at = ? WHERE id = ?");
-    database.transaction(() => {
-      for (const [chat, offset] of timestamps) {
-        const id = conversations[chat];
-        if (!id) continue;
-        const value = at(offset);
-        update.run(at(offset + 10 * MINUTE), value, viewed.includes(chat) ? value : null, id);
-      }
-    })();
-  } finally {
-    database.close();
-  }
+  const update = database.prepare("UPDATE conversations SET created_at = ?, updated_at = ?, last_viewed_at = ? WHERE id = ?");
+  database.transaction(() => {
+    for (const [chat, offset] of timestamps) {
+      const id = conversations[chat];
+      if (!id) continue;
+      const value = at(offset);
+      update.run(at(offset + 10 * MINUTE), value, viewed.includes(chat) ? value : null, id);
+    }
+  })();
+}
+
+export function pinTimes(database: Database.Database, entries: ReadonlyArray<readonly [conversationId: string, offset: number]>): void {
+  const update = database.prepare("UPDATE conversations SET created_at = ?, updated_at = ?, last_viewed_at = ? WHERE id = ?");
+  database.transaction(() => {
+    for (const [id, offset] of entries) update.run(at(offset + 10 * MINUTE), at(offset), at(offset), id);
+  })();
 }
 
 /**
  * Adds the running, approval and question turns to the running application's
  * database. The renderer reloads afterwards, so they appear as live work.
  */
+export interface LiveSeed {
+  store: RuntimeStore;
+  database: Database.Database;
+  conversations: Record<VisualChat, string>;
+}
+
+type LiveTurns = Pick<VisualSeed, "approvalRequest" | "inputRequest"> & {
+  turns: Pick<VisualSeed["turns"], "running" | "approval" | "question">;
+};
+
 export function seedVisualLiveTurns(input: {
   testDirectory: string;
   workspaceDirectory: string;
   conversations: Record<VisualChat, string>;
-}): Pick<VisualSeed, "approvalRequest" | "inputRequest"> & {
-  turns: Pick<VisualSeed["turns"], "running" | "approval" | "question">;
-} {
-  const { conversations } = input;
+}, more?: (live: LiveSeed) => void): LiveTurns {
   const store = new RuntimeStore(join(input.testDirectory, "data", "inertia.sqlite"), input.workspaceDirectory, {
     recoverInterruptedRuns: false,
   });
-  let reasoningId = "";
   try {
-    const running = beginTurn(store, {
-      id: "running",
-      conversationId: conversations.running,
-      prompt: "Refine the response timeline so long turns stay readable while they run, and keep me posted.",
-      requestedAt: 3 * MINUTE + 12 * SECOND,
-    });
-    const base = 3 * MINUTE + 10 * SECOND;
-    activity(store, conversations.running, running.turn, base - 2 * SECOND, "status", "Connected to the local runtime");
-    store.createMessage(conversations.running,
-      "I’m tracing how the timeline groups activity before changing anything, so the running view keeps its place.",
-      "assistant", [], running.turn.id, at(base - 5 * SECOND));
-    activity(store, conversations.running, running.turn, base - 8 * SECOND, "command", "rg -n \"ActivityGroup\" src/renderer");
-    activity(store, conversations.running, running.turn, base - 11 * SECOND, "tool", "Read src/renderer/src/components/response-timeline/viewport.tsx");
-    activity(store, conversations.running, running.turn, base - 15 * SECOND, "command", "npm run typecheck");
-    store.createMessage(conversations.running,
-      "The grouping is sound. I’m tightening the row spacing and asking a helper to map the scroll anchors while I edit.",
-      "assistant", [], running.turn.id, at(base - 40 * SECOND));
-    activity(store, conversations.running, running.turn, base - 44 * SECOND, "file", "Editing src/renderer/src/components/response-timeline/ActivityGroup.tsx", "running");
-    activity(store, conversations.running, running.turn, base - 47 * SECOND, "command", "npx vitest run tests/renderer/response-timeline", "running");
-    store.upsertSubagentTrace({
-      ...traceDefaults,
-      conversationId: conversations.running,
-      runId: running.turn.runId,
-      turnId: running.turn.id,
-      providerId: "codex",
-      providerAgentId: "visual-anchor-mapper",
-      providerName: "Anchor mapper",
-      providerRole: "explorer",
-      description: "Map every scroll anchor the timeline restores after a re-render.",
-      progress: "Reading the virtualized row cache",
-      activity: "Reading src/renderer/src/components/response-timeline/viewport.tsx",
-      model: "gpt-5.2-codex-mini",
-      status: "running",
-      isLive: true,
-      toolUseCount: 6,
-      sequence: 1,
-      updatedAt: at(base - 50 * SECOND),
-    });
-    store.upsertSubagentTrace({
-      ...traceDefaults,
-      conversationId: conversations.running,
-      runId: running.turn.runId,
-      turnId: running.turn.id,
-      providerId: "codex",
-      providerAgentId: "visual-spacing-checker",
-      providerName: "Spacing checker",
-      providerRole: "reviewer",
-      description: "Compare row spacing in the folded and open activity groups.",
-      progress: "Measuring the group header heights",
-      activity: "Running npx vitest run tests/renderer/activity-group.test.ts",
-      model: "gpt-5.3-codex",
-      status: "running",
-      isLive: true,
-      toolUseCount: 3,
-      sequence: 2,
-      updatedAt: at(base - 58 * SECOND),
-    });
-    const reasoning = store.createReasoning(conversations.running, running.turn.runId, running.turn.id);
-    reasoningId = reasoning.id;
-    store.updateReasoning(reasoning.id, {
-      content: "Comparing the row heights before and after the change so the scroll position does not jump when a group folds.",
-      status: "running",
-    });
-    store.updateConversation(conversations.running, { status: "running" });
-
-    const approval = beginTurn(store, {
-      id: "approval",
-      conversationId: conversations.approval,
-      prompt: "Run the migration verification against the staging snapshot.",
-      requestedAt: 4 * MINUTE + 30 * SECOND,
-    });
-    activity(store, conversations.approval, approval.turn, 4 * MINUTE + 24 * SECOND, "tool", "Read migrations/0042_invoice_schema.sql");
-    store.createMessage(conversations.approval,
-      "The migration looks complete. Running the verification needs access to the staging snapshot, so I’m asking first.",
-      "assistant", [], approval.turn.id, at(4 * MINUTE + 18 * SECOND));
-    store.updateAgentTurnLifecycle(approval.turn.id, { status: "waiting-for-approval", updatedAt: at(4 * MINUTE + 15 * SECOND) });
-    store.updateConversation(conversations.approval, { status: "needs-input", attentionKind: "approval" });
-
-    const question = beginTurn(store, {
-      id: "question",
-      conversationId: conversations.question,
-      prompt: "Lay out the invoice export screen.",
-      requestedAt: 6 * MINUTE + 40 * SECOND,
-    });
-    activity(store, conversations.question, question.turn, 6 * MINUTE + 32 * SECOND, "tool", "Read src/screens/ExportScreen.tsx");
-    store.updateAgentTurnLifecycle(question.turn.id, { status: "waiting-for-input", updatedAt: at(6 * MINUTE + 20 * SECOND) });
-    store.updateConversation(conversations.question, { status: "needs-input", attentionKind: "input" });
-    store.selectConversation(conversations.finished);
-
-    const approvalRequest: AgentApprovalRequest = {
-      id: "visual-approval-request",
-      providerId: "codex",
-      conversationId: conversations.approval,
-      runId: approval.turn.runId,
-      turnId: approval.turn.id,
-      kind: "command",
-      title: "Run the migration verification",
-      detail: "Reads the staging snapshot and compares row counts; nothing is written.",
-      command: "npm run migrate:verify -- --snapshot staging",
-      cwd: null,
-      reason: "The supervised command needs your approval before it runs.",
-      networkScope: null,
-      permissionRoots: [],
-      availableDecisions: ["cancel", "deny", "approve"],
-    };
-    const inputRequest: AgentInputRequest = {
-      id: "visual-input-request",
-      providerId: "codex",
-      conversationId: conversations.question,
-      runId: question.turn.runId,
-      turnId: question.turn.id,
-      autoResolutionMs: null,
-      questions: [{
-        id: "visual-layout",
-        header: "Layout",
-        question: "Which layout should the export screen use?",
-        isOther: true,
-        isSecret: false,
-        allowMultiple: false,
-        options: [
-          { id: "table", label: "Table", description: "One row per invoice, sortable columns." },
-          { id: "cards", label: "Cards", description: "One card per invoice with the total first." },
-        ],
-      }],
-    };
-    return {
-      turns: {
-        running: { id: running.turn.id, runId: running.turn.runId },
-        approval: { id: approval.turn.id, runId: approval.turn.runId },
-        question: { id: question.turn.id, runId: question.turn.runId },
-      },
-      approvalRequest,
-      inputRequest,
-    };
+    const live = { store, database: storeDatabase(store), conversations: input.conversations };
+    return live.database.transaction(() => {
+      const turns = liveTurns(live);
+      more?.(live);
+      return turns;
+    }).immediate();
   } finally {
     store.close();
-    const database = new Database(join(input.testDirectory, "data", "inertia.sqlite"));
-    try {
-      if (reasoningId) {
-        database.prepare("UPDATE agent_reasonings SET created_at = ? WHERE id = ?").run(at(3 * MINUTE - 52 * SECOND), reasoningId);
-      }
-    } finally {
-      database.close();
-    }
-    pinConversationTimes(input.testDirectory, conversations, [
-      ["running", 3 * MINUTE + 12 * SECOND],
-      ["approval", 4 * MINUTE + 15 * SECOND],
-      ["question", 6 * MINUTE + 20 * SECOND],
-    ], ["running"]);
   }
+}
+
+function liveTurns({ store, database, conversations }: LiveSeed): LiveTurns {
+  const running = beginTurn(store, {
+    id: "running",
+    conversationId: conversations.running,
+    prompt: "Refine the response timeline so long turns stay readable while they run, and keep me posted.",
+    requestedAt: 3 * MINUTE + 12 * SECOND,
+  });
+  const base = 3 * MINUTE + 10 * SECOND;
+  activity(store, conversations.running, running.turn, base - 2 * SECOND, "status", "Connected to the local runtime");
+  store.createMessage(conversations.running,
+    "I’m tracing how the timeline groups activity before changing anything, so the running view keeps its place.",
+    "assistant", [], running.turn.id, at(base - 5 * SECOND));
+  activity(store, conversations.running, running.turn, base - 8 * SECOND, "command", "rg -n \"ActivityGroup\" src/renderer");
+  activity(store, conversations.running, running.turn, base - 11 * SECOND, "tool", "Read src/renderer/src/components/response-timeline/viewport.tsx");
+  activity(store, conversations.running, running.turn, base - 15 * SECOND, "command", "npm run typecheck");
+  store.createMessage(conversations.running,
+    "The grouping is sound. I’m tightening the row spacing and asking a helper to map the scroll anchors while I edit.",
+    "assistant", [], running.turn.id, at(base - 40 * SECOND));
+  activity(store, conversations.running, running.turn, base - 44 * SECOND, "file", "Editing src/renderer/src/components/response-timeline/ActivityGroup.tsx", "running");
+  activity(store, conversations.running, running.turn, base - 47 * SECOND, "command", "npx vitest run tests/renderer/response-timeline", "running");
+  store.upsertSubagentTrace({
+    ...traceDefaults,
+    conversationId: conversations.running,
+    runId: running.turn.runId,
+    turnId: running.turn.id,
+    providerId: "codex",
+    providerAgentId: "visual-anchor-mapper",
+    providerName: "Anchor mapper",
+    providerRole: "explorer",
+    description: "Map every scroll anchor the timeline restores after a re-render.",
+    progress: "Reading the virtualized row cache",
+    activity: "Reading src/renderer/src/components/response-timeline/viewport.tsx",
+    model: "gpt-5.2-codex-mini",
+    status: "running",
+    isLive: true,
+    toolUseCount: 6,
+    sequence: 1,
+    updatedAt: at(base - 50 * SECOND),
+  });
+  store.upsertSubagentTrace({
+    ...traceDefaults,
+    conversationId: conversations.running,
+    runId: running.turn.runId,
+    turnId: running.turn.id,
+    providerId: "codex",
+    providerAgentId: "visual-spacing-checker",
+    providerName: "Spacing checker",
+    providerRole: "reviewer",
+    description: "Compare row spacing in the folded and open activity groups.",
+    progress: "Measuring the group header heights",
+    activity: "Running npx vitest run tests/renderer/activity-group.test.ts",
+    model: "gpt-5.3-codex",
+    status: "running",
+    isLive: true,
+    toolUseCount: 3,
+    sequence: 2,
+    updatedAt: at(base - 58 * SECOND),
+  });
+  const reasoning = store.createReasoning(conversations.running, running.turn.runId, running.turn.id);
+  store.updateReasoning(reasoning.id, {
+    content: "Comparing the row heights before and after the change so the scroll position does not jump when a group folds.",
+    status: "running",
+  });
+  store.updateConversation(conversations.running, { status: "running" });
+
+  const approval = beginTurn(store, {
+    id: "approval",
+    conversationId: conversations.approval,
+    prompt: "Run the migration verification against the staging snapshot.",
+    requestedAt: 4 * MINUTE + 30 * SECOND,
+  });
+  activity(store, conversations.approval, approval.turn, 4 * MINUTE + 24 * SECOND, "tool", "Read migrations/0042_invoice_schema.sql");
+  store.createMessage(conversations.approval,
+    "The migration looks complete. Running the verification needs access to the staging snapshot, so I’m asking first.",
+    "assistant", [], approval.turn.id, at(4 * MINUTE + 18 * SECOND));
+  store.updateAgentTurnLifecycle(approval.turn.id, { status: "waiting-for-approval", updatedAt: at(4 * MINUTE + 15 * SECOND) });
+  store.updateConversation(conversations.approval, { status: "needs-input", attentionKind: "approval" });
+
+  const question = beginTurn(store, {
+    id: "question",
+    conversationId: conversations.question,
+    prompt: "Lay out the invoice export screen.",
+    requestedAt: 6 * MINUTE + 40 * SECOND,
+  });
+  activity(store, conversations.question, question.turn, 6 * MINUTE + 32 * SECOND, "tool", "Read src/screens/ExportScreen.tsx");
+  store.updateAgentTurnLifecycle(question.turn.id, { status: "waiting-for-input", updatedAt: at(6 * MINUTE + 20 * SECOND) });
+  store.updateConversation(conversations.question, { status: "needs-input", attentionKind: "input" });
+  store.selectConversation(conversations.finished);
+
+  const approvalRequest: AgentApprovalRequest = {
+    id: "visual-approval-request",
+    providerId: "codex",
+    conversationId: conversations.approval,
+    runId: approval.turn.runId,
+    turnId: approval.turn.id,
+    kind: "command",
+    title: "Run the migration verification",
+    detail: "Reads the staging snapshot and compares row counts; nothing is written.",
+    command: "npm run migrate:verify -- --snapshot staging",
+    cwd: null,
+    reason: "The supervised command needs your approval before it runs.",
+    networkScope: null,
+    permissionRoots: [],
+    availableDecisions: ["cancel", "deny", "approve"],
+  };
+  const inputRequest: AgentInputRequest = {
+    id: "visual-input-request",
+    providerId: "codex",
+    conversationId: conversations.question,
+    runId: question.turn.runId,
+    turnId: question.turn.id,
+    autoResolutionMs: null,
+    questions: [{
+      id: "visual-layout",
+      header: "Layout",
+      question: "Which layout should the export screen use?",
+      isOther: true,
+      isSecret: false,
+      allowMultiple: false,
+      options: [
+        { id: "table", label: "Table", description: "One row per invoice, sortable columns." },
+        { id: "cards", label: "Cards", description: "One card per invoice with the total first." },
+      ],
+    }],
+  };
+  database.prepare("UPDATE agent_reasonings SET created_at = ? WHERE id = ?").run(at(3 * MINUTE - 52 * SECOND), reasoning.id);
+  pinConversationTimes(database, conversations, [
+    ["running", 3 * MINUTE + 12 * SECOND],
+    ["approval", 4 * MINUTE + 15 * SECOND],
+    ["question", 6 * MINUTE + 20 * SECOND],
+  ], ["running"]);
+  return {
+    turns: {
+      running: { id: running.turn.id, runId: running.turn.runId },
+      approval: { id: approval.turn.id, runId: approval.turn.runId },
+      question: { id: question.turn.id, runId: question.turn.runId },
+    },
+    approvalRequest,
+    inputRequest,
+  };
 }

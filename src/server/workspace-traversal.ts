@@ -4,11 +4,7 @@ import {
   opendir,
   realpath,
 } from "node:fs/promises";
-import {
-  isAbsolute,
-  relative,
-  sep,
-} from "node:path";
+import { isInsideOrEqual } from "../node/path-containment";
 
 export type WorkspaceEntryKind =
   | "file"
@@ -53,12 +49,6 @@ const workspaceEntryPathCollator = new Intl.Collator("en", {
   sensitivity: "variant",
 });
 
-function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === ""
-    || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
-}
-
 function sameIdentity(
   left: WorkspaceEntryIdentity,
   right: WorkspaceEntryIdentity,
@@ -82,7 +72,7 @@ async function stableContainedDirectory(
   return !info.isSymbolicLink()
     && info.isDirectory()
     && sameIdentity(info, identity)
-    && isContained(root, await realpath(absolute));
+    && isInsideOrEqual(root, await realpath(absolute));
 }
 
 export async function openStableWorkspaceDirectory(

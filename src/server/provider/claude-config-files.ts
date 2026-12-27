@@ -9,6 +9,7 @@ import {
   runClaudeSkillFilesystemOperation,
   type ClaudeSkillOperationControl,
 } from "./claude-skill-operation";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 const MAX_PROJECT_ANCESTORS = 64;
 
@@ -34,16 +35,6 @@ export function claudeEnvironmentValue(
   )?.[1];
 }
 
-export function isContainedPath(root: string, candidate: string): boolean {
-  const fromRoot = relative(root, candidate);
-  return fromRoot === ""
-    || (
-      fromRoot !== ".."
-      && !fromRoot.startsWith(`..${sep}`)
-      && !isAbsolute(fromRoot)
-    );
-}
-
 export function hasUnpairedSurrogate(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
@@ -64,7 +55,7 @@ export async function plainPathComponents(
   control: ClaudeSkillOperationControl,
 ): Promise<boolean> {
   const fromRoot = relative(root, candidate);
-  if (!isContainedPath(root, candidate)) return false;
+  if (!isInsideOrEqual(root, candidate)) return false;
   let current = root;
   for (const component of fromRoot.split(sep).filter(Boolean)) {
     checkClaudeSkillOperation(control);
@@ -206,7 +197,7 @@ export async function readBoundedRegularFile(
       path,
       async () => await realpath(path),
     );
-    if (!isContainedPath(containmentRoot, resolvedBefore)) return null;
+    if (!isInsideOrEqual(containmentRoot, resolvedBefore)) return null;
   } catch {
     checkClaudeSkillOperation(control);
     return null;
@@ -294,7 +285,7 @@ export async function readBoundedDirectory(
       directory,
       async () => await realpath(directory),
     );
-    if (!isContainedPath(containmentRoot, resolved)) return [];
+    if (!isInsideOrEqual(containmentRoot, resolved)) return [];
   } catch {
     checkClaudeSkillOperation(control);
     return [];
@@ -364,8 +355,8 @@ export function isClaudePersonalDirectory(
   directory: string,
   policy: ClaudeLinkPolicy,
 ): boolean {
-  return (policy.home !== null && isContainedPath(directory, policy.home))
-    || policy.configHomes.some((configHome) => isContainedPath(configHome, directory));
+  return (policy.home !== null && isInsideOrEqual(directory, policy.home))
+    || policy.configHomes.some((configHome) => isInsideOrEqual(configHome, directory));
 }
 
 export function claudeLinkTargetAllowed(
@@ -374,12 +365,12 @@ export function claudeLinkTargetAllowed(
   subtree: "skills" | "agents",
 ): boolean {
   return dirname(target) !== target
-    && (policy.repository === undefined || isContainedPath(policy.repository, target))
-    && (policy.home === null || !isContainedPath(target, policy.home))
+    && (policy.repository === undefined || isInsideOrEqual(policy.repository, target))
+    && (policy.home === null || !isInsideOrEqual(target, policy.home))
     && policy.configHomes.every((configHome) => {
       const allowed = join(configHome, subtree);
-      return !isContainedPath(configHome, target)
-        || (target !== allowed && isContainedPath(allowed, target));
+      return !isInsideOrEqual(configHome, target)
+        || (target !== allowed && isInsideOrEqual(allowed, target));
     });
 }
 

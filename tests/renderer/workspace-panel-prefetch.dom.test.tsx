@@ -211,10 +211,11 @@ describe("right panel surface host", () => {
     fireEvent.keyDown(prompt, { key: "d" });
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
-    const files = within(launcher).getByText("Files").closest("[aria-disabled]");
-    expect(files).toHaveAttribute("aria-disabled", "true");
-    expect(files).not.toHaveAttribute("title");
-    expect(files).toHaveTextContent("Available after the first message creates this isolated worktree.");
+    expect(within(launcher).queryByRole("button", { name: /^Files/u })).toBeNull();
+    expect(launcher).toHaveAttribute("aria-keyshortcuts", "D B T H A U G P");
+    const note = within(launcher).getByText("Files").closest("p");
+    expect(note).not.toHaveAttribute("title");
+    expect(note).toHaveTextContent("Files Available after the first message creates this isolated worktree.");
     fireEvent.keyDown(document.body, { key: "f" });
     expect(screen.queryByRole("tab", { name: "Files" })).not.toBeInTheDocument();
 

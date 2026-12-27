@@ -1,11 +1,3 @@
-.turn-working-state[data-working-header="working"] .turn-working-elapsed {
-  gap: 4px;
-}
-
-.turn-working-heading {
-  color: var(--text-muted);
-}
-
 .turn-working-live-line {
   display: flex;
   min-width: 0;

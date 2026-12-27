@@ -6,13 +6,18 @@ import type { AppView } from "../../src/renderer/src/appView";
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { loadDevicesSections } from "../../src/renderer/src/components/settings/sections/DevicesSettings";
 import { useSettingsMode } from "../../src/renderer/src/hooks/useSettingsMode";
+import type { SettingsTarget } from "../../src/renderer/src/lib/settingsTarget";
 import { conversation } from "./composer-fixtures";
-import { settingsViewProps } from "./settings-view-fixtures";
+import { openSettingsCategory, settingsCategoryRow, settingsViewProps } from "./settings-view-fixtures";
 import { archivedChatsProps } from "./archived-chats-fixtures";
 
 type SettingsOverrides = Parameters<typeof settingsViewProps>[0];
 
-function Harness({ initialView = "workspace", overrides }: { initialView?: AppView; overrides?: SettingsOverrides }): React.JSX.Element {
+function Harness({ initialView = "workspace", target, overrides }: {
+  initialView?: AppView;
+  target?: SettingsTarget;
+  overrides?: SettingsOverrides;
+}): React.JSX.Element {
   const [view, setView] = useState<AppView>(initialView);
   const [transientOpener, setTransientOpener] = useState(true);
   const mode = useSettingsMode({ view, navigateToView: setView });
@@ -22,16 +27,16 @@ function Harness({ initialView = "workspace", overrides }: { initialView?: AppVi
         {view === "settings" ? (
           <SettingsView
             {...settingsViewProps(overrides)}
-            target={mode.settingsTarget}
-            initialSection={mode.lastSection}
-            onSectionChange={mode.rememberSection}
+            target={mode.settingsRoute.target}
+            onNavigate={mode.openSettings}
           />
         ) : view === "workspace" ? (
           <section aria-label="Message composer"><textarea aria-label="Message" /></section>
         ) : <p>Usage</p>}
         {view === "settings" && <div role="menu" aria-label="Open menu"><button type="button" role="menuitem">Menu item</button></div>}
       </section>
-      <button type="button" onClick={() => mode.openSettings()}>Open settings</button>
+      <button type="button" onClick={() => mode.openSettings(target)}>Open settings</button>
+      <button type="button" onClick={() => mode.openSettings()}>Settings</button>
       <button type="button" onClick={() => mode.toggleSettings()}>Toggle settings</button>
       {transientOpener && view !== "settings" && (
         <button type="button" onClick={() => { setTransientOpener(false); mode.openSettings(); }}>Palette item</button>
@@ -116,9 +121,8 @@ describe("Settings as a mode", () => {
   });
 
   it("leaves Settings with Escape from a closed select", () => {
-    render(<Harness />);
+    render(<Harness target={{ section: "keyboard" }} />);
     openFrom("Open settings");
-    fireEvent.click(screen.getByRole("button", { name: "Keyboard" }));
     pressEscape(screen.getByLabelText("Search everything key"));
     expect(screen.getByLabelText("Current view")).toHaveTextContent("workspace");
   });
@@ -140,9 +144,8 @@ describe("Settings as a mode", () => {
   });
 
   it("reverts an unsaved text field on the first Escape and leaves on the second", async () => {
-    render(<Harness />);
+    render(<Harness target={{ section: "devices" }} />);
     openFrom("Open settings");
-    fireEvent.click(screen.getByRole("button", { name: "Devices & integrations" }));
     const repository = await screen.findByLabelText("Repository URL");
     repository.focus();
     fireEvent.change(repository, { target: { value: "not a url" } });
@@ -161,9 +164,8 @@ describe("Settings as a mode", () => {
   });
 
   it("leaves on the first Escape when the text field matches the saved value", async () => {
-    render(<Harness />);
+    render(<Harness target={{ section: "devices" }} />);
     openFrom("Open settings");
-    fireEvent.click(screen.getByRole("button", { name: "Devices & integrations" }));
     const repository = await screen.findByLabelText("Repository URL");
     repository.focus();
     fireEvent.change(repository, { target: { value: " " } });
@@ -184,9 +186,8 @@ describe("Settings as a mode", () => {
       requestId: "request",
       result: { kind: "support.report" as const, report: null },
     }));
-    render(<Harness overrides={{ onReportCommand: onReportCommand as never }} />);
+    render(<Harness target={{ section: "help" }} overrides={{ onReportCommand: onReportCommand as never }} />);
     openFrom("Open settings");
-    fireEvent.click(screen.getByRole("button", { name: "Help" }));
     await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Help" })).toHaveFocus());
     const description = await screen.findByRole("textbox", { name: "What happened" });
     await waitFor(() => expect(description).toBeEnabled());
@@ -205,9 +206,8 @@ describe("Settings as a mode", () => {
 
   it("clears the archived chats filter with Escape before leaving", async () => {
     const archived = { ...conversation("33333333-3333-4333-8333-333333333333"), title: "Old investigation", archivedAt: "2026-09-01T00:00:00.000Z" };
-    render(<Harness overrides={archivedChatsProps([archived])} />);
+    render(<Harness target={{ section: "data" }} overrides={archivedChatsProps([archived])} />);
     openFrom("Open settings");
-    fireEvent.click(screen.getByRole("button", { name: "Data" }));
     await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Data" })).toHaveFocus());
     const filter = await screen.findByRole("searchbox", { name: "Filter archived chats" });
     filter.focus();
@@ -226,7 +226,7 @@ describe("Settings as a mode", () => {
     const onUpdate = vi.fn(async () => undefined);
     render(<Harness overrides={{ onUpdate }} />);
     openFrom("Open settings");
-    fireEvent.click(screen.getByRole("button", { name: "Devices & integrations" }));
+    openSettingsCategory("Devices & integrations");
     await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Devices & integrations" })).toHaveFocus());
     const repository = await screen.findByLabelText("Repository URL");
     repository.focus();
@@ -238,16 +238,78 @@ describe("Settings as a mode", () => {
     expect(onUpdate).toHaveBeenCalledWith({ discordReleaseRepositoryUrl: "https://gitlab.com/acme/widgets" });
   });
 
-  it("remembers the last section when Settings opens again and moves focus to the section title", async () => {
+  it("opens on the list of categories with the search field focused, and opens there again after a category was left", async () => {
     render(<Harness />);
     openFrom("Open settings");
-    fireEvent.click(screen.getByRole("button", { name: "Keyboard" }));
+    expect(screen.getByRole("combobox", { name: "Search settings" })).toHaveFocus();
+    openSettingsCategory("Keyboard");
     await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Keyboard" })).toHaveFocus());
-    pressEscape();
+    fireEvent.click(screen.getByRole("button", { name: "Toggle settings" }));
+    expect(screen.getByLabelText("Current view")).toHaveTextContent("workspace");
 
     openFrom("Open settings");
-    expect(screen.getByRole("button", { name: "Keyboard" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("main", { name: "Settings" })).toHaveFocus();
+    expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Search settings" })).toHaveFocus();
+  });
+
+  it("returns from a category opened in the list to its row with Escape, and leaves with the next Escape", async () => {
+    render(<Harness />);
+    const opener = openFrom("Open settings");
+    openSettingsCategory("Keyboard");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Keyboard" })).toHaveFocus());
+
+    const first = pressEscape();
+    expect(first.defaultPrevented).toBe(true);
+    expect(screen.getByLabelText("Current view")).toHaveTextContent("settings");
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    expect(settingsCategoryRow("Keyboard")).toHaveFocus();
+
+    pressEscape();
+    expect(screen.getByLabelText("Current view")).toHaveTextContent("workspace");
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("leaves a category opened from outside Settings with one Escape, and reaches the list with Back", async () => {
+    render(<Harness target={{ section: "agents" }} />);
+    openFrom("Open settings");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Agents" })).toHaveFocus());
+    fireEvent.click(screen.getByRole("button", { name: "Back to Settings" }));
+    expect(settingsCategoryRow("Agents")).toHaveFocus();
+    expect(screen.getByLabelText("Current view")).toHaveTextContent("settings");
+    pressEscape();
+    expect(screen.getByLabelText("Current view")).toHaveTextContent("workspace");
+
+    openFrom("Open settings");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Agents" })).toHaveFocus());
+    pressEscape();
+    expect(screen.getByLabelText("Current view")).toHaveTextContent("workspace");
+  });
+
+  it("shows the list when Settings is chosen again while a category is open", async () => {
+    render(<Harness target={{ section: "help" }} />);
+    openFrom("Open settings");
+    expect(await screen.findByRole("heading", { level: 2, name: "Help" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    pressEscape();
+    expect(screen.getByLabelText("Current view")).toHaveTextContent("workspace");
+  });
+
+  it("moves to the search field with the slash key from the list and from a category", async () => {
+    render(<Harness />);
+    openFrom("Open settings");
+    const slash = (target: Element): boolean => fireEvent.keyDown(target, { key: "/" });
+    settingsCategoryRow("Chats").focus();
+    expect(slash(settingsCategoryRow("Chats"))).toBe(false);
+    expect(screen.getByRole("combobox", { name: "Search settings" })).toHaveFocus();
+    expect(slash(screen.getByRole("combobox", { name: "Search settings" }))).toBe(true);
+
+    openSettingsCategory("Chats");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toHaveFocus());
+    expect(slash(screen.getByRole("heading", { level: 2, name: "Chats" }))).toBe(false);
+    expect(screen.getByRole("combobox", { name: "Search settings" })).toHaveFocus();
   });
 
   it("toggles Settings open and closed", () => {

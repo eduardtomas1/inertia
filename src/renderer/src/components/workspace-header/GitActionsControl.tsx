@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import {
   ArrowDownUp,
   ChevronDown,
@@ -14,17 +14,18 @@ import type { GitStatusSnapshot } from "@shared/contracts";
 import { useDismissibleMenu } from "../../hooks/useDismissibleMenu";
 import { useFocusOutDismiss } from "./useFocusOutDismiss";
 import { TooltipButton } from "../TooltipButton";
-import {
-  resolveQuickAction,
-  type GitQuickAction,
-} from "../../utils/gitActionsControl";
-import type { HeaderGitActionId } from "../../utils/headerGitActions";
-import { loadCommitDialog } from "../lazySurfaceLoaders";
+import type { GitQuickAction } from "../../utils/gitActionsControl";
 import { HeaderMenuGroup } from "./HeaderMenuGroup";
 import type { HeaderControlPresentation } from "./ProjectActionsControl";
+import { useGitActionDispatch } from "./useGitActionDispatch";
+import { lazySurface } from "../lazySurface";
+import { loadWorkspaceGitActionMenu } from "./gitActionMenuLoader";
+import { SurfaceFailureMenuItem, SurfaceFailurePopover } from "../surfaceFailure";
 
-const loadWorkspaceGitActionMenu = () => import("../WorkspaceGitActionMenu");
-const WorkspaceGitActionMenu = lazy(loadWorkspaceGitActionMenu);
+const WorkspaceGitActionMenu = lazySurface(loadWorkspaceGitActionMenu, ({ embedded }, retry) => {
+  const Failure = embedded ? SurfaceFailureMenuItem : SurfaceFailurePopover;
+  return <Failure name="The Git menu" onRetry={retry} />;
+});
 
 const GIT_STATUS_WINDOW_REFRESH_DEBOUNCE_MS = 250;
 
@@ -85,7 +86,15 @@ export function GitActionsControl({
   const anchorRef = useRef<HTMLDivElement>(null);
   const dismissOnFocusOut = useCallback(() => dismissMenu("context-change"), [dismissMenu]);
   useFocusOutDismiss(anchorRef, menu !== null && presentation === "toolbar", dismissOnFocusOut);
-  const quickAction = resolveQuickAction(status, busy);
+  const { quickAction, runAction, runQuickAction, preloadQuickAction, preloadMenu, onMenuOpen } = useGitActionDispatch(
+    status,
+    busy,
+    { onCommit, onPush, onPull, onFetch, onOpenPullRequest, onPushAndCreatePullRequest, onOpenBranches, onRefreshStatus },
+    (origin) => {
+      if (origin === "menu" && menu) dismissMenu("selection");
+      onRequestMenuClose?.();
+    },
+  );
   const quickActionDisabledReason = quickAction.disabled
     ? quickAction.hint ?? "This action is currently unavailable."
     : null;
@@ -117,24 +126,6 @@ export function GitActionsControl({
     };
   }, []);
 
-  const runAction = (action: HeaderGitActionId): void => {
-    if (menu) dismissMenu("selection");
-    onRequestMenuClose?.();
-    if (action === "commit") onCommit();
-    else if (action === "fetch") onFetch?.();
-    else if (action === "pull") onPull();
-    else if (action === "push") onPush();
-    else onOpenPullRequest();
-  };
-  const runQuickAction = (): void => {
-    if (quickAction.disabled) return;
-    onRequestMenuClose?.();
-    if (quickAction.kind === "commit") onCommit();
-    else if (quickAction.kind === "push") onPush();
-    else if (quickAction.kind === "pull") onPull();
-    else if (quickAction.kind === "push_pull_request") onPushAndCreatePullRequest();
-    else if (quickAction.kind === "create_branch") onOpenBranches();
-  };
   const openBranches = (): void => {
     if (menu) dismissMenu("context-change");
     onRequestMenuClose?.();
@@ -196,12 +187,8 @@ export function GitActionsControl({
           aria-disabled={quickAction.disabled || undefined}
           aria-describedby={quickActionDisabledReason ? hintId : undefined}
           tooltip={quickActionDisabledReason ?? quickAction.hint ?? quickAction.label}
-          onFocus={() => {
-            if (quickAction.kind === "commit") void loadCommitDialog();
-          }}
-          onPointerEnter={() => {
-            if (quickAction.kind === "commit") void loadCommitDialog();
-          }}
+          onFocus={preloadQuickAction}
+          onPointerEnter={preloadQuickAction}
           onClick={runQuickAction}
         >
           <GitQuickActionIcon quickAction={quickAction} size={16} />
@@ -216,10 +203,10 @@ export function GitActionsControl({
           aria-expanded={menu === "git"}
           aria-haspopup="menu"
           aria-controls="workspace-header-git-menu"
-          onFocus={() => void loadWorkspaceGitActionMenu()}
-          onPointerEnter={() => void loadWorkspaceGitActionMenu()}
+          onFocus={preloadMenu}
+          onPointerEnter={preloadMenu}
           onClick={() => {
-            if (menu !== "git") onRefreshStatus?.();
+            if (menu !== "git") onMenuOpen();
             toggleMenu("git");
           }}
         >

@@ -1,12 +1,14 @@
-import { lazy, type JSX } from "react";
+import type { JSX } from "react";
 
 import type { DelegatedAgentPaneProps } from "./delegatedAgentPaneTypes";
+import { lazySurface } from "../lazySurface";
+import { failedNotice } from "../surfaceFailure";
 
 const loadDelegatedAgentPane = () => import("./DelegatedAgentPane");
 
-const LazyDelegatedAgentPane = lazy(async () => ({
+const LazyDelegatedAgentPane = lazySurface(async () => ({
   default: (await loadDelegatedAgentPane()).DelegatedAgentPane,
-}));
+}), failedNotice("The agent"));
 
 export function prefetchDelegatedAgentPane(): void {
   void loadDelegatedAgentPane();

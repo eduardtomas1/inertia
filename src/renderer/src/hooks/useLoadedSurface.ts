@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 
+import type { SurfaceFailure } from "../components/surfaceFailure";
 import type { SurfaceLoader } from "../utils/surfaceLoader";
 
 /**
@@ -8,28 +9,31 @@ import type { SurfaceLoader } from "../utils/surfaceLoader";
  * and idle prefetches meaningful while preserving an on-demand fallback when
  * a chunk genuinely is not ready yet.
  */
-export function useLoadedSurface<Component>(
-  loader: SurfaceLoader<{ default: Component }>,
+export function useLoadedSurface<Props>(
+  loader: SurfaceLoader<{ default: ComponentType<Props> }>,
   enabled: boolean,
-): Component | null {
+  failure: SurfaceFailure<Props>,
+): ComponentType<Props> | null {
   const [, setRevision] = useState(0);
-  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
+  const [failedLoader, setFailedLoader] = useState<{ loader: unknown } | null>(null);
+  const [Failed] = useState<ComponentType<Props>>(() => (props: Props) => failure(props, () => setFailedLoader(null)));
   const loaded = loader.peek()?.default ?? null;
+  const failed = enabled && failedLoader?.loader === loader;
   useEffect(() => {
-    if (!enabled || loaded) return;
+    if (!enabled) setFailedLoader(null);
+    if (!enabled || loaded || failed) return;
     let current = true;
     void loader().then(
       () => {
         if (current) setRevision((revision) => revision + 1);
       },
-      (error: unknown) => {
-        if (current) setFailure({ error });
+      () => {
+        if (current) setFailedLoader({ loader });
       },
     );
     return () => {
       current = false;
     };
-  }, [enabled, loaded, loader]);
-  if (failure) throw failure.error;
-  return loaded;
+  }, [enabled, failed, loaded, loader]);
+  return loaded ?? (failed ? Failed : null);
 }

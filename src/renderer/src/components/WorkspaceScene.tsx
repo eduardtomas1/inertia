@@ -1,5 +1,4 @@
 import {
-  lazy,
   memo,
   Suspense,
   useCallback,
@@ -8,13 +7,12 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type ComponentType,
   type CSSProperties,
   type JSX,
-  type LazyExoticComponent,
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 
 import { ChatWorkspace } from "./ChatWorkspace";
 import {
@@ -34,6 +32,7 @@ import type { Project } from "@shared/contracts";
 import type { WorkspaceMediaPreviewTarget } from "@shared/workspace-media-preview";
 import type { WorkspacePanelProps, WorkspacePanelTab } from "./WorkspacePanel";
 import type { UsageSurfaceProps } from "./UsageSurface";
+import type { ContextCompactionControl } from "../utils/contextCompactionControl";
 import type { AttachmentsSurfaceProps } from "./AttachmentsSurface";
 import type { BackgroundTasksSurfaceProps } from "./BackgroundTasksSurface";
 import type { WorkspaceRunsModel } from "../utils/workspaceRuns";
@@ -58,55 +57,42 @@ import {
 } from "./lazySurfaceLoaders";
 import { createSurfaceLoader } from "../utils/surfaceLoader";
 import type { TerminalPanelProps } from "./TerminalPanelSupport";
+import type { WorkspaceTerminal as WorkspaceTerminalComponent } from "./WorkspaceTerminal";
 import type { ChatDetailsSource } from "./workspace-header/details/chatDetailsTypes";
+import { lazySurface } from "./lazySurface";
+import { failedDialog, failedNotice, SurfaceFailureNotice, type SurfaceFailure } from "./surfaceFailure";
 
 // Loaded here, not in lazySurfaceLoaders: the panel imports those loaders.
 const loadWorkspacePanel = createSurfaceLoader(() => import("./WorkspacePanel"));
 
-function lazySurface<TModule, TProps>(
-  loader: () => Promise<TModule>,
-  select: (module: TModule) => ComponentType<TProps>,
-): LazyExoticComponent<ComponentType<TProps>> {
-  return lazy(() => loader().then((module) => ({
-    default: select(module),
-  })));
-}
-
-const WorkspacePanel = lazySurface(
-  loadWorkspacePanel,
-  (module) => module.WorkspacePanel,
-);
-const UsageSurface = lazySurface(
-  loadUsageSurface,
-  (module) => module.UsageSurface,
-);
-const AttachmentsSurface = lazySurface(loadAttachmentsSurface, (module) => module.AttachmentsSurface);
-const BackgroundTasksSurface = lazySurface(
-  loadBackgroundTasksSurface,
-  (module) => module.BackgroundTasksSurface,
-);
-const ConversationSplitView = lazySurface(
-  loadConversationSplitView,
-  (module) => module.ConversationSplitView,
-);
-const FilesPanel = lazySurface(loadFilesPanel, (module) => module.FilesPanel);
-const HistoricalDiffPanel = lazySurface(
-  loadHistoricalDiffPanel,
-  (module) => module.HistoricalDiffPanel,
-);
-const GoalPanel = lazySurface(loadGoalPanel, (module) => module.GoalPanel);
-const PlanPanel = lazySurface(loadPlanPanel, (module) => module.PlanPanel);
-const PreviewPanel = lazySurface(
-  loadPreviewPanel,
-  (module) => module.PreviewPanel,
-);
-const WorkspaceChangesPanel = lazySurface(
-  loadWorkspaceChangesPanel,
-  (module) => module.WorkspaceChangesPanel,
-);
-const WorkspaceMediaPreviewDialog = lazy(
+const WorkspacePanel = lazySurface(async () => ({ default: (await loadWorkspacePanel()).WorkspacePanel }), ({ presentation = "inline", visible = true }, retry) => (
+  <aside className={`workspace-panel is-${presentation}`} aria-label="Workspace tools" hidden={!visible}>
+    <SurfaceFailureNotice name="The side panel" onRetry={retry} />
+  </aside>
+));
+const UsageSurface = lazySurface(async () => ({ default: (await loadUsageSurface()).UsageSurface }), failedNotice("Usage"));
+const AttachmentsSurface = lazySurface(async () => ({ default: (await loadAttachmentsSurface()).AttachmentsSurface }), failedNotice("Attachments"));
+const BackgroundTasksSurface = lazySurface(async () => ({ default: (await loadBackgroundTasksSurface()).BackgroundTasksSurface }), failedNotice("Agents"));
+const ConversationSplitView = lazySurface(async () => ({ default: (await loadConversationSplitView()).ConversationSplitView }), failedNotice("Split view"));
+const FilesPanel = lazySurface(async () => ({ default: (await loadFilesPanel()).FilesPanel }), failedNotice("Files"));
+const HistoricalDiffPanel = lazySurface(async () => ({ default: (await loadHistoricalDiffPanel()).HistoricalDiffPanel }), failedNotice("The changes"));
+const GoalPanel = lazySurface(async () => ({ default: (await loadGoalPanel()).GoalPanel }), failedNotice("The goal"));
+const PlanPanel = lazySurface(async () => ({ default: (await loadPlanPanel()).PlanPanel }), failedNotice("The plan"));
+const PreviewPanel = lazySurface(async () => ({ default: (await loadPreviewPanel()).PreviewPanel }), failedNotice("The browser"));
+const WorkspaceChangesPanel = lazySurface(async () => ({ default: (await loadWorkspaceChangesPanel()).WorkspaceChangesPanel }), failedNotice("Changes"));
+const WorkspaceMediaPreviewDialog = lazySurface(
   () => import("./media/WorkspaceMediaPreviewDialog"),
+  failedDialog("The preview"),
 );
+
+const terminalFailed: SurfaceFailure<ComponentProps<typeof WorkspaceTerminalComponent>> = (
+  { terminal, inSurface, surfaceTarget },
+  retry,
+) => {
+  const notice = <SurfaceFailureNotice name="The terminal" onRetry={retry} />;
+  if (inSurface) return surfaceTarget && createPortal(notice, surfaceTarget);
+  return terminal.visible ? <section className="terminal-dock" aria-label="Terminal">{notice}</section> : null;
+};
 
 export type MediaPreviewHandler = (
   target: WorkspaceMediaPreviewTarget,
@@ -125,6 +111,7 @@ export interface WorkspaceToolScene {
   activeTool: WorkspacePanelTab | null;
   panel: Omit<WorkspacePanelProps, "children">;
   usage: UsageSurfaceProps;
+  contextCompaction?: ContextCompactionControl | null;
   agents: BackgroundTasksSurfaceProps;
   attachments: AttachmentsSurfaceProps;
   runs: WorkspaceRunsModel;
@@ -274,7 +261,7 @@ function TerminalDock({
   const activatedKeyRef = useRef<string | null>(null);
   if (tools?.terminal.visible) activatedKeyRef.current = tools.terminalKey;
   const activated = tools !== null && activatedKeyRef.current === tools.terminalKey;
-  const WorkspaceTerminal = useLoadedSurface(loadWorkspaceTerminal, activated);
+  const WorkspaceTerminal = useLoadedSurface(loadWorkspaceTerminal, activated, terminalFailed);
   if (!tools || !activated || !WorkspaceTerminal) return null;
   return (
     <WorkspaceTerminal
@@ -381,7 +368,7 @@ function WorkspaceSceneView({
   resizeHandle,
   tools,
 }: WorkspaceSceneProps): JSX.Element {
-  const SettingsView = useLoadedSurface(loadSettingsView, view === "settings");
+  const SettingsView = useLoadedSurface(loadSettingsView, view === "settings", failedNotice("Settings"));
   const chatColumnRef = useRef<HTMLDivElement>(null);
   const [terminalTarget, setTerminalTarget] = useState<HTMLDivElement | null>(null);
   const [previewMediaState, setPreviewMediaState] = useState<{

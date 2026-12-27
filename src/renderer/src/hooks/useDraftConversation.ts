@@ -29,6 +29,8 @@ import { projectNameFromPath } from "../lib/format";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import type { ConversationContextCommandRunner } from "../components/conversation-context/types";
 import { runtimeCommandDelivery } from "../utils/connectionMessages";
+import { useStableActions } from "./useStableController";
+import { withWorkOpening } from "../utils/workOpenings";
 import { persistComposerDraft } from "../utils/composerDraftPersistence";
 import {
   forgetPersistedDraftConversation,
@@ -631,7 +633,7 @@ export function useDraftConversation({
     }
   };
 
-  const sendFromComposer = async (
+  const deliverFromComposer = async (
     content: string,
     attachments: ChatAttachment[],
     context?: TurnRequestContext,
@@ -739,6 +741,13 @@ export function useDraftConversation({
     return await materializeAndSend(content, attachments, context);
   };
 
+  const sendFromComposer = (
+    ...args: Parameters<typeof deliverFromComposer>
+  ): ReturnType<typeof deliverFromComposer> => {
+    const projectId = draftRef.current?.conversation.projectId;
+    return withWorkOpening(projectId ? `project:${projectId}` : null, () => deliverFromComposer(...args));
+  };
+
   const updateConversation = async (change: ConversationUpdate): Promise<void> => {
     const current = draftRef.current;
     if (current?.materialized) {
@@ -756,6 +765,16 @@ export function useDraftConversation({
       updateDraft(change);
     }
   };
+
+  const actions = useStableActions({
+    start,
+    changeProject,
+    importProject,
+    chooseModel,
+    sendFromComposer,
+    updateConversation,
+    runConversationContextCommand,
+  });
 
   const draftConversation = draft?.conversation;
   const materializedConversationId = draft?.materialized?.conversationId;
@@ -783,14 +802,8 @@ export function useDraftConversation({
       draft && !(workspaceConversation?.worktreePath ?? draft.conversation.worktreePath)
         && (draft.payload.useWorktree || snapshot?.projects.some((project) => project.id === draft.conversation.projectId && project.workspaceKind === "scratch")),
     ),
-    start,
-    changeProject,
-    importProject,
+    ...actions,
     clear,
     discard,
-    chooseModel,
-    sendFromComposer,
-    updateConversation,
-    runConversationContextCommand,
   };
 }

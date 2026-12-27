@@ -862,7 +862,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
       .toBeGreaterThan(estimateTimelineRowSize(settled) + 500);
   });
 
-  it("reserves visible space for approvals and provider questions and folds failures behind their row", () => {
+  it("reserves a pointer row for approvals and the question in the status surface, full space for an inline question, and folds failures behind their row", () => {
     const base = buildItem({ id: "base-active", status: "running", answer: "" });
     const approvalItem = buildItem({
       id: "approval",
@@ -875,6 +875,12 @@ describe("quiet-ledger timeline virtualization estimates", () => {
       status: "waiting-for-input",
       answer: "",
       inputRequests: [inputRequest("question")],
+    });
+    const inlineQuestionItem = buildItem({
+      id: "inline-question",
+      status: "waiting-for-input",
+      answer: "",
+      inputRequests: [inputRequest("inline-question"), { ...inputRequest("inline-question"), id: "inline-question-second" }],
     });
     const failedItem = buildItem({
       id: "failure",
@@ -901,8 +907,14 @@ describe("quiet-ledger timeline virtualization estimates", () => {
 
     const baseEstimate = estimateTimelineRowSize(base);
     expect(estimateTimelineRowSize(base, { runDetailsExpanded: true })).toBe(baseEstimate);
-    expect(estimateTimelineRowSize(approvalItem)).toBeGreaterThan(baseEstimate + 100);
-    expect(estimateTimelineRowSize(questionItem)).toBeGreaterThan(baseEstimate + 180);
+    expect(estimateTimelineRowSize(approvalItem)).toBe(baseEstimate + 36);
+    const besideComposer = { statusQuestionIds: new Set(["question-input"]) };
+    expect(estimateTimelineRowSize(questionItem, besideComposer)).toBe(baseEstimate + 36);
+    expect(estimateTimelineRowSize(questionItem)).toBeGreaterThan(baseEstimate + 36 + 90);
+    expect(estimateTimelineRowSize(questionItem, { statusQuestionIds: new Set(["a-question-in-an-earlier-turn"]) }))
+      .toBe(estimateTimelineRowSize(questionItem));
+    expect(estimateTimelineRowSize(inlineQuestionItem, { statusQuestionIds: new Set(["inline-question-input"]) }))
+      .toBeGreaterThan(estimateTimelineRowSize(questionItem, besideComposer) + 90);
     expect(estimateTimelineRowSize(failedItem)).toBe(estimateTimelineRowSize(failedBase));
     const opened = { workDetailsExpanded: true };
     expect(estimateTimelineRowSize(failedItem, opened))

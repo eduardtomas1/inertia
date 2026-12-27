@@ -1,7 +1,6 @@
 import { Search } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  lazy,
   Suspense,
   memo,
   useCallback,
@@ -48,15 +47,18 @@ import {
   type ModelShortcutPlatform,
 } from "../utils/modelShortcuts";
 import { outsidePointerShouldRestoreFocus } from "../utils/dismissibleMenu";
+import { followComposerPopover } from "../utils/followComposerPopover";
 import type { SelectedModelChipRoute } from "../utils/selectedModelChip";
 import {
   isSidebarNavigationKey,
   nextSelectableNavigationIndex,
 } from "../utils/sidebarModel";
+import { lazySurface } from "./lazySurface";
+import { failedControl, failedNotice } from "./surfaceFailure";
 
-const CursorSdkModels = lazy(async () => ({
+const CursorSdkModels = lazySurface(async () => ({
   default: (await import("./cursor-sdk/CursorSdkModels")).CursorSdkModels,
-}));
+}), failedNotice("Cursor SDK models"));
 
 export type ModelChooserNavigationKey =
   | "ArrowDown"
@@ -249,7 +251,7 @@ export function ModelChooser({
   const stopWatchingFocusRef = useRef<(() => void) | null>(null);
   const activeRouteKeyRef = useRef<string | null>(null);
   const activeSelectionContextRef = useRef<string | null>(null);
-  const ModelSourceRail = useLoadedSurface(loadModelSourceRail, open);
+  const ModelSourceRail = useLoadedSurface(loadModelSourceRail, open, failedControl("Model sources"));
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<ModelSourceFilter>({
     kind: "all",
@@ -587,15 +589,13 @@ export function ModelChooser({
     const trigger = triggerRef.current;
     const popover = document.getElementById(dialogId);
     if (!open || !trigger || !popover) return;
-    let active = true;
-    let stop: (() => void) | undefined;
-    void import("../utils/composerPopoverPlacement").then(({ observeComposerPopover }) => {
-      if (!active) return;
-      stop = observeComposerPopover(trigger, popover, () => undefined, "below");
-      searchRef.current?.focus();
-      searchRef.current?.select();
+    return followComposerPopover(trigger, popover, {
+      preferredVertical: "below",
+      onPlaced: () => {
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      },
     });
-    return () => { active = false; stop?.(); };
   }, [dialogId, open, triggerRef]);
 
   useLayoutEffect(() => {

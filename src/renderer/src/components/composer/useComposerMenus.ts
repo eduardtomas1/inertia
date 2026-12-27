@@ -10,6 +10,7 @@ import { useDismissibleMenu } from "../../hooks/useDismissibleMenu";
 import type { HorizontalSubmenuSide } from "../../utils/dismissibleMenu";
 import { menuId, RESPONSE_SPEED_LABEL } from "./config";
 import type { ComposerMenu, MoreSection } from "./types";
+import { followComposerPopover } from "../../utils/followComposerPopover";
 import { navigateMenuItems } from "../../utils/menuKeyboard";
 
 export interface ComposerMenuController {
@@ -102,24 +103,11 @@ export function useComposerMenus(): ComposerMenuController {
     const popover = menuPopoverRef.current;
     const trigger = menuTriggerRefs.current.get(menu);
     if (!trigger || !popover) return;
-    let active = true;
-    let stopObserving: (() => void) | null = null;
-    void import("../../utils/composerPopoverPlacement").then((module) => {
-      if (!active) return;
-      stopObserving = module.observeComposerPopover(
-        trigger,
-        popover,
-        (nextSide) => {
-          if (menu === "more" && moreSection) {
-            setMoreSubmenuSide(nextSide);
-          }
-        },
-      );
+    return followComposerPopover(trigger, popover, {
+      onSubmenuSide: (nextSide) => {
+        if (menu === "more" && moreSection) setMoreSubmenuSide(nextSide);
+      },
     });
-    return () => {
-      active = false;
-      stopObserving?.();
-    };
   }, [menu, moreSection]);
 
   useEffect(() => () => {

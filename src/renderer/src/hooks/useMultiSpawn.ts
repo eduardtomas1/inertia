@@ -42,6 +42,7 @@ import {
   type DuoJudgeNotices,
   type DuoStatusUpdate,
 } from "./useDuoLaunchWatch";
+import { useStableActions } from "./useStableController";
 
 type DuoPreparedResult = Extract<
   Extract<ServerEvent, { type: "request.result" }>["result"],
@@ -952,6 +953,16 @@ export function useMultiSpawn({
     run,
     trackLaunch,
   ]);
+  const actions = useStableActions({
+    openDialog,
+    closeDialog,
+    submit,
+    recheckRecovery,
+    acknowledgeRecovery,
+    retryComparison: () => mutateComparison("retry"),
+    cancelComparison: () => mutateComparison("cancel"),
+    openJudge,
+  });
 
   return {
     open,
@@ -970,13 +981,6 @@ export function useMultiSpawn({
     retryingComparison,
     cancellingComparison,
     judgeNotices: launchWatch.notices,
-    openDialog,
-    closeDialog,
-    submit,
-    recheckRecovery,
-    acknowledgeRecovery,
-    retryComparison: () => mutateComparison("retry"),
-    cancelComparison: () => mutateComparison("cancel"),
-    openJudge,
+    ...actions,
   };
 }

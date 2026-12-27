@@ -294,6 +294,10 @@ const bridge: MainWindowBridge = Object.freeze({
     ipcRenderer.on(IPC.appUpdateStatus, handler);
     return () => ipcRenderer.removeListener(IPC.appUpdateStatus, handler);
   },
+  getReleaseHighlights: () =>
+    ipcRenderer.invoke(IPC.getReleaseHighlights) as ReturnType<DesktopBridge["getReleaseHighlights"]>,
+  acknowledgeReleaseHighlights: () =>
+    ipcRenderer.invoke(IPC.acknowledgeReleaseHighlights) as ReturnType<DesktopBridge["acknowledgeReleaseHighlights"]>,
   sendDiscordReleaseInfo: (
     request: Parameters<DesktopBridge["sendDiscordReleaseInfo"]>[0],
   ) =>

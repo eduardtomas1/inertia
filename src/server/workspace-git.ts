@@ -32,6 +32,7 @@ import {
   readDiscoveryEntries,
   WORKSPACE_GIT_DISCOVERY_BOUNDS,
 } from "./workspace-git-discovery-policy";
+import { isInsideOrEqual } from "../node/path-containment";
 
 const WORKSPACE_GIT_DEFAULT_LIMITS = Object.freeze({
   maxDepth: 4,
@@ -97,11 +98,6 @@ const IGNORED_DIRECTORY_NAMES = new Set([
   "vendor",
 ]);
 
-function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === "" || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
-}
-
 function canonicalIdentity(path: string): string {
   return process.platform === "win32" ? path.toLocaleLowerCase("en-US") : path;
 }
@@ -116,7 +112,7 @@ function comparePaths(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-function changedFiles(status: GitRepositoryStatus): ChangedFile[] {
+export function changedFiles(status: GitRepositoryStatus): ChangedFile[] {
   return status.files.map((file) => ({
     path: file.path,
     status: file.status,
@@ -408,7 +404,7 @@ export async function discoverWorkspaceGitRepositories(
         // but keep directory traversal inside the user's selected workspace.
         try {
           candidatePath = await repositoryRoot(workspaceRoot, { deadlineAt: traversalDeadlineAt });
-          if (!isContained(candidatePath, workspaceRoot)) {
+          if (!isInsideOrEqual(candidatePath, workspaceRoot)) {
             throw new GitError("not-repository", "The Git repository does not contain this workspace.");
           }
           marker = await beforeDiscoveryDeadline(
@@ -504,7 +500,7 @@ export async function discoverWorkspaceGitRepositories(
           skippedDirectories += 1;
           continue;
         }
-        if (!isContained(workspaceRoot, canonicalChild)) {
+        if (!isInsideOrEqual(workspaceRoot, canonicalChild)) {
           partial = true;
           skippedDirectories += 1;
           continue;
@@ -615,8 +611,8 @@ export async function discoverWorkspaceGitRepositories(
       const candidateIdentity = canonicalIdentity(candidate.absolutePath);
       const rootIdentity = canonicalIdentity(status.root);
       const contained = candidate.repositoryPath === "."
-        ? isContained(status.root, workspaceRoot)
-        : isContained(workspaceRoot, status.root);
+        ? isInsideOrEqual(status.root, workspaceRoot)
+        : isInsideOrEqual(workspaceRoot, status.root);
       if (candidateIdentity !== rootIdentity || !contained) {
         throw new GitError("not-repository", "The Git marker does not identify this workspace folder.");
       }
@@ -748,8 +744,8 @@ export async function resolveWorkspaceGitRepositoryIdentity(
   }
   requireRepositoryResolutionActive(signal);
   if (!(normalized === "."
-    ? isContained(canonical, workspaceRoot)
-    : isContained(workspaceRoot, canonical))) {
+    ? isInsideOrEqual(canonical, workspaceRoot)
+    : isInsideOrEqual(workspaceRoot, canonical))) {
     throw new GitError("invalid-input", "The repository is outside the workspace.");
   }
   const canonicalInfo = await beforeRepositoryResolutionAbort(

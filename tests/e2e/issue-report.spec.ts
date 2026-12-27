@@ -6,6 +6,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { portableNodeExecutable } from "../helpers/portable-provider-fixture";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const FIXED_NOW = Date.parse("2026-10-03T16:20:00.000Z");
 
@@ -20,35 +21,36 @@ async function capture(page: Page, info: TestInfo, name: string): Promise<void> 
 async function openReport(app: AppFixture): Promise<void> {
   await app.page.clock.setFixedTime(FIXED_NOW);
   await app.page.getByRole("button", { name: "Settings", exact: true }).click();
-  await app.page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Help", exact: true }).click();
+  await openSettingsCategory(app.page, "Help");
   await expect(app.page.getByRole("textbox", { name: "What happened", exact: true })).toBeEnabled();
 }
 
 async function expectLayoutHolds(app: AppFixture): Promise<void> {
   await app.expectNoViewportOverflow();
   const layout = await app.page.locator(".issue-report").evaluate((element) => {
-    const content = element.closest(".settings-content")!.getBoundingClientRect();
+    const scroller = element.closest(".settings-content")!;
+    const box = scroller.getBoundingClientRect();
+    const padding = getComputedStyle(scroller);
+    const content = { left: box.left + parseFloat(padding.paddingLeft), right: box.right - parseFloat(padding.paddingRight) };
     const report = element.getBoundingClientRect();
     const outside = [...element.querySelectorAll("button, input, textarea, select")].flatMap((control) => {
       const rect = control.getBoundingClientRect();
       return rect.width === 0 || (rect.left >= report.left - 1 && rect.right <= report.right + 1) ? [] : [control.textContent || control.getAttribute("aria-label") || control.tagName];
     });
     const nested = [...element.querySelectorAll("button")].filter((button) => button.parentElement?.closest("button")).length;
-    return { inside: report.left >= content.left - 1 && report.right <= content.right + 1, width: content.width, outside, nested };
+    return { inside: report.left >= content.left - 1 && report.right <= content.right + 1, width: content.right - content.left, outside, nested };
   });
   expect(layout.inside).toBe(true);
-  expect(layout.width).toBeLessThanOrEqual(896);
+  expect(layout.width).toBeLessThanOrEqual(640.5);
   expect(layout.outside).toEqual([]);
   expect(layout.nested).toBe(0);
   const gutters = await app.page.locator(".issue-report").evaluate((element) => {
     const report = element.getBoundingClientRect();
     const view = element.closest(".settings-view")!.getBoundingClientRect();
-    const navigation = document.querySelector(".settings-navigation")!.getBoundingClientRect();
-    const besideNavigation = navigation.bottom > report.top + 1;
-    return { minimum: besideNavigation ? 20 : 14, left: report.left - (besideNavigation ? navigation.right : view.left), right: view.right - report.right };
+    return { left: report.left - view.left, right: view.right - report.right };
   });
-  expect(gutters.left).toBeGreaterThanOrEqual(gutters.minimum);
-  expect(gutters.right).toBeGreaterThanOrEqual(gutters.minimum);
+  expect(gutters.left).toBeGreaterThanOrEqual(16);
+  expect(gutters.right).toBeGreaterThanOrEqual(16);
 }
 
 async function expectAlignedRow(page: Page, selector: string): Promise<void> {
@@ -148,8 +150,8 @@ test("writes a plain report, previews the exact public issue and keeps it review
     await page.getByRole("button", { name: "Preview issue" }).click();
     await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Cancelled chat stays waiting on the next message");
 
-    await page.getByRole("button", { name: "Agents", exact: true }).click();
-    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Help", exact: true }).click();
+    await openSettingsCategory(page, "Agents");
+    await openSettingsCategory(page, "Help");
     await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Cancelled chat stays waiting on the next message");
     await app.resizeWindow(1000, 800);
     await expectLayoutHolds(app);

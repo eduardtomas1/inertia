@@ -175,14 +175,29 @@ describe("WelcomeGuide", () => {
 
     first.focus();
     fireEvent.keyDown(first, { key: "ArrowDown" });
-    const work = screen.getByRole("tab", { name: "Work tab" });
+    const work = screen.getByRole("tab", { name: "Sidebar" });
     expect(work).toHaveAttribute("aria-selected", "true");
     expect(work).toHaveFocus();
     expect(screen.getByRole("tabpanel").querySelector(".welcome-demo")).toBe(box);
     expect([...box!.children].map((stage) => stage.className))
       .toEqual(["d-stage is-split is-leaving", "d-stage is-work"]);
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("Running chats show live progress");
-    expect(screen.getByRole("tabpanel").querySelector(".agent-pixel-loader")).not.toBeNull();
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("The sidebar lists chats under Needs you, Idle and Working");
+    const list = box!.querySelector(".d-stage.is-work > .d-work")!;
+    expect(list).toHaveAttribute("inert");
+    expect([...list.querySelectorAll(".work-thread-section > h2")].map((heading) => heading.textContent))
+      .toEqual(["Needs you2", "Idle1", "Working1"]);
+    expect([...list.querySelectorAll(".activity-thread")].map((row) => [
+      row.getAttribute("data-work-section"),
+      row.querySelector(".activity-thread-title")?.textContent,
+      row.querySelector(".activity-thread-context-text")?.textContent,
+    ])).toEqual([
+      ["needs-you", "Fix the sign-in redirect", "git push origin fix/sign-in-redirect"],
+      ["needs-you", "Draft the pricing page", "Which plan should the page lead with?"],
+      ["idle", "Tidy the changelog", "Handbook"],
+      ["working", "Test on a phone", "Mobile app"],
+    ]);
+    expect(list.querySelectorAll(".activity-thread-dot [data-work-status]")).toHaveLength(3);
+    expect(list).not.toHaveTextContent(/Working ·|Completed/u);
 
     fireEvent.keyDown(work, { key: "ArrowRight" });
     expect(screen.getByRole("heading", { name: "How it works" })).toBeVisible();

@@ -3,6 +3,7 @@ export interface NightlyReportGitHub {
   paginate(method: GitHubCall, parameters: Record<string, unknown>): Promise<unknown[]>;
   rest: {
     actions: { listJobsForWorkflowRun: GitHubCall; listWorkflowRuns: GitHubCall };
+    checks: { listAnnotations: GitHubCall };
     issues: {
       listForRepo: GitHubCall;
       listComments: GitHubCall;
@@ -34,6 +35,7 @@ export interface NightlyReportCore {
   warning(message: string): void;
 }
 export interface NightlyJob {
+  id?: number;
   name?: string;
   conclusion?: string | null;
   runner_id?: number | null;
@@ -47,6 +49,7 @@ export interface NightlyJobClassification {
 }
 export function jobNeverGotRunner(job: NightlyJob | null | undefined): boolean;
 export function parseMergeReadyFailures(value: unknown): string[] | null;
+export function failingTestFiles(annotations: unknown): string[];
 export function classifyNightlyJobs(options: {
   jobs: unknown;
   mergeReadyResult: string | undefined;

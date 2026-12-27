@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 
 import type Database from "better-sqlite3";
 
@@ -55,6 +56,7 @@ import type {
   AgentTurnRow,
   CheckpointRow,
   ConversationRow,
+  ProjectRow,
   SubagentTraceRow,
   ThreadUsageRow,
 } from "./rows";
@@ -77,9 +79,9 @@ interface ExecutionLedgerPersistenceContext {
     turnId: string,
   ): AgentTurn;
   database: Database.Database;
-  conversationPath(conversationId: string): string;
   requireAgentTurn(turnId: string): AgentTurnRow;
   requireConversation(conversationId: string): ConversationRow;
+  requireProject(projectId: string): ProjectRow;
 }
 
 function safeSubagentLabel(
@@ -296,7 +298,7 @@ export class ExecutionLedgerRepository {
     input: UpsertSubagentTraceInput,
   ): UpsertSubagentTraceResult | null {
     this.context.assertAgentTurnIdentity(input.conversationId, input.runId, input.turnId);
-    const workspaceRoot = this.context.conversationPath(input.conversationId);
+    const workspaceRoot = this.storedCheckoutPath(input.conversationId);
     const providerTaskId = boundedSubagentIdentifier(input.providerTaskId);
     const providerAgentId = boundedSubagentIdentifier(input.providerAgentId);
     if (!providerTaskId && !providerAgentId) return null;
@@ -306,6 +308,7 @@ export class ExecutionLedgerRepository {
       input.runId,
       input.providerId,
     ] as const;
+    const turnIdentityParams = [input.turnId, ...identityParams] as const;
     const byTask = providerTaskId
       ? cachedStatement(this.context.database, `
           SELECT * FROM subagent_traces
@@ -324,12 +327,12 @@ export class ExecutionLedgerRepository {
     const providerToolUseId = boundedSubagentIdentifier(input.providerToolUseId);
     const byToolUse = !byTask && !byAgent && providerToolUseId
       ? cachedStatement(this.context.database, `
-          SELECT * FROM subagent_traces
-          WHERE conversation_id = ? AND run_id = ? AND provider_id = ?
+          SELECT * FROM subagent_traces INDEXED BY subagent_traces_turn_order_idx
+          WHERE turn_id = ? AND conversation_id = ? AND run_id = ? AND provider_id = ?
             AND provider_tool_use_id = ?
           ORDER BY created_at ASC, id ASC
           LIMIT 1
-        `).get(...identityParams, providerToolUseId) as SubagentTraceRow | undefined
+        `).get(...turnIdentityParams, providerToolUseId) as SubagentTraceRow | undefined
       : undefined;
     const existing = byTask ?? byAgent ?? byToolUse;
     if (existing && input.sequence <= existing.sequence) {
@@ -378,12 +381,12 @@ export class ExecutionLedgerRepository {
       : undefined;
     const parentByToolUse = !parentByAgent && parentProviderToolUseId
       ? cachedStatement(this.context.database, `
-          SELECT id FROM subagent_traces
-          WHERE conversation_id = ? AND run_id = ? AND provider_id = ?
+          SELECT id FROM subagent_traces INDEXED BY subagent_traces_turn_order_idx
+          WHERE turn_id = ? AND conversation_id = ? AND run_id = ? AND provider_id = ?
             AND provider_tool_use_id = ?
           ORDER BY created_at ASC, id ASC
           LIMIT 1
-        `).get(...identityParams, parentProviderToolUseId) as { id: string } | undefined
+        `).get(...turnIdentityParams, parentProviderToolUseId) as { id: string } | undefined
       : undefined;
     const parent = parentByAgent ?? parentByToolUse;
     const now = input.updatedAt === undefined
@@ -624,6 +627,7 @@ export class ExecutionLedgerRepository {
       id: trace.id,
       conversation_id: trace.conversationId,
       run_id: trace.runId,
+      turn_id: trace.turnId,
       provider_id: trace.providerId,
       provider_agent_id: trace.providerAgentId,
       provider_tool_use_id: trace.providerToolUseId,
@@ -927,6 +931,7 @@ export class ExecutionLedgerRepository {
       | "id"
       | "conversation_id"
       | "run_id"
+      | "turn_id"
       | "provider_id"
       | "provider_agent_id"
       | "provider_tool_use_id"
@@ -934,9 +939,10 @@ export class ExecutionLedgerRepository {
   ): void {
     if (parent.provider_agent_id === null && parent.provider_tool_use_id === null) return;
     cachedStatement(this.context.database, `
-      UPDATE subagent_traces
+      UPDATE subagent_traces INDEXED BY subagent_traces_turn_order_idx
       SET parent_trace_id = ?
-      WHERE id <> ?
+      WHERE turn_id = ?
+        AND id <> ?
         AND conversation_id = ?
         AND run_id = ?
         AND provider_id = ?
@@ -954,6 +960,7 @@ export class ExecutionLedgerRepository {
         )
     `).run(
       parent.id,
+      parent.turn_id,
       parent.id,
       parent.conversation_id,
       parent.run_id,
@@ -965,4 +972,11 @@ export class ExecutionLedgerRepository {
     );
   }
 
+  private storedCheckoutPath(conversationId: string): string {
+    const conversation = this.context.requireConversation(conversationId);
+    return resolve(
+      conversation.worktree_path
+        ?? this.context.requireProject(conversation.project_id).path,
+    );
+  }
 }

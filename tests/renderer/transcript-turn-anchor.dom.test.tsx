@@ -132,10 +132,13 @@ describe("accepted turn viewport anchoring", () => {
     onTurnAnchorCancelled: (turnId: string) => void,
     count = 2,
     turnAnchorId: string | null = `turn-${count}`,
+    workspaceClassName = "",
+    initiallyFollowing = false,
   ) {
     const scrollElementRef = createRef<HTMLDivElement>();
     const timelineElementRef = createRef<HTMLDivElement>();
     const view = (followsLatest: boolean, anchorId = turnAnchorId): React.JSX.Element => (
+      <div className={`chat-workspace ${workspaceClassName}`}>
       <div ref={scrollElementRef} className="anchor-test-scroll">
         <div ref={timelineElementRef}>
           <ResponseTimeline
@@ -165,7 +168,6 @@ describe("accepted turn viewport anchoring", () => {
             timelineElementRef={timelineElementRef}
             onTurnAnchorSettled={onTurnAnchorSettled}
             onTurnAnchorCancelled={onTurnAnchorCancelled}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}
@@ -175,8 +177,9 @@ describe("accepted turn viewport anchoring", () => {
           />
         </div>
       </div>
+      </div>
     );
-    const { rerender } = render(view(false));
+    const { rerender } = render(view(initiallyFollowing));
     return {
       scrollElementRef,
       timelineElementRef,
@@ -203,6 +206,16 @@ describe("accepted turn viewport anchoring", () => {
       rememberTranscriptPosition(conversationId, { rowId: null, viewportOffset: 0, scrollTop: 420, wasFollowing: false });
       renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
       expect(writes[0]).toMatchObject({ top: 420 });
+      cleanup();
+
+      writes.length = 0;
+      rememberTranscriptPosition(conversationId, { rowId: null, viewportOffset: 0, scrollTop: 420, wasFollowing: true });
+      renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
+      cleanup();
+      expect(readTranscriptPosition(conversationId)).toMatchObject({ wasFollowing: true, layout: expect.any(Object) });
+      writes.length = 0;
+      renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
+      expect(writes[0]).toMatchObject({ top: Number.MAX_SAFE_INTEGER });
     } finally {
       forgetTranscriptPosition(conversationId);
       Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
@@ -445,22 +458,26 @@ describe("accepted turn viewport anchoring", () => {
     await drainVirtualizerTimers();
   });
 
-  function mockRememberedRowLayout(rowsOffset: number): void {
+  function mockRememberedRowLayout(
+    rowsOffset: number,
+    rowHeight: (element: HTMLElement) => number = () => 120,
+    paneWidth: (element: HTMLElement) => number = () => 800,
+  ): void {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get")
       .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains("anchor-test-scroll") ? 600 : 120;
+        return this.classList.contains("anchor-test-scroll") ? 600 : rowHeight(this);
       });
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get")
-      .mockReturnValue(800);
+      .mockImplementation(function (this: HTMLElement) { return paneWidth(this); });
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get")
-      .mockReturnValue(800);
+      .mockImplementation(function (this: HTMLElement) { return paneWidth(this); });
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get")
       .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains("anchor-test-scroll") ? 600 : 120;
+        return this.classList.contains("anchor-test-scroll") ? 600 : rowHeight(this);
       });
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get")
       .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains("anchor-test-scroll") ? 4_000 : 120;
+        return this.classList.contains("anchor-test-scroll") ? rowHeight(this) * 40 : rowHeight(this);
       });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
       .mockImplementation(function (this: HTMLElement) {
@@ -471,8 +488,8 @@ describe("accepted turn viewport anchoring", () => {
         const start = Number(/translateY\((-?[\d.]+)px\)/u.exec(item?.style.transform ?? "")?.[1]);
         const scroll = this.closest<HTMLElement>(".anchor-test-scroll");
         return item && Number.isFinite(start)
-          ? rect(rowsOffset + start - (scroll?.scrollTop ?? 0), 120)
-          : rect(0, 120);
+          ? rect(rowsOffset + start - (scroll?.scrollTop ?? 0), rowHeight(this))
+          : rect(0, rowHeight(this));
       });
     vi.spyOn(HTMLElement.prototype, "scrollTo")
       .mockImplementation(function (
@@ -480,9 +497,8 @@ describe("accepted turn viewport anchoring", () => {
         options?: ScrollToOptions | number,
         y?: number,
       ) {
-        this.scrollTop = typeof options === "number"
-          ? y ?? 0
-          : options?.top ?? this.scrollTop;
+        const top = typeof options === "number" ? y ?? 0 : options?.top ?? this.scrollTop;
+        this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight);
         this.dispatchEvent(new Event("scroll"));
       });
   }
@@ -538,6 +554,188 @@ describe("accepted turn viewport anchoring", () => {
       "turn-14",
     )).toBe(-40);
     await drainVirtualizerTimers();
+  });
+
+  it("returns to the exact layout and row after the transcript is unmounted and mounted again", async () => {
+    vi.useFakeTimers();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const runFrames = async (): Promise<void> => {
+      await act(async () => {
+        let remaining = 60;
+        while (frames.length > 0 && remaining > 0) {
+          now += 1_000;
+          frames.shift()!(now);
+          remaining -= 1;
+          await Promise.resolve();
+        }
+      });
+    };
+    const windowHeight = (timeline: HTMLElement): string =>
+      timeline.querySelector<HTMLElement>(".response-virtual-window")!.style.height;
+    mockRememberedRowLayout(90);
+    rememberTranscriptPosition(conversationId, {
+      rowId: "turn-14",
+      viewportOffset: -40,
+      scrollTop: 0,
+      wasFollowing: false,
+    });
+    const first = renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
+    await runFrames();
+    const scrollTop = first.scrollElementRef.current!.scrollTop;
+    const height = windowHeight(first.timelineElementRef.current!);
+    expect(rememberedRowOffset(first.scrollElementRef.current!, first.timelineElementRef.current!, "turn-14")).toBe(-40);
+    expect(readTranscriptPosition(conversationId)?.layout).toBeUndefined();
+
+    cleanup();
+    const layout = readTranscriptPosition(conversationId)?.layout;
+    expect(layout?.scrollOffset).toBe(scrollTop);
+    expect(layout?.measurements.length).toBeGreaterThan(0);
+
+    frames.length = 0;
+    const virtualizerWrites = vi.mocked(HTMLElement.prototype.scrollTo);
+    virtualizerWrites.mockClear();
+    const second = renderTimeline(vi.fn(), vi.fn(), 16, "turn-none");
+    expect(virtualizerWrites.mock.calls).toEqual([[expect.objectContaining({ top: scrollTop })]]);
+    expect(second.scrollElementRef.current!.scrollTop).toBe(scrollTop);
+    expect(windowHeight(second.timelineElementRef.current!)).toBe(height);
+    expect(rememberedRowOffset(second.scrollElementRef.current!, second.timelineElementRef.current!, "turn-14")).toBe(-40);
+    await runFrames();
+    expect(second.scrollElementRef.current!.scrollTop).toBe(scrollTop);
+    expect(rememberedRowOffset(second.scrollElementRef.current!, second.timelineElementRef.current!, "turn-14")).toBe(-40);
+    await drainVirtualizerTimers();
+  });
+
+  describe("returning with another layout", () => {
+    const setScale = (scale: string | null): void => {
+      if (scale === null) delete document.documentElement.dataset.interfaceScale;
+      else document.documentElement.dataset.interfaceScale = scale;
+    };
+    afterEach(() => setScale(null));
+
+    function browserLayout() {
+      vi.useFakeTimers();
+      const frames: FrameRequestCallback[] = [];
+      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      vi.stubGlobal("cancelAnimationFrame", () => undefined);
+      const deliveries: (() => void)[] = [];
+      vi.stubGlobal("ResizeObserver", class {
+        private readonly observed = new Set<Element>();
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(target: HTMLElement) {
+          this.observed.add(target);
+          deliveries.push(() => {
+            if (!this.observed.has(target) || !target.isConnected) return;
+            const box = [{ blockSize: target.offsetHeight, inlineSize: target.offsetWidth }];
+            this.callback([{ target, borderBoxSize: box } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
+          });
+        }
+        unobserve(target: Element) { this.observed.delete(target); }
+        disconnect() { this.observed.clear(); }
+      });
+      let now = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const runFrames = async (): Promise<void> => {
+        await act(async () => {
+          let remaining = 200;
+          while (frames.length + deliveries.length > 0 && remaining > 0) {
+            now += 1_000;
+            frames.shift()?.(now);
+            for (const deliver of deliveries.splice(0)) deliver();
+            remaining -= 1;
+            await Promise.resolve();
+          }
+        });
+      };
+      const visit = async (timeline: ReturnType<typeof renderTimeline>): Promise<void> => {
+        await runFrames();
+        for (const top of [2_400, 1_200, 0]) {
+          await act(async () => {
+            timeline.scrollElementRef.current!.scrollTo({ top });
+            vi.advanceTimersByTime(1_000);
+          });
+          await runFrames();
+        }
+      };
+      return { runFrames, visit };
+    }
+
+    const rowHeights = (): Set<number> =>
+      new Set(readTranscriptPosition(conversationId)!.layout!.measurements.map(({ size }) => size));
+
+    async function returnAfter(change: { scale?: string; density?: string; width?: number }, following: boolean) {
+      const { runFrames, visit } = browserLayout();
+      let rowHeight = 120;
+      let width = 800;
+      mockRememberedRowLayout(90, () => rowHeight, () => width);
+      rememberTranscriptPosition(conversationId, {
+        rowId: following ? null : "turn-14", viewportOffset: following ? 0 : -40, scrollTop: 0, wasFollowing: following,
+      });
+      const first = renderTimeline(vi.fn(), vi.fn(), 40, null, "", following);
+      await visit(first);
+      cleanup();
+      rememberTranscriptPosition(conversationId, {
+        ...readTranscriptPosition(conversationId)!,
+        rowId: following ? null : "turn-14", viewportOffset: following ? 0 : -40, wasFollowing: following,
+      });
+      expect(rowHeights()).toEqual(new Set([120]));
+
+      rowHeight = 200;
+      if (change.width) width = change.width;
+      if (change.scale) setScale(change.scale);
+      const second = renderTimeline(vi.fn(), vi.fn(), 40, null, change.density ?? "", following);
+      await runFrames();
+      const offset = rememberedRowOffset(second.scrollElementRef.current!, second.timelineElementRef.current!, "turn-14");
+      const lastRow = second.timelineElementRef.current!.querySelector('[data-response-row-id="turn-40"]');
+      cleanup();
+      await drainVirtualizerTimers();
+      return { offset, lastRow };
+    }
+
+    it.each([
+      ["interface scale", { scale: "large" }],
+      ["response density", { density: "response-density-compact" }],
+      ["width", { width: 480 }],
+    ])("drops the row heights of another %s and still restores the row that was left", async (_name, change) => {
+      const { offset } = await returnAfter(change, false);
+      expect(offset).toBe(-40);
+      expect(rowHeights()).toEqual(new Set([200]));
+    });
+
+    it("does not reuse the row heights of a narrower pane that showed the same chat", async () => {
+      const { runFrames, visit } = browserLayout();
+      const narrow = (element: HTMLElement): boolean => element.closest(".narrow-pane") !== null;
+      mockRememberedRowLayout(90, (element) => narrow(element) ? 200 : 120, (element) => narrow(element) ? 480 : 800);
+      await visit(renderTimeline(vi.fn(), vi.fn(), 40, null));
+      await visit(renderTimeline(vi.fn(), vi.fn(), 40, null, "narrow-pane"));
+      cleanup();
+      rememberTranscriptPosition(conversationId, {
+        ...readTranscriptPosition(conversationId)!, rowId: "turn-14", viewportOffset: -40, wasFollowing: false,
+      });
+      expect(rowHeights()).toEqual(new Set([200]));
+
+      const reopened = renderTimeline(vi.fn(), vi.fn(), 40, null);
+      await runFrames();
+      expect(rememberedRowOffset(reopened.scrollElementRef.current!, reopened.timelineElementRef.current!, "turn-14")).toBe(-40);
+      cleanup();
+      expect(rowHeights()).toEqual(new Set([120]));
+      await drainVirtualizerTimers();
+    });
+
+    it("drops the row heights of another scale for a reader following the latest message", async () => {
+      const { lastRow } = await returnAfter({ scale: "large" }, true);
+      expect(lastRow).not.toBeNull();
+      expect(rowHeights()).toEqual(new Set([200]));
+    });
   });
 
   it("lets an explicit jump to latest release a remembered row restoration", async () => {
@@ -712,7 +910,6 @@ describe("completed answer positioning", () => {
             timelineElementRef={timelineElementRef}
             onFinalAnswerAutoScroll={onFinalAnswerAutoScroll}
             onReaderNavigationIntent={onReaderNavigationIntent}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}
@@ -827,7 +1024,6 @@ describe("completed answer positioning", () => {
             scrollElementRef={scrollElementRef}
             timelineElementRef={timelineElementRef}
             onFinalAnswerAutoScroll={onFinalAnswerAutoScroll}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}
@@ -1661,7 +1857,6 @@ describe("timeline keyboard navigation", () => {
             turnAnchorId={null}
             scrollElementRef={scrollElementRef}
             timelineElementRef={timelineElementRef}
-            onRespondToApproval={async () => undefined}
             onRespondToInput={async () => undefined}
             onRevertCheckpoint={() => undefined}
             onOpenTurnDiff={() => undefined}

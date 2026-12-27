@@ -78,17 +78,29 @@ export async function expectSolidComposerSurface(dock: Locator): Promise<void> {
   expect(sample.paint[3]).toBe(255);
 }
 
-export async function expectRoundSendLiftsOnHover(page: Page, send: Locator): Promise<void> {
-  const face = () => send.evaluate((button: HTMLElement) => ({
-    width: button.offsetWidth,
-    height: button.offsetHeight,
-    radius: getComputedStyle(button).borderTopLeftRadius,
-    transform: getComputedStyle(button).transform,
-    field: getComputedStyle(button, "::before").transform,
-    icon: Math.round(button.querySelector("svg")!.getBoundingClientRect().width),
-    visualWidth: Math.round(button.getBoundingClientRect().width * 100) / 100,
-  }));
-  expect(await face()).toMatchObject({ width: 32, height: 32, radius: "50%", transform: "none", field: "none", icon: 16 });
+export async function expectRoundSendHover(page: Page, send: Locator): Promise<void> {
+  const face = () => send.evaluate((button: HTMLElement) => {
+    const paint = (token: string): string => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = `var(${token})`;
+      button.append(probe);
+      const value = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return value;
+    };
+    const style = getComputedStyle(button);
+    return {
+      width: button.offsetWidth,
+      height: button.offsetHeight,
+      radius: style.borderTopLeftRadius,
+      transform: style.transform,
+      field: getComputedStyle(button, "::before").transform,
+      icon: Math.round(button.querySelector("svg")!.getBoundingClientRect().width),
+      accent: style.backgroundColor === paint("--send-core"),
+    };
+  });
+  await page.mouse.move(4, 4);
+  expect(await face()).toEqual({ width: 32, height: 32, radius: "50%", transform: "none", field: "none", icon: 16, accent: true });
   await send.hover();
   await expect.poll(async () => (await face()).transform).toBe("matrix(1, 0, 0, 1, 0, -1)");
   await expect.poll(async () => {
@@ -96,7 +108,7 @@ export async function expectRoundSendLiftsOnHover(page: Page, send: Locator): Pr
     const match = /^matrix\((?<a>[-\d.e]+), (?<b>[-\d.e]+)/u.exec(field);
     return match ? Math.round(Math.atan2(Number(match.groups!.b), Number(match.groups!.a)) * 180 / Math.PI) : null;
   }).toBe(14);
-  expect((await face()).visualWidth).toBe(32);
+  expect((await face()).accent).toBe(true);
   await page.mouse.move(4, 4);
   await expect.poll(async () => (await face()).transform).toBe("none");
   await expect.poll(async () => (await face()).field).toBe("none");
@@ -554,7 +566,7 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
     });
     const sendStyle = getComputedStyle(send);
     return {
-      rows: [...element.children].filter((child) => shown(child) && !child.matches(".composer-surface, .composer-ultra-glow")).length,
+      rows: [...element.children].filter((child) => shown(child) && child.getBoundingClientRect().height > 0 && !child.matches(".composer-surface, .composer-ultra-glow")).length,
       toolbarRowHeight: Number.parseFloat(getComputedStyle(toolbar).gridTemplateRows),
       toolbarPaddingBottom: getComputedStyle(toolbar).paddingBottom,
       textareaMinHeight: Math.round(Number.parseFloat(getComputedStyle(textarea).minHeight) * 10) / 10,
@@ -607,6 +619,7 @@ async function expectBranchChip(dock: Locator, branch: string): Promise<void> {
 }
 
 export async function expectRestingComposerAnatomy(dock: Locator, branch: string): Promise<void> {
+  await expect(dock.getByRole("button", { name: `Branch ${branch}`, exact: true })).toBeVisible();
   expect(await inspectComposerAnatomy(dock)).toEqual({
     rows: 2,
     toolbarRowHeight: 40,
@@ -652,7 +665,7 @@ export async function expectLongestChipsFoldAtLarge(
   const strip = dock.getByRole("group", { name: "Run context" });
   await expect(strip.getByRole("button", { name: /^Choose project access/u })).toHaveText("Auto-accept edits");
   await expect(strip.getByRole("button", { name: /^Choose work mode/u })).toHaveText("Build");
-  await expect(dock.locator(".composer-checkout-context .composer-branch-control")).toBeAttached();
+  await expect(dock.locator(".composer-checkout-context .composer-branch-control button.composer-checkout-branch")).toBeVisible();
   await expect.poll(async () => (await inspectComposerChipRow(dock)).branch).toBe(true);
   const fullWidth = await inspectComposerChipRow(dock);
   expect(fullWidth.folded, "full-width composer folds in order").toEqual(FOLD_ORDER.slice(0, fullWidth.folded.length));

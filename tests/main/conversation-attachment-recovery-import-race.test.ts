@@ -52,25 +52,40 @@ async function stageImport(storeDirectory: string): Promise<void> {
 function heldCleanupRunner(holds: (name: string) => boolean = (name) => name === STALLED): {
   readonly runner: ConversationAttachmentStoreOperationRunner;
   readonly release: () => void;
+  readonly whenHolding: () => Promise<void>;
 } {
   let release!: () => void;
   const held = new Promise<void>((resolveHeld) => { release = resolveHeld; });
+  let holding = 0;
+  const holdWaiters: Array<() => void> = [];
   const runner: ConversationAttachmentStoreOperationRunner = (operation, signal) => {
     const result = (async () => {
       if (operation.operation !== "remove") throw new Error("Unexpected persistence in this test.");
       if (holds(operation.name)) {
-        await new Promise<void>((resolveHeld, rejectHeld) => {
-          const abort = (): void => rejectHeld(signal?.reason ?? new Error("aborted"));
-          signal?.addEventListener("abort", abort, { once: true });
-          if (signal?.aborted) abort();
-          void held.then(resolveHeld);
-        });
+        holding += 1;
+        for (const notify of holdWaiters.splice(0)) notify();
+        try {
+          await new Promise<void>((resolveHeld, rejectHeld) => {
+            const abort = (): void => rejectHeld(signal?.reason ?? new Error("aborted"));
+            signal?.addEventListener("abort", abort, { once: true });
+            if (signal?.aborted) abort();
+            void held.then(resolveHeld);
+          });
+        } finally {
+          holding -= 1;
+        }
       }
       await rm(join(operation.root, operation.name), { recursive: true, force: true });
     })();
     return { result, stopped: result.then(() => undefined, () => undefined) };
   };
-  return { runner, release };
+  return {
+    runner,
+    release,
+    whenHolding: () => holding > 0
+      ? Promise.resolve()
+      : new Promise<void>((resolveHold) => { holdWaiters.push(resolveHold); }),
+  };
 }
 
 describe("attachment reconciliation during a recovery import", () => {
@@ -88,9 +103,11 @@ describe("attachment reconciliation during a recovery import", () => {
       await stageImport(store.directory);
 
       await store.reconcile([]);
+      await held.whenHolding();
       await publishRecord(store.directory, imported);
-      await store.syncImportedReferences([imported]);
+      const synced = store.syncImportedReferences([imported]);
       held.release();
+      await synced;
       await store.whenReconciled();
 
       await expect(lstat(join(store.directory, STAGING, "ready", "pending.bin"))).resolves.toBeTruthy();

@@ -1,15 +1,17 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { SquareMenu } from "lucide-react";
 import { useNativePreviewSuspension } from "../../../hooks/useNativePreviewSuspension";
+import { modalIsOpen } from "../../../utils/modalIsOpen";
 import { IconButton } from "../../ui";
 import { useChatDetailsPlacement, type ChatDetailsPlacementChange } from "./chatDetailsPlacement";
 import { chatDetailsOpen, setChatDetailsOpen, useChatDetailsOpen } from "./chatDetailsState";
 import type { ChatDetailsProps } from "./chatDetailsTypes";
+import { lazySurface } from "../../lazySurface";
+import { failedNotice } from "../../surfaceFailure";
 
-const ChatDetailsCard = lazy(() => import("./ChatDetailsCard"));
+const ChatDetailsCard = lazySurface(() => import("./ChatDetailsCard"), failedNotice("Chat details"));
 
-const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], dialog[open]';
 const USER_INPUT_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
 
 function onNextUserInput(callback: () => void): () => void {
@@ -91,7 +93,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.repeat || !isChatDetailsShortcut(event, isMac())) return;
       if (event.target instanceof Element && event.target.closest(".xterm")) return;
-      if (document.querySelector(MODAL_SELECTOR)) return;
+      if (modalIsOpen()) return;
       event.preventDefault();
       event.stopPropagation();
       const { open: current, setOpen: update } = toggleRefState.current;
@@ -116,7 +118,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
     };
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (document.querySelector(MODAL_SELECTOR)) return;
+      if (modalIsOpen()) return;
       const focusInside = cardRef.current?.contains(document.activeElement) ?? false;
       event.preventDefault();
       setChatDetailsOpen(conversationId, "popover", false);
@@ -150,6 +152,15 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
     node.focus({ preventScroll: true });
   };
 
+  const git = card.git && mode === "popover"
+    ? {
+        ...card.git,
+        onOpenBranches: () => {
+          setChatDetailsOpen(conversationId, "popover", false);
+          card.git?.onOpenBranches();
+        },
+      }
+    : card.git;
   const layer = headerRef.current?.parentElement ?? null;
   const style = {
     position: "absolute",
@@ -199,7 +210,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
           }}
         >
           <Suspense fallback={null}>
-            <ChatDetailsCard {...card} details={details} />
+            <ChatDetailsCard {...card} git={git} details={details} />
           </Suspense>
         </div>,
         layer,

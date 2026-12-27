@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { withAssistantCitationComment, type AssistantCitation } from "@shared/assistant-citations";
 import {
   addComposerCitation,
@@ -9,8 +9,10 @@ import {
 } from "../../utils/composerCitations";
 import type { AssistantCitationSourceAnchor } from "../../utils/assistantTextSelection";
 import type { ComposerCitationCommentTarget } from "../citations/ComposerCitationChips";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 
-const ComposerCitationChips = lazy(async () => ({ default: (await import("../citations/ComposerCitationChips")).ComposerCitationChips }));
+const ComposerCitationChips = lazySurface(async () => ({ default: (await import("../citations/ComposerCitationChips")).ComposerCitationChips }), failedComposerSurface("Your quotes"));
 
 interface ComposerCitationActions {
   replaceMessage: (next: string) => void;

@@ -1,6 +1,17 @@
 import { usageSourceInputSchema } from "../../provider-usage-limits";
 import { z } from "zod";
 import { conversationHistoryRequestSchema } from "../../conversation-history";
+import {
+  CONVERSATION_GROUP_MEMBERS_MAX,
+  conversationGroupIdSchema,
+  conversationGroupNameSchema,
+  conversationGroupRosterSchema,
+  conversationGroupSchema,
+} from "../../conversation-groups";
+import {
+  conversationSelectionChangePayloadSchema,
+  conversationSelectionRestorePayloadSchema,
+} from "../../conversation-selection";
 import { backgroundTaskCursorSchema } from "../../background-tasks";
 import { archivedConversationsRequestSchema } from "../../archived-conversations";
 import { ATTACHMENT_STORAGE_GIB_OPTIONS } from "../../attachment-storage";
@@ -396,6 +407,64 @@ export const appCommandSchemas = [
         .strict(),
     })
     .strict(),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.set"),
+    payload: z.strictObject({
+      conversationId: z.string().uuid(),
+      group: conversationGroupSchema.nullable(),
+      expectedGroupId: conversationGroupIdSchema.nullable().optional(),
+      beforeConversationId: z.string().uuid().nullable().optional(),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.rename"),
+    payload: z.strictObject({ groupId: conversationGroupIdSchema, name: conversationGroupNameSchema }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.dissolve"),
+    payload: z.strictObject({ groupId: conversationGroupIdSchema }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.restore"),
+    payload: z.strictObject({
+      previous: conversationGroupRosterSchema,
+      leavingGroupId: conversationGroupIdSchema.nullable(),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.group.move"),
+    payload: z.strictObject({
+      conversationId: z.string().uuid(),
+      offset: z.union([z.literal(-1), z.literal(1)]),
+      amongConversationIds: z.array(z.string().uuid()).max(CONVERSATION_GROUP_MEMBERS_MAX),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.selection.change"),
+    payload: conversationSelectionChangePayloadSchema,
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.selection.restore"),
+    payload: conversationSelectionRestorePayloadSchema,
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("conversation.settled.restore"),
+    payload: z.strictObject({ conversations: z.array(z.strictObject({
+      conversationId: z.string().uuid(),
+      settledAt: z.string().datetime({ offset: true }).nullable(),
+      markedUnreadAt: z.string().datetime({ offset: true }).nullable(),
+      lastViewedAt: z.string().datetime({ offset: true }).nullable(),
+      snoozedUntil: z.string().datetime({ offset: true }).nullable(),
+    })).min(1).max(CONVERSATION_GROUP_MEMBERS_MAX) }),
+  }),
   z
     .object({
       ...requestBase,

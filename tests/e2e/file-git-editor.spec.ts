@@ -6,6 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createAppFixture } from "./support/app-fixture";
 import { ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const exec = promisify(execFile);
 test("Git badges reflect real status and colored editing preserves text, scrolling, undo and guarded saves", async ({ browserName: _browserName }, testInfo) => {
@@ -73,7 +74,7 @@ test("Git badges reflect real status and colored editing preserves text, scrolli
     await panel.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(panel.getByRole("treeitem", { name: "sample.ts", exact: true })).not.toHaveAttribute("aria-description");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: "Dark", exact: true }).click();
     await page.getByRole("button", { name: /^file-git-editor fixture, Codex,/u }).click();
     const darkTools = await ensureWorkspaceTools(page);

@@ -1,43 +1,4 @@
 .project-color-picker { display: grid; gap: 8px; min-width: 0; }
-.project-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.project-swatches > .project-swatch {
-  --project-tint: var(--project-tint-light);
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  min-width: 22px;
-  height: 22px;
-  min-height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-  transition: box-shadow var(--dur-fast) var(--ease);
-}
-:root[data-theme="dark"] .project-swatches > .project-swatch { --project-tint: var(--project-tint-dark); }
-.project-swatch-fill {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: inherit;
-  background: var(--project-tint);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  color: var(--bg);
-}
-.project-swatch-fill > svg { opacity: 0; }
-.project-swatch[aria-checked="true"] .project-swatch-fill > svg { opacity: 1; }
-.project-swatch.is-default .project-swatch-fill {
-  background: linear-gradient(135deg, transparent calc(50% - 0.75px), var(--text-muted) calc(50% - 0.75px), var(--text-muted) calc(50% + 0.75px), transparent calc(50% + 0.75px));
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-.project-swatch:hover:not(:disabled, [aria-disabled="true"]) { box-shadow: 0 0 0 2px var(--line); }
-.project-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--text-muted); }
-
-.project-swatch:disabled { cursor: default; opacity: var(--disabled-opacity); }
-.project-swatches > .project-swatch[aria-disabled="true"],
 .project-emphasis-picker > .project-emphasis-option[aria-disabled="true"],
 .project-color-custom [aria-disabled="true"] { cursor: default; opacity: var(--disabled-opacity); }
 .project-color-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -123,13 +84,7 @@
 .project-icon-choices > .project-icon-choice:hover:not(:disabled) { background: var(--fill); }
 .project-icon-choices > .project-icon-choice[aria-checked="true"] { background: var(--fill-strong); }
 
-@media (prefers-reduced-motion: reduce) {
-  .project-swatches > .project-swatch { transition: none; }
-}
 @media (forced-colors: active) {
-  .project-swatch-fill { forced-color-adjust: none; box-shadow: inset 0 0 0 1px CanvasText; }
-  .project-swatch.is-default .project-swatch-fill { background: linear-gradient(135deg, Canvas calc(50% - 1px), CanvasText calc(50% - 1px), CanvasText calc(50% + 1px), Canvas calc(50% + 1px)); }
-  .project-swatch[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: 2px; }
   .project-emphasis-picker > .project-emphasis-option[aria-checked="true"],
   .project-icon-choices > .project-icon-choice[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

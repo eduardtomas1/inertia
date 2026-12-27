@@ -40,6 +40,7 @@ import {
 import { SETTINGS_SECTION_IDS, type SettingsSection } from "./settings-sections";
 import type { RuntimeStartupBlockerCode } from
   "./runtime-startup-diagnostics";
+import { plainObject } from "./plain-object";
 export { PRIVATE_CONNECT_IPC } from "./private-connect/ipc";
 export {
   parseTerminalHandoffIds,
@@ -117,6 +118,7 @@ interface DatabaseRecoveryImportSummary {
   alreadyImported: boolean;
   attachments?: number;
   missingAttachments?: number;
+  skippedProfiles?: number;
 }
 
 export type DatabaseRecoveryExportResult =
@@ -401,7 +403,8 @@ export type MainWindowNewChatCheckout =
 export type MainWindowTarget =
   | { kind: "conversation"; conversationId: string; asMainChat?: true }
   | { kind: "new-chat"; projectId: string; checkout?: MainWindowNewChatCheckout }
-  | { kind: "settings"; page: SettingsSection }
+  | { kind: "settings"; page?: SettingsSection }
+  | { kind: "project-settings" }
   | { kind: "provider-setup"; providerId: ProviderId; method?: ProviderAuthMethod }
   | { kind: "backend-setup"; profileId?: string; panel?: "key" | "models" }
   | { kind: "diagnostics"; incidentId?: string; turnId?: string }
@@ -575,9 +578,11 @@ export function parseMainWindowTarget(value: unknown): MainWindowTarget | null {
       return checkout ? { kind: "new-chat", projectId: value.projectId, checkout } : null;
     }
     case "settings":
-      return exactTargetKeys(value, ["kind", "page"]) && targetSettingsPage(value.page)
-        ? { kind: "settings", page: value.page }
-        : null;
+      if (!exactTargetKeys(value, ["kind"], ["page"])) return null;
+      if (!Object.hasOwn(value, "page")) return { kind: "settings" };
+      return targetSettingsPage(value.page) ? { kind: "settings", page: value.page } : null;
+    case "project-settings":
+      return exactTargetKeys(value, ["kind"]) ? { kind: "project-settings" } : null;
     case "provider-setup":
       if (!exactTargetKeys(value, ["kind", "providerId"], ["method"]) || !targetProviderId(value.providerId)) return null;
       if (!Object.hasOwn(value, "method")) return { kind: "provider-setup", providerId: value.providerId };
@@ -837,10 +842,6 @@ function boundedEntityIds(value: unknown, maximum: number): value is string[] {
   return true;
 }
 
-function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export interface LaunchProjectRequest {
   path: string;
   realPath: string | null;
@@ -953,6 +954,8 @@ export interface DesktopBridge {
   openCanaryRollback: () => Promise<CanaryRollbackStatus>;
   /** Receives sanitized authoritative updater snapshots. */
   onAppUpdateStatus: (listener: (status: AppUpdateStatus) => void) => () => void;
+  getReleaseHighlights: () => Promise<import("./release-highlights").ReleaseHighlightsStatus>;
+  acknowledgeReleaseHighlights: () => Promise<import("./release-highlights").ReleaseHighlightsStatus>;
   /** Fetches authoritative release metadata and sends the latest comparison to Discord. */
   sendDiscordReleaseInfo: (
     request: SendDiscordReleaseInfoRequest,

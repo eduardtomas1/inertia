@@ -162,10 +162,6 @@ export function throwIfAborted(signal: AbortSignal): void {
   }
 }
 
-export function plainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function stringField(value: Record<string, unknown>, key: string): string | null {
   const field = value[key];
   return typeof field === "string" && field.length > 0 && field.length <= 500

@@ -22,8 +22,16 @@ const documentPresenceSource = readFileSync(
   new URL("../../src/renderer/src/hooks/useDocumentPresence.ts", import.meta.url),
   "utf8",
 );
+const liveElapsedSource = readFileSync(
+  new URL("../../src/renderer/src/components/LiveElapsed.tsx", import.meta.url),
+  "utf8",
+);
 const activitySource = readFileSync(
   new URL("../../src/renderer/src/components/response-timeline/activity.tsx", import.meta.url),
+  "utf8",
+);
+const workLogSource = readFileSync(
+  new URL("../../src/renderer/src/components/response-timeline/WorkLog.tsx", import.meta.url),
   "utf8",
 );
 
@@ -69,8 +77,8 @@ describe("Quiet Ledger active-to-settled motion", () => {
       status: "completed",
       autoCollapse: false,
     })).toBe(false);
-    expect(activitySource).toContain("const workWasActive = useRef(turn.isActive)");
-    expect(activitySource).toContain(
+    expect(workLogSource).toContain("const workWasActive = useRef(turn.isActive)");
+    expect(workLogSource).toContain(
       "if (shouldCollapse) setExpanded(false)",
     );
   });
@@ -85,6 +93,7 @@ describe("Quiet Ledger active-to-settled motion", () => {
 
     expect(reducedMotion).toContain("animation: none");
     expect(activitySource).not.toContain("turn-working-pulse");
+    expect(workLogSource).not.toContain("turn-working-pulse");
     expect(quietLedgerReducedMotion).toContain(
       ".turn-work-log .agent-activity.is-running svg",
     );
@@ -100,12 +109,13 @@ describe("Quiet Ledger active-to-settled motion", () => {
   });
 
   it("pauses live visual work only when the document is hidden", () => {
-    expect(activitySource).toContain("useDocumentVisibility()");
-    expect(activitySource).toContain("if (!documentVisible) return;");
-    expect(activitySource).toContain("1_000");
-    expect(activitySource).not.toContain("document.hasFocus() ? 100 : 1_000");
+    expect(liveElapsedSource).toContain("useDocumentVisibility()");
+    expect(liveElapsedSource).toContain("if (!documentVisible) return;");
+    expect(liveElapsedSource).toContain("1_000");
+    expect(liveElapsedSource).not.toContain("document.hasFocus() ? 100 : 1_000");
     expect(documentPresenceSource).toContain('[window, "blur"]');
     expect(activitySource).not.toContain('window.addEventListener("blur", synchronize)');
+    expect(workLogSource).not.toContain('window.addEventListener("blur", synchronize)');
     expect(appSource).toContain("useDocumentPresence()");
     expect(documentPresenceSource).toContain("useSyncExternalStore(");
     expect(documentPresenceSource).toContain("document.hasFocus()");
@@ -115,8 +125,8 @@ describe("Quiet Ledger active-to-settled motion", () => {
     );
     expect(activitySource).toContain("memo(function ActivityRow");
     expect(activitySource).toContain("memo(function ActivityGroup");
-    expect(activitySource).toContain("const durableStream = useMemo(");
-    expect(activitySource).toContain("instead of sorting the complete workstream");
+    expect(workLogSource).toContain("const durableStream = useMemo(");
+    expect(workLogSource).toContain("instead of sorting the complete workstream");
     expect(css).toContain('data-document-visible="false"');
     const backgroundCss = readFileSync(new URL(
       "../../src/renderer/src/background-motion.css", import.meta.url,

@@ -364,7 +364,7 @@ describe("composer layout", () => {
     expect(screen.getByRole("button", { name: "More composer options" })).not.toHaveAttribute("data-attention");
   });
 
-  it("unfolds the chips once a status beside them gives its space back", async () => {
+  it("reports an attachment import in the status surface above, so the toolbar keeps its chips", async () => {
     layout = simulateComposerLayout(440);
     let finishChoosing: (() => void) | null = null;
     render(
@@ -381,13 +381,17 @@ describe("composer layout", () => {
     expect(foldedChips()).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Attach images, documents, or spreadsheets" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Adding attachments…");
+    const status = await screen.findByText("Adding attachments…", { selector: ".status-title" });
+    expect(status.closest("[data-status-surface]")).not.toBeNull();
+    expect(status.closest(".composer")).toBeNull();
+    expect(status.closest(".status-item")).toHaveAttribute("data-status-kind", "activity");
+    expect(document.querySelector('[data-status-surface] [aria-live="polite"]')).toHaveTextContent("Adding attachments…");
     layout.setAvailableWidth(440);
-    expect(foldedChips()).toEqual(["speed"]);
+    expect(foldedChips()).toEqual([]);
 
     finishChoosing!();
-    await waitFor(() => expect(screen.queryByText("Adding attachments…")).toBeNull());
-    await waitFor(() => expect(foldedChips()).toEqual([]));
+    await waitFor(() => expect(screen.queryByText("Adding attachments…", { selector: ".status-title" })).toBeNull());
+    expect(foldedChips()).toEqual([]);
   });
 
   it("keeps every chip in place while a setting menu that overflows the row is open", async () => {

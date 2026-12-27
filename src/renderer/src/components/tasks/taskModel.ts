@@ -43,8 +43,8 @@ export function defaultTaskProjectId(
   return projects[0]?.id ?? null;
 }
 
-export function todoInScope(todo: Pick<Todo, "projectId">, scopeId: string | null): boolean {
-  return scopeId === null || todo.projectId === null || todo.projectId === scopeId;
+export function todoInScope(todo: Pick<Todo, "projectId">, projectIds: ReadonlySet<string> | null): boolean {
+  return projectIds === null || todo.projectId === null || projectIds.has(todo.projectId);
 }
 
 interface OrderedTask {

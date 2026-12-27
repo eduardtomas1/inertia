@@ -211,6 +211,7 @@ export function positionComposerPopover(
   preferredVertical: PopoverVerticalPlacement = "above",
 ): ComposerPopoverPlacement {
   const surface = popoverSurface(popover);
+  popover.style.transitionProperty = "none";
   popover.style.translate = "none";
   for (const property of ["max-width", "min-width", "max-height", "overflow-y"]) {
     surface.style.removeProperty(property);
@@ -289,7 +290,7 @@ export function calculateComposerSubmenuSide({
 export function observeComposerPopover(
   trigger: HTMLElement,
   popover: HTMLElement,
-  onPlacement: (submenuSide: "left" | "right" | null) => void,
+  onPlacement: ((submenuSide: "left" | "right" | null) => void) | undefined,
   preferredVertical: PopoverVerticalPlacement = "above",
 ): () => void {
   let frame: number | null = null;
@@ -301,7 +302,7 @@ export function observeComposerPopover(
       288,
     );
     popover.dataset.composerSubmenuSide = submenuSide ?? "";
-    onPlacement(submenuSide);
+    onPlacement?.(submenuSide);
   };
   const schedule = (): void => {
     if (frame === null) frame = window.requestAnimationFrame(update);

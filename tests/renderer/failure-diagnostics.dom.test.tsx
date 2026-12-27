@@ -14,6 +14,7 @@ import {
   failureDiagnosticsPresentation,
   MAX_COPIED_FAILURE_DIAGNOSTICS_CHARS,
 } from "../../src/renderer/src/utils/failureDiagnostics";
+import { TURN_POST_PROCESSING_FAILED } from "../../src/shared/turn-post-processing";
 import type {
   AgentActivity,
   AgentTurn,
@@ -149,7 +150,6 @@ function renderFailure(
       autoCollapseWorkLog
       showChangedFileSummaries={false}
       checkpointRestoreDisabled
-      onRespondToApproval={async () => undefined}
       onRespondToInput={async () => undefined}
       onRevertCheckpoint={() => undefined}
       onOpenTurnDiff={() => undefined}
@@ -206,9 +206,12 @@ describe("turn failure diagnostics", () => {
     renderFailure();
 
     const summary = await failureSummary();
-    expect(summary).toHaveTextContent(
-      "Failed after 10s · The provider connection closed before the turn completed.Details",
-    );
+    const heading = summary.querySelector<HTMLElement>(".turn-failure-heading")!;
+    expect(heading.querySelector("strong")).toHaveTextContent(/^Failed after 10s$/u);
+    expect(heading.querySelector(".turn-failure-reason"))
+      .toHaveTextContent(/^The provider connection closed before the turn completed\.$/u);
+    expect(summary).toHaveTextContent(/Details$/u);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(summary).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Run failed")).toBeNull();
     expect(document.querySelector("[data-turn-failure-diagnostics]")).toBeNull();
@@ -327,6 +330,23 @@ describe("turn failure diagnostics", () => {
     });
     expect(sections[0]!.textContent).toContain("The provider connection closed before the turn completed.");
     expect(sections[1]!.textContent).toContain("The provider process exited during cleanup.");
+  });
+
+  it.each([
+    ["the provider's reason", failureActivity(), "The provider connection closed before the turn completed."],
+    ["the internal one when nothing else failed", null, "Repository post-processing did not finish."],
+  ])("names %s after a later internal failure", async (_name, provider, reason) => {
+    const internal = {
+      ...failureActivity(JSON.stringify({ code: TURN_POST_PROCESSING_FAILED, effect: "artifacts" })),
+      id: "error-post-processing",
+      title: "Repository post-processing did not finish.",
+      createdAt: "2030-02-01T10:00:13.000Z",
+    };
+    renderFailure(failedTurn(), provider ?? internal, undefined, provider ? [internal] : []);
+
+    const summary = await openFailureDetails();
+    expect(summary.querySelector(".turn-failure-reason")?.textContent).toBe(reason);
+    expect(await screen.findAllByRole("button", { name: "Copy diagnostics" })).toHaveLength(provider ? 2 : 1);
   });
 
   it("shows a visible failure when the diagnostics copy is rejected", async () => {

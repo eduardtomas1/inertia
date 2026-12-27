@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -19,10 +18,12 @@ import { conversationContextMismatch } from "../lib/newConversation";
 import { onCheckoutBranchMenuRequest } from "../utils/checkoutBranchMenu";
 import { checkoutBranchChip, ISOLATED_WORKTREE, type CheckoutBranchMenuOpener } from "./checkoutBranchChip";
 import type { CheckoutBranchControlModel } from "./checkoutBranchControlModel";
-import { SettingChevron } from "./composer/ComposerSettings";
+import { SettingChevron } from "./composer/SettingChevron";
 import "./CheckoutBranchControl.css";
+import { lazySurface } from "./lazySurface";
+import { failedPopover } from "./surfaceFailure";
 
-const WorkspaceBranchMenu = lazy(() => import("./WorkspaceBranchMenu"));
+const WorkspaceBranchMenu = lazySurface(() => import("./WorkspaceBranchMenu"), failedPopover("The branch menu"));
 
 export default function CheckoutBranchMenuButton({
   branch,
@@ -122,11 +123,16 @@ export default function CheckoutBranchMenuButton({
       return;
     }
     const place = (): void => {
-      const bounds = (anchorRef.current ?? triggerRef.current)?.getBoundingClientRect();
-      if (!bounds) return;
-      const width = Math.min(380, window.innerWidth - 24);
+      const anchor = anchorRef.current ?? triggerRef.current;
+      if (!anchor) return;
+      const bounds = anchor.getBoundingClientRect();
+      const pane = anchor.closest(".conversation-split-pane")?.getBoundingClientRect();
+      const start = (pane?.left ?? 0) + 12;
+      const end = (pane?.right ?? window.innerWidth) - 12;
+      const width = Math.min(380, end - start);
       setPosition({
-        left: `${Math.max(12, Math.min(bounds.right - width, window.innerWidth - width - 12))}px`,
+        left: `${Math.max(start, Math.min(bounds.right - width, end - width))}px`,
+        width: `${width}px`,
         bottom: `${Math.max(12, window.innerHeight - bounds.top + 4)}px`,
       });
     };

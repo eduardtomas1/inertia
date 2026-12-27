@@ -1,7 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { SidebarGroupActionsProvider } from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
+import { loadThreadActions } from "../../src/renderer/src/components/sidebar/threadActionLoader";
+import { resetChatDetailsStateForTests } from "../../src/renderer/src/components/workspace-header/details/chatDetailsState";
 import { WorkspaceHeader } from "../../src/renderer/src/components/WorkspaceHeader";
+import type { AppSnapshot } from "../../src/shared/contracts";
 import { conversation } from "./composer-fixtures";
 import { hoverTooltipText } from "./tooltip-fixtures";
 
@@ -40,6 +44,36 @@ describe("workspace header project crumb", () => {
     expect(callbacks.onCreateConversationInProject).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["offers", {}, true],
+    ["leaves out", { workspaceKind: "scratch" as const }, false],
+  ])("%s the project's settings and actions", async (_name, project, offered) => {
+    resetChatDetailsStateForTests();
+    await loadThreadActions();
+    const callbacks = props(project);
+    const noop = vi.fn();
+    render(
+      <WorkspaceHeader
+        {...callbacks}
+        onAddAction={noop}
+        conversationMenu={{
+          activeConversationId: callbacks.conversation!.id, detachedChatLimitReached: false, isDetached: false,
+          runs: [], splitConversationIds: new Set(), onAcknowledgeRun: noop, onArchiveConversation: noop,
+          onCloseConversationSplit: noop, onDeleteConversation: noop, onDismissRun: noop,
+          onOpenConversationInSplit: noop, onOpenConversationInWindow: noop, onPinConversation: noop,
+          onRestoreConversation: noop, onSettleConversation: noop, onSnoozeConversation: noop,
+          onProjectSettings: noop,
+        }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Toggle chat details" }));
+    await screen.findByRole("region", { name: "Workspace" });
+    expect(screen.queryAllByRole("button", { name: "Add action" }).length > 0).toBe(offered);
+    fireEvent.click(screen.getByRole("button", { name: callbacks.conversation!.title }));
+    const menu = await screen.findByRole("menu", { name: /^Thread actions/u });
+    expect(within(menu).queryAllByRole("menuitem", { name: "Project settings" })).toHaveLength(offered ? 1 : 0);
+  });
+
   it("keeps naming the project for project chats", () => {
     render(<WorkspaceHeader {...props({})} />);
     expect(hoverTooltipText(screen.getByRole("button", { name: "New chat in Studio" }))).toBe("New chat in Studio");
@@ -64,6 +98,59 @@ describe("workspace header project crumb", () => {
     const title = callbacks.conversation!.title;
     expect(heading).toHaveTextContent(new RegExp(`^${title}$`, "u"));
     expect(screen.getByRole("button", { name: title })).toHaveAccessibleDescription("Chat actions · double-click to rename");
+  });
+});
+
+describe("workspace header chat actions", () => {
+  it("offers the chat's group actions in the title menu and sends them through the group controller", async () => {
+    await loadThreadActions();
+    const callbacks = props({});
+    const noop = vi.fn();
+    const launch = { id: "group-launch", name: "Launch" };
+    const open = { ...callbacks.conversation!, title: "Plan the launch", group: { ...launch, order: 1 } };
+    const next = { ...conversation("44444444-4444-4444-8444-444444444444"), group: { ...launch, order: 2 } };
+    const other = { ...conversation("55555555-5555-4555-8555-555555555555"), group: { id: "group-auth", name: "Auth", order: 1 } };
+    const sent: unknown[] = [];
+    const appSnapshot = { projects: [], conversations: [open, next, other], runs: [] } as unknown as AppSnapshot;
+    render(
+      <SidebarGroupActionsProvider
+        snapshot={appSnapshot}
+        run={(_key, command) => {
+          sent.push(command);
+          return Promise.resolve({
+            type: "request.result",
+            requestId: "request",
+            result: { kind: "conversation.group.changed", snoozed: null, previous: null, current: null },
+          });
+        }}
+        createConversation={noop}
+      >
+        <WorkspaceHeader
+          {...callbacks}
+          conversation={open}
+          conversationMenu={{
+            activeConversationId: open.id, detachedChatLimitReached: false, isDetached: false,
+            runs: [], splitConversationIds: new Set(), onAcknowledgeRun: noop, onArchiveConversation: noop,
+            onCloseConversationSplit: noop, onDeleteConversation: noop, onDismissRun: noop,
+            onOpenConversationInSplit: noop, onOpenConversationInWindow: noop, onPinConversation: noop,
+            onRestoreConversation: noop, onSettleConversation: noop, onSnoozeConversation: noop,
+          }}
+        />
+      </SidebarGroupActionsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Plan the launch" }));
+    const menu = await screen.findByRole("menu", { name: "Thread actions for Plan the launch" });
+    expect(within(menu).getByRole("menuitem", { name: "Move to group" })).toBeVisible();
+    expect(within(menu).getByRole("menuitem", { name: "Move up in group" })).toBeDisabled();
+    expect(within(menu).getByRole("menuitem", { name: "Remove from group" })).toBeVisible();
+
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Move down in group" }));
+
+    expect(sent).toEqual([{
+      type: "conversation.group.move",
+      payload: { conversationId: open.id, offset: 1, amongConversationIds: [open.id, next.id] },
+    }]);
   });
 });
 

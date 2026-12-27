@@ -7,6 +7,7 @@ import type { ComposerProps } from "../../src/renderer/src/components/composer/t
 import type { ComposerAttachmentImportLease } from "../../src/renderer/src/utils/composerAttachments";
 
 import { composerProps, conversation, deferred } from "./composer-fixtures";
+import { queryStatusError, statusError } from "./support/status-surface";
 
 type LatestTurn = NonNullable<ComposerProps["latestTurn"]>;
 type LatestTurnSummary = NonNullable<ComposerProps["latestTurnSummary"]>;
@@ -127,7 +128,7 @@ describe("composer active-turn authority", () => {
     await waitFor(() => expect(cancel).toHaveBeenCalledOnce());
     expect(commit).not.toHaveBeenCalled();
     expect(screen.queryByText(pasted.name)).not.toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(statusError()).toHaveTextContent(
       "The turn changed while the image was being added. Attach it again.",
     );
   });
@@ -153,7 +154,7 @@ describe("composer active-turn authority", () => {
 
     await waitFor(() => expect(releaseAttachment).toHaveBeenCalledWith(pasted.id));
     expect(screen.queryByText(pasted.name)).not.toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(statusError()).toHaveTextContent(
       "The turn changed while the image was being added. Attach it again.",
     );
   });
@@ -175,6 +176,6 @@ describe("composer active-turn authority", () => {
     await act(async () => imported.resolve({ attachments: [image("pasted-for-other-chat")], commit: vi.fn(async () => undefined), cancel }));
 
     await waitFor(() => expect(cancel).toHaveBeenCalledOnce());
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(queryStatusError()).toBeNull();
   });
 });

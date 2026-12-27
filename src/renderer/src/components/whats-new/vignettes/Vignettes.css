@@ -1,0 +1,72 @@
+.vg-work-pane {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  padding: 8px;
+  background: var(--surface);
+}
+
+.vg-work-pane > * {
+  flex: none;
+}
+
+.vg-sidebar-list {
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.vg-profiles .vg-sidebar-list {
+  overflow: hidden;
+  animation: vg-list-in var(--dur) var(--ease-out-soft);
+}
+
+.vg-sidebar-footer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.vg-groups .work-drag-lift {
+  top: 8px;
+  right: 8px;
+  left: 8px;
+  transform: translateY(var(--vg-y));
+  transition: transform var(--vg-move) var(--vg-ease);
+}
+
+.vg-status {
+  align-content: end;
+}
+
+.vg-status .composer-shell {
+  padding: 12px;
+}
+
+.vg-environment {
+  place-items: center;
+}
+
+.vg-environment .chat-details-meter-bar > i {
+  transition: width 900ms var(--vg-ease);
+}
+
+.vg-settings {
+  --settings-gutter: 14px;
+  align-content: start;
+}
+
+.vg-settings .settings-index {
+  padding-bottom: 16px;
+  overflow: hidden;
+}
+
+@keyframes vg-list-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

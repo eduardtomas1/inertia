@@ -26,6 +26,7 @@ import {
 } from "../../src/shared/observed-child-thread";
 import { forkHistoryResultSchema } from "../../src/shared/orchestration-forks";
 import { PARENT_ID, finished, parentDelegation, resultEvent, summary, taskId } from "./delegation-fixtures";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 const CONV_A = "22222222-2222-4222-8222-222222222222";
@@ -280,7 +281,7 @@ describe("orchestration UI fixes (Bugs #1-#10)", () => {
         return {
           type: "request.result",
           requestId: command.requestId,
-          result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: false, sdkVersion: "1.5.7" },
+          result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: false, sdkVersion: CURSOR_SDK_VERSION },
         };
       }
       return { type: "request.ok", requestId: command.requestId };

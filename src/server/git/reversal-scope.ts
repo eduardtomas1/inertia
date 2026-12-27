@@ -1,8 +1,9 @@
 import { relative, resolve, sep } from "node:path";
 
 import type { RuntimeSecureFileBroker, SecureFileRootCapability } from "../secure-files";
-import { isContained, validatedPaths } from "./paths";
+import { validatedPaths } from "./paths";
 import { GitError } from "./types";
+import { isInsideOrEqual } from "../../node/path-containment";
 
 /** Retained project/conversation authority, separate from the containing Git root. */
 export interface ReversalWorkspaceScope {
@@ -21,7 +22,7 @@ export async function reversalFileLocation(
   await secureFiles.verifyRoot(workspace.root);
   await secureFiles.verifyRoot(repository);
   const target = resolve(repository.root, path);
-  if (!isContained(repository.root, target) || !isContained(workspace.root.root, target)) {
+  if (!isInsideOrEqual(repository.root, target) || !isInsideOrEqual(workspace.root.root, target)) {
     throw new GitError("invalid-input", "Selective reversal is available only for files inside the project folder.");
   }
   const [workspacePath] = await validatedPaths(workspace.root.root, [

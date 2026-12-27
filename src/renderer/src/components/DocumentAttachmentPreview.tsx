@@ -1,7 +1,6 @@
 import { INTERFACE_LOCALE } from "../lib/locale";
 import { ExternalLink } from "lucide-react";
 import {
-  lazy,
   startTransition,
   Suspense,
   useCallback,
@@ -38,11 +37,13 @@ import {
   formatAttachmentSize,
   type AttachmentPreviewSource,
 } from "../utils/composerAttachments";
-import { focusModalOnAnimationFrame } from "../utils/modalFocus";
+import { focusModalInitially, focusModalOnAnimationFrame } from "../utils/modalFocus";
 import { pdfCanvasLayout } from "../utils/pdfCanvasLayout";
 import { DialogShell } from "./DialogShell";
 import { ZoomableAttachmentImage } from "./ZoomableAttachmentImage";
 import { LoadingMark } from "./ui";
+import { lazySurface } from "./lazySurface";
+import { failedNotice } from "./surfaceFailure";
 
 export { pdfCanvasLayout };
 
@@ -81,9 +82,9 @@ export function preparePdfCanvas(
   return { context, viewport };
 }
 
-const PdfAttachmentPreview = lazy(async () => ({
+const PdfAttachmentPreview = lazySurface(async () => ({
   default: (await import("./PdfAttachmentPreview")).PdfAttachmentPreview,
-}));
+}), failedNotice("The PDF preview"));
 
 type DocumentAttachmentPreviewProps = {
   source: string;
@@ -376,7 +377,7 @@ export function AttachmentPreviewDialog({
 
   useEffect(() => {
     const restoreFocus = focusModalOnAnimationFrame(
-      () => closeRef.current?.focus(),
+      () => focusModalInitially(closeRef.current),
     );
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;

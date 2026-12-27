@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { conversationLinkedTask } from "../../src/renderer/src/components/AppLayout";
+import { conversationLinkedTask } from "../../src/renderer/src/utils/conversationLinkedTask";
 import { WorkspaceHeader } from "../../src/renderer/src/components/WorkspaceHeader";
 import type { Todo } from "../../src/shared/todos";
 import { conversation } from "./composer-fixtures";

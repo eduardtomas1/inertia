@@ -1,25 +1,20 @@
 import type { AnyMessage, JsonRpcId, Stream } from "@agentclientprotocol/sdk/unstable";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 const PROMPT_METHOD = "session/prompt";
 
-function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 export class AcpPromptFrames {
   private readonly frames = new WeakSet<object>();
-  private promptId: JsonRpcId | undefined;
+  private prompt: { id: JsonRpcId; answered: boolean; usage: unknown } | null = null;
 
   wrap(stream: Stream): Stream {
     const writer = stream.writable.getWriter();
     return {
       writable: new WritableStream<AnyMessage>({
         write: (message) => {
-          const outbound = record(message);
+          const outbound = plainObjectOrNull(message);
           if (outbound?.method === PROMPT_METHOD && "id" in outbound) {
-            this.promptId = outbound.id as JsonRpcId;
+            this.prompt = { id: outbound.id as JsonRpcId, answered: false, usage: undefined };
           }
           return writer.write(message);
         },
@@ -36,18 +31,26 @@ export class AcpPromptFrames {
   }
 
   owns(params: unknown): boolean {
-    const value = record(params);
+    const value = plainObjectOrNull(params);
     return value !== null && this.frames.has(value);
   }
 
+  responseUsage(): unknown {
+    return this.prompt?.usage;
+  }
+
   private receive(message: unknown): void {
-    const inbound = record(message);
-    if (!inbound || this.promptId === undefined) return;
+    const inbound = plainObjectOrNull(message);
+    const prompt = this.prompt;
+    if (!inbound || !prompt || prompt.answered) return;
     if (!("method" in inbound)) {
-      if (inbound.id === this.promptId) this.promptId = undefined;
+      if (inbound.id === prompt.id) {
+        prompt.answered = true;
+        prompt.usage = plainObjectOrNull(inbound.result)?.usage;
+      }
       return;
     }
-    const params = record(inbound.params);
+    const params = plainObjectOrNull(inbound.params);
     if (!("id" in inbound) && params) this.frames.add(params);
   }
 }

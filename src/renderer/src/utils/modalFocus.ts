@@ -10,6 +10,13 @@ export function captureModalFocus(preventScroll = true): () => void {
   };
 }
 
+export function focusModalInitially(target: HTMLElement | null): void {
+  if (!target) return;
+  const modal = target.closest("[aria-modal=\"true\"]");
+  if (modal?.contains(document.activeElement)) return;
+  target.focus();
+}
+
 export function focusModalOnAnimationFrame(
   focus: () => void,
   preventScroll = true,

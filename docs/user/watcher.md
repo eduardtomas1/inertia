@@ -4,7 +4,7 @@ A watcher is a second agent that sits beside a chat and follows its work as it h
 
 ## Add a watcher
 
-1. Open the chat's actions and choose **Add a watcher…**. The same item is in the chat header and on the chat's row in the **Work** tab. You can also search for **Add a watcher** with ⌘K (Ctrl+K elsewhere).
+1. Open the chat's actions and choose **Add a watcher…**. The same item is in the chat header and on the chat's row in the sidebar. You can also search for **Add a watcher** with ⌘K (Ctrl+K elsewhere).
 2. Choose a [preset](#presets): **Reviewer**, **Scope guard** or **Explainer**.
 3. Choose a model route. Every agent can be a [watcher](#which-agents-can-be-watchers). A route that isn't ready can't be chosen, and the dialog says why. Choosing a favorite also applies the access, mode and speed saved with it.
 4. Under **Access**, choose **Read-only**, **Supervised**, **Auto-accept edits** or **Full access**. **Read-only** is the default, and the dialog says how the chosen agent keeps a watcher read-only. See [Access](#access).
@@ -19,13 +19,13 @@ A watcher is a second agent that sits beside a chat and follows its work as it h
 13. Optionally open **Budgets** and change them. See [Budgets and cost](#budgets-and-cost).
 14. Choose **Add watcher**.
 
-The watcher is its own chat, named **Watcher · *preset* · *chat title***. It works in the same checkout and branch as the chat it watches, and Inertia doesn't rename it. In the **Work** tab it is nested under its chat.
+The watcher is its own chat, named **Watcher · *preset* · *chat title***. It works in the same checkout and branch as the chat it watches, and Inertia doesn't rename it. In the sidebar it is nested under its chat. When the watcher needs you, for example for an approval, its chat moves to **Needs you** with it, even if the chat is snoozed, and the watcher's row shows what it is waiting for. If the chat is settled, the watcher is listed there on its own.
 
 A chat has at most one watcher, and Inertia keeps up to eight active watchers at a time. A watcher can't watch another watcher, an archived chat or a chat without a project.
 
 ## The watcher dock
 
-The watcher opens in a dock beside the chat. When the dock is collapsed, a slim handle with the watcher's icon stays at the chat's edge; choose it (**Open watcher**) to open the dock again. The handle and the watcher's row in the **Work** tab show how many findings are new, such as **2 new**, when findings arrived while the dock wasn't in view. **Open watcher** in the chat's actions or in ⌘K (Ctrl+K elsewhere) also opens the dock. The dock appears only in the main window; a chat open in its own window has no dock.
+The watcher opens in a dock beside the chat. When the dock is collapsed, a slim handle with the watcher's icon stays at the chat's edge; choose it (**Open watcher**) to open the dock again. The handle and the watcher's row in the sidebar show how many findings are new, such as **2 new**, when findings arrived while the dock wasn't in view. **Open watcher** in the chat's actions or in ⌘K (Ctrl+K elsewhere) also opens the dock. The dock appears only in the main window; a chat open in its own window has no dock.
 
 The bar at the top of the dock has two lines: the title of the chat it watches, and one line with the watcher's agent, its preset and what it is doing, for example **Codex · Reviewer · Watching**. While a check runs, that line says what the watcher is doing, such as reading a file, and how long the check has run. Between checks it reads **Watching**, or **Sends findings automatically** with automatic sending on, and while the watcher is paused it reads **Paused**.
 
@@ -96,7 +96,7 @@ A finding from a turn that a watcher note started is never sent automatically, s
 **Access** decides what the watcher may do.
 
 - **Read-only**, the default, lets the watcher read the chat it watches and the project's files, and nothing else. How strictly Inertia can hold an agent to this depends on the agent; see [Which agents can be watchers](#which-agents-can-be-watchers) and [Read-only guarantees](#read-only-guarantees).
-- **Supervised**, **Auto-accept edits** and **Full access** give the watcher chat access: it works like a chat with the mode and access you chose. When its access needs your approval, the approval card appears in the watcher chat and the dock says **Needs your approval**. Its edits and commands are its own, with checkpoints like any chat, and the [changed-files pause](#read-only-guarantees) doesn't apply. You can change its mode, access, reasoning and speed in the watcher chat's composer.
+- **Supervised**, **Auto-accept edits** and **Full access** give the watcher chat access: it works like a chat with the mode and access you chose. When its access needs your approval, the approval appears above the message box of the watcher chat and the dock says **Needs your approval**. Its edits and commands are its own, with checkpoints like any chat, and the [changed-files pause](#read-only-guarantees) doesn't apply. You can change its mode, access, reasoning and speed in the watcher chat's composer.
 
 A watcher's findings still reach the main chat only as notes, when you choose **Send** or turn on automatic sending.
 
@@ -105,7 +105,7 @@ A watcher's findings still reach the main chat only as notes, when you choose **
 A read-only watcher can read the chat it watches and the project's files. It can't change them. On Claude Code, Codex and OpenCode, Inertia enforces this in several independent layers:
 
 - **Locked mode and access.** A read-only watcher's mode and access can't be changed. You can switch its model only to another agent that can be a watcher.
-- **Approvals are declined.** Every approval request is declined automatically, and the watcher chat records what was declined. The watcher never shows you an approval card. A declined command tells the watcher why, so it can try an allowed form instead. A check stops after five declined requests. On Claude Code, Cursor, Kimi Code, Grok and Antigravity, a question from the watcher is declined with the reason and the check continues; on Codex the watcher can't ask questions during a check; elsewhere a question stops the check.
+- **Approvals are declined.** Every approval request is declined automatically, and the watcher chat records what was declined. The watcher never asks you for an approval. A declined command tells the watcher why, so it can try an allowed form instead. A check stops after five declined requests. On Claude Code, Cursor, Kimi Code, Grok and Antigravity, a question from the watcher is declined with the reason and the check continues; on Codex the watcher can't ask questions during a check; elsewhere a question stops the check.
 - **Edits are attempts, never changes.** If the watcher asks to edit a file, the request is declined, Inertia records it as an attempt, and the check continues. If the watcher actually starts to edit, create or delete a file, Inertia stops that check. A second attempt during the same turn of the main chat pauses the watcher.
 - **Commands stay read-only.** On Claude Code and OpenCode, the watcher runs commands from Inertia's read-only allowlist without asking: read-only Git commands such as `git diff`, `git log`, `git show`, `git status` and `git blame`, and `rg`, `grep`, `cat`, `head`, `tail`, `ls`, `find`, `wc`, `diff`, `stat`, `tree`, `jq` and a few similar tools. Inertia declines, without an approval card, any other command that reaches it and any form of these that could write, follow a file, run another program or read outside the workspace, including redirection, chaining and command substitution; a pipe between allowed commands is fine. Claude Code runs its own read and search tools without asking; its commands go through Inertia's allowlist. See [Commands](#commands). Codex runs its own known-safe read-only commands inside its read-only sandbox, without network access; any other command needs approval and is declined. On OpenCode the watcher can also read, search and list files; every other OpenCode tool, including edits, is turned off. Receipts show how many commands the watcher ran and how many were declined.
 - **Changed files pause the watcher.** Before and after each check, Inertia takes a fingerprint of the checkout's Git state. If files changed that no running agent accounts for, and during the check the watcher started an edit or ran a command outside the read-only allowlist, the watcher pauses and a banner lists the changed paths. **Resume…** asks you to confirm: if you edited those files yourself, resume. If the watcher only read, or another agent ran a command, or a terminal, a project script or a Git operation was busy on the checkout at the same time, the check counts as inconclusive: the watcher keeps its finding and keeps going, and the card or receipt names the files that changed during the check. Outside a Git repository the fingerprint is unavailable and the other layers still apply.
@@ -165,7 +165,7 @@ On a device paired with [Private Connect](../PRIVATE_CONNECT.md), a watcher is v
 ## Stop, detach and delete
 
 - **Pause** stops new checks and keeps the watcher attached. **Resume** continues.
-- **Stop watching…** asks you to confirm, stops any running check and detaches the watcher. It becomes an ordinary chat in the **Work** tab, and a read-only watcher's mode and access are no longer locked.
+- **Stop watching…** asks you to confirm, stops any running check and detaches the watcher. It becomes an ordinary chat in the sidebar, and a read-only watcher's mode and access are no longer locked.
 - **Archiving the main chat** pauses the watcher and stops a running check, and **Resume** is refused until you unarchive the chat.
 - **Archiving the watcher chat** pauses the watcher and stops a running check too, and **Resume** is refused until you unarchive the watcher chat.
 - **Deleting the main chat** detaches its watcher. If the main chat owned an isolated worktree, the detached watcher keeps it.
@@ -212,7 +212,7 @@ Files in the checkout changed during a check in which the watcher started an edi
 
 ### The dock says Needs your approval
 
-The watcher has chat access, and its access needs your approval for what it is trying to do. Choose **Open chat** and answer the approval card in the watcher chat.
+The watcher has chat access, and its access needs your approval for what it is trying to do. Choose **Open chat** and answer the approval in the watcher chat.
 
 ### Send doesn't queue the note
 

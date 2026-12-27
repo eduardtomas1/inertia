@@ -3,7 +3,7 @@ import type { ConversationDelegation, DelegatedTaskSummary, DelegatedWorkState }
 import { fastModeProviderValue } from "@shared/model-routing";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { DelegatedAgentRow, DelegatedAgentStatus } from "./delegated-agents-contract";
-import { delegationTaskRows } from "./delegation-model";
+import { delegationTaskRows } from "./delegation-task-rows";
 
 export const DELEGATED_AGENTS_INITIAL_COUNT = 6;
 export const DELEGATED_AGENTS_PAGE_COUNT = 12;

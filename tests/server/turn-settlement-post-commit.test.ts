@@ -193,14 +193,14 @@ describe("terminal commitment survives downstream faults", () => {
     "keeps independent effects and drainage alive when $stage publication $mode",
     async ({ stage, mode }) => {
       let enabled = false;
-      const unavailable = () => {
+      const unavailable = (): void | Promise<void> => {
         if (mode === "reject") return Promise.reject(new Error("transport unavailable"));
         throw new Error("transport unavailable");
       };
       const runtime = await createTurnControllerTestRuntime({
         broadcast(event) {
           runtime.events.push(event);
-          if (enabled && event.type === stage) return unavailable();
+          if (enabled && event.type === stage) return unavailable() as void;
         },
         broadcastSnapshot() {
           if (enabled && stage === "snapshot") return unavailable();

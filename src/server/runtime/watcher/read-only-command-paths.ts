@@ -10,6 +10,7 @@ import {
   type ReadOnlyCommandContext,
   type ReadOnlyCommandOperand,
 } from "./read-only-commands";
+import { isInsideOrEqual } from "../../../node/path-containment";
 
 const MAX_READ_ONLY_COMMAND_PATHS = 4_096;
 
@@ -51,7 +52,7 @@ export async function readOnlyCommandPathProblem(
     if (expanded.globbed && expanded.targets.some((target) => environmentFileName(paths.basename(target)))) return ENVIRONMENT_FILE;
   }
   const resolved = await Promise.all([...targets].map((target) => realPath(files, target)));
-  return resolved.every((real) => real === null || (real !== undefined && inside(paths, root, real))) ? null : OUTSIDE_WORKSPACE;
+  return resolved.every((real) => real === null || (real !== undefined && isInsideOrEqual(root, real, paths))) ? null : OUTSIDE_WORKSPACE;
 }
 
 async function realPath(files: ReadOnlyCommandFileSystem, path: string): Promise<string | null | undefined> {
@@ -60,11 +61,6 @@ async function realPath(files: ReadOnlyCommandFileSystem, path: string): Promise
   } catch (error) {
     return MISSING.has((error as NodeJS.ErrnoException).code ?? "") ? null : undefined;
   }
-}
-
-function inside(paths: typeof posix, root: string, path: string): boolean {
-  const relative = paths.relative(root, path);
-  return relative !== ".." && !relative.startsWith(`..${paths.sep}`) && !paths.isAbsolute(relative);
 }
 
 async function expand(

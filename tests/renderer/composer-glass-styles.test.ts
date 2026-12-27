@@ -8,16 +8,20 @@ const SUPPORTS = "@supports (backdrop-filter: blur(1px))";
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
 const OPT_OUT = "@media (prefers-reduced-transparency: reduce), (forced-colors: active)";
 const NARROW_SEND = "@container (max-width: 420px)";
+const FORCED = "@media (forced-colors: active)";
 const styles = readRendererCss("styles.css");
 const surface = readRendererCss("components/composer/ComposerSurface.css");
+const sendButton = readRendererCss("components/composer/SendButton.css");
 const sendActions = readRendererCss("components/composer/ComposerSendActions.css");
 const queueStyles = readRendererCss("components/composer/RuntimeComposerQueuedActions.css");
 const tasks = readRendererCss("components/TasksView.css");
-const all = [styles, surface, sendActions, queueStyles, tasks].join("\n");
+const statusRules = parseCssRules(readRendererCss("components/status-surface/StatusSurface.css"));
+const all = [styles, surface, sendButton, sendActions, queueStyles, tasks].join("\n");
 const rules = parseCssRules(all);
 const surfaceRules = parseCssRules(surface);
 const CHIP = ".composer-shell .composer-chip";
 const SEND = ".composer-shell .composer-input-actions .send-button";
+const SEND_BUTTON = ":is(.composer-shell .composer-input-actions, .status-panel-actions) .send-button";
 
 function whereList(context: string): string[] {
   const rule = rules.find(({ context: ruleContext, selectors }) =>
@@ -60,8 +64,26 @@ describe("glass floating layers", () => {
       }
     }
     expect(surface).not.toMatch(/--glass|backdrop-filter/u);
+    expect(sendButton).not.toMatch(/--glass|backdrop-filter/u);
     expect(sendActions).not.toMatch(/--glass|backdrop-filter/u);
     expect(queueStyles).not.toMatch(/--glass|backdrop-filter/u);
+  });
+
+  it("leaves the painted edge and the fill of the composer to its surface", () => {
+    for (const { context, selectors, declarations } of rules) {
+      if (!selectors.some((selector) => !selector.includes("::") && /(?:^|\s)\.composer(?:[:.[][^\s>]*)?$/u.test(selector))) continue;
+      for (const [property, value] of declarations) {
+        if (!/^(?:border(?!-radius)|outline|background|box-shadow)/u.test(property)) continue;
+        for (const selector of selectors) {
+          const applied = selector.startsWith(".composer-shell ") ? value : declarationsFor(rules, `.composer-shell ${selector}`).get(property === "border" ? "border-color" : property);
+          expect(applied, `${context} ${selector} ${property}`).toMatch(/^(?:0|none|transparent)$/u);
+        }
+      }
+    }
+    expect(declarationsFor(rules, ".composer-shell .composer").get("border-color")).toBe("transparent");
+    expect(declarationsFor(rules, ".composer").get("padding")).toBe("0");
+    expect(declarationsFor(rules, ".composer-shell .composer > .composer-surface").get("inset")).toBe("0");
+    expect(declarationsFor(statusRules, ".status-surface-body").get("margin-bottom")).toBe("8px");
   });
 
   it("puts the palette, dialogs, menus, popovers and toasts on glass and keeps tooltips, the composer, the model chooser and the thread menus solid", () => {
@@ -184,7 +206,7 @@ describe("composer control chips", () => {
   afterAll(async () => {
     await chipWindow.happyDOM.close();
   });
-  const cascadedValue = createCascade([styles, surface, sendActions].join("\n"));
+  const cascadedValue = createCascade([styles, surface, sendButton, sendActions].join("\n"));
 
   it("draws every chip 4px apart with a 600 weight label in the text colour, muted 16px icons and 12px chevrons at 70%", () => {
     expect(surface).not.toMatch(/content: "·"/u);
@@ -324,15 +346,14 @@ describe("composer control chips", () => {
 });
 
 describe("composer send and stop", () => {
-  const sendRules = parseCssRules(sendActions);
-  const FORCED = "@media (forced-colors: active)";
-  const READY = `${SEND}:not(:disabled, [aria-disabled="true"], [aria-busy="true"])`;
-  const EMPTY = `${SEND}:is(:disabled, [aria-disabled="true"]):not([data-motion-state="sending"])`;
-  const SENDING = `${SEND}[data-motion-state="sending"]`;
-  const CROWN_STOP = `${SEND}:is(.stop-button, [data-motion-state="stop"])`;
+  const sendRules = parseCssRules([sendButton, sendActions].join("\n"));
+  const READY = `${SEND_BUTTON}:not(:disabled, [aria-disabled="true"], [aria-busy="true"])`;
+  const EMPTY = `${SEND_BUTTON}:is(:disabled, [aria-disabled="true"]):not([data-motion-state="sending"])`;
+  const SENDING = `${SEND_BUTTON}[data-motion-state="sending"]`;
+  const CROWN_STOP = `${SEND_BUTTON}:is(.stop-button, [data-motion-state="stop"])`;
 
   it("draws the send as an exactly 32px crown disc of field and optics layers over the send core with the white glyph", () => {
-    const send = declarationsFor(sendRules, SEND);
+    const send = declarationsFor(sendRules, SEND_BUTTON);
     expect([send.get("width"), send.get("height"), send.get("min-width"), send.get("flex"), send.get("border-radius")])
       .toEqual(["32px", "32px", "32px", "0 0 32px", "50%"]);
     expect([send.get("background"), send.get("color"), send.get("isolation"), send.get("opacity")])
@@ -341,9 +362,9 @@ describe("composer send and stop", () => {
     expect(send.get("transition")).toBe("transform 130ms cubic-bezier(.2,.7,.2,1)");
     expect(send.get("--send-field")).toMatch(/^radial-gradient\(circle 11px at 50% 48% in srgb, var\(--send-core\).*conic-gradient\(from 195deg in srgb, var\(--send-deep\)/u);
     expect(send.get("--send-optics")).toMatch(/^radial-gradient\(ellipse 2px \.65px at 30% 6% in srgb.*radial-gradient\(ellipse 12px 3px at 44% 20% in srgb, color-mix\(in srgb, var\(--send-glyph\) 6%, transparent\)/u);
-    expect(declarationsFor(sendRules, `${SEND}::before`).get("background")).toBe("var(--send-field)");
-    expect(declarationsFor(sendRules, `${SEND}::after`).get("background")).toMatch(/^var\(--send-optics\), radial-gradient\(circle 16px at 50% 50% in srgb, transparent 83%/u);
-    const glyph = declarationsFor(sendRules, `${SEND} > .composer-send-motion-icon`);
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}::before`).get("background")).toBe("var(--send-field)");
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}::after`).get("background")).toMatch(/^var\(--send-optics\), radial-gradient\(circle 16px at 50% 50% in srgb, transparent 83%/u);
+    const glyph = declarationsFor(sendRules, `${SEND_BUTTON} > .composer-send-motion-icon`);
     expect([glyph.get("width"), glyph.get("height"), glyph.get("z-index"), glyph.get("filter")])
       .toEqual(["16px", "16px", "2", "drop-shadow(0 .5px .4px rgb(0 0 0 / .35))"]);
     expect(surface).toContain("--composer-send-size: 32px;");
@@ -352,7 +373,7 @@ describe("composer send and stop", () => {
   });
 
   it("lifts the ready disc on hover while the cut turns 14deg and the optics counter-turn, and compresses it on press", () => {
-    const send = declarationsFor(sendRules, SEND);
+    const send = declarationsFor(sendRules, SEND_BUTTON);
     expect([send.get("--send-turn"), send.get("--send-refraction")]).toEqual(["14deg", "rotate(-4deg)"]);
     expect(declarationsFor(sendRules, `${READY}:hover`).get("transform")).toBe("translateY(-1px)");
     expect(declarationsFor(sendRules, `${READY}:hover::before`).get("transform")).toBe("rotate(var(--send-turn))");
@@ -360,7 +381,7 @@ describe("composer send and stop", () => {
     expect(declarationsFor(sendRules, `${READY}:active`).get("transform")).toBe("translateY(.5px) scale(.94)");
     expect(declarationsFor(sendRules, `${READY}:active::before`).get("transform")).toBe("rotate(8deg)");
     expect(declarationsFor(sendRules, `${READY}:active::after`).get("transform")).toBe("translateY(.6px) scale(.99)");
-    const focus = declarationsFor(sendRules, `${SEND}:focus-visible`);
+    const focus = declarationsFor(sendRules, `${SEND_BUTTON}:focus-visible`);
     expect([focus.get("outline"), focus.get("outline-offset")]).toEqual(["2px solid var(--focus-ring)", "3px"]);
     for (const rule of surfaceRules.filter(({ declarations }) => declarations.has("transform"))) {
       expect(rule.selectors.join(), "the surface leaves send motion to the crown").not.toContain(".send-button");
@@ -374,8 +395,8 @@ describe("composer send and stop", () => {
     const field = declarationsFor(sendRules, `${EMPTY}::before`);
     expect([field.get("opacity"), field.get("transition")]).toEqual(["0", "none"]);
     expect(declarationsFor(sendRules, `${EMPTY}::after`).get("opacity")).toBe("0");
-    expect(declarationsFor(sendRules, `${SEND}::before`).get("transition")).toContain("opacity 260ms ease-out");
-    expect(declarationsFor(sendRules, `${SEND}::after`).get("transition")).toContain("opacity 180ms ease-out");
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}::before`).get("transition")).toContain("opacity 260ms ease-out");
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}::after`).get("transition")).toContain("opacity 180ms ease-out");
     expect(surface).not.toMatch(/send-button\[aria-disabled="true"\]\s*\{/u);
   });
 
@@ -386,8 +407,8 @@ describe("composer send and stop", () => {
     expect(sweep.get("background")).toMatch(/^conic-gradient\(from 0deg in srgb, var\(--send-deep\) 0deg 130deg/u);
     expect(sweep.get("animation")).toBe("send-momentum 1600ms linear infinite");
     expect(declarationsFor(sendRules, `${SENDING} .composer-send-motion-icon`).get("animation")).toBe("none");
-    expect(sendActions).toContain("@keyframes send-momentum { to { transform: rotate(360deg); } }");
-    expect(declarationsFor(sendRules, `.app-shell[data-document-visible="false"] ${SEND}::before`).get("animation-play-state")).toBe("paused");
+    expect(sendButton).toContain("@keyframes send-momentum { to { transform: rotate(360deg); } }");
+    expect(declarationsFor(sendRules, `.app-shell[data-document-visible="false"] ${SEND_BUTTON}::before`).get("animation-play-state")).toBe("paused");
   });
 
   it("draws Stop as a neutral recessed disc with a structural edge, never the coloured send field", () => {
@@ -415,8 +436,8 @@ describe("composer send and stop", () => {
   });
 
   it("keeps the labelled send a pill without the field turn and folds it into the round disc in a narrow composer", () => {
-    expect(declarationsFor(sendRules, `${SEND}.has-label::before`).get("transform")).toBe("none !important");
-    expect(declarationsFor(sendRules, `${SEND}.has-label::after`).get("background")).toBe("var(--send-optics)");
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}.has-label::before`).get("transform")).toBe("none !important");
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}.has-label::after`).get("background")).toBe("var(--send-optics)");
     const pill = declarationsFor(sendRules, `${SEND}.has-label`);
     expect([pill.get("width"), pill.get("border-radius")]).toEqual(["auto", "999px"]);
     const disc = declarationsFor(sendRules, `${SEND}.has-label`, NARROW_SEND);
@@ -424,7 +445,7 @@ describe("composer send and stop", () => {
   });
 
   it("stills every send transform, transition and animation for reduced motion", () => {
-    for (const selector of [SEND, `${SEND}::before`, `${SEND}::after`, `${SEND} .composer-send-motion-icon`]) {
+    for (const selector of [SEND_BUTTON, `${SEND_BUTTON}::before`, `${SEND_BUTTON}::after`, `${SEND_BUTTON} .composer-send-motion-icon`]) {
       const reduced = declarationsFor(sendRules, selector, REDUCED);
       expect([reduced.get("transition"), reduced.get("animation"), reduced.get("transform")], selector)
         .toEqual(["none !important", "none !important", "none !important"]);
@@ -437,14 +458,14 @@ describe("composer send and stop", () => {
   });
 
   it("returns every send state to system button colours and drops the optical layers in forced colours", () => {
-    const forced = declarationsFor(sendRules, `${SEND}:is(:disabled, :hover, :active, [aria-disabled="true"], [data-motion-state="sending"], .stop-button, [data-motion-state="stop"])`, FORCED);
+    const forced = declarationsFor(sendRules, `${SEND_BUTTON}:is(:disabled, :hover, :active, [aria-disabled="true"], [data-motion-state="sending"], .stop-button, [data-motion-state="stop"])`, FORCED);
     expect([forced.get("forced-color-adjust"), forced.get("background"), forced.get("color"), forced.get("border"), forced.get("box-shadow")])
       .toEqual(["auto", "ButtonFace !important", "ButtonText !important", "1px solid ButtonText !important", "none !important"]);
-    expect(declarationsFor(sendRules, SEND, FORCED).get("background")).toBe("ButtonFace !important");
+    expect(declarationsFor(sendRules, SEND_BUTTON, FORCED).get("background")).toBe("ButtonFace !important");
     const empty = declarationsFor(sendRules, EMPTY, FORCED);
     expect([empty.get("color"), empty.get("border-color")]).toEqual(["GrayText !important", "GrayText !important"]);
-    expect(declarationsFor(sendRules, `${SEND}::before`, FORCED).get("display")).toBe("none !important");
-    expect(declarationsFor(sendRules, `${SEND}::after`, FORCED).get("display")).toBe("none !important");
-    expect(declarationsFor(sendRules, `${SEND}:focus-visible`, FORCED).get("outline-color")).toBe("Highlight");
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}::before`, FORCED).get("display")).toBe("none !important");
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}::after`, FORCED).get("display")).toBe("none !important");
+    expect(declarationsFor(sendRules, `${SEND_BUTTON}:focus-visible`, FORCED).get("outline-color")).toBe("Highlight");
   });
 });

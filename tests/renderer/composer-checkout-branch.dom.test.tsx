@@ -1,5 +1,5 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { Composer } from "../../src/renderer/src/components/Composer";
 import {
@@ -67,6 +67,54 @@ function composerFor(current: Conversation, gitStatus: GitStatusSnapshot | null)
 
 beforeAll(async () => {
   await import("../../src/renderer/src/components/CheckoutBranchMenuButton");
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("composer branch menu", () => {
+  it("opens 4px above its trigger with its right edge on the trigger's, stays inside its own split pane and returns focus on Escape", async () => {
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1_280);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(560);
+    let trigger = { left: 980, right: 1_006, top: 480 };
+    const panes: Record<string, { left: number; right: number; top: number }> = {
+      primary: { left: 0, right: 950, top: 0 },
+      secondary: { left: 960, right: 1_280, top: 0 },
+    };
+    const box = ({ left, right, top }: typeof trigger): DOMRect =>
+      ({ x: left, y: top, left, top, right, bottom: top + 26, width: right - left, height: 26, toJSON: () => ({}) });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.matches(".conversation-split-pane")) return box(panes[this.id]!);
+      return box(this.matches(".checkout-branch-button") ? trigger : { left: 0, right: 0, top: 0 });
+    });
+    const frame = (pane: string | null) => (
+      <div className={pane ? "conversation-split-pane" : undefined} id={pane ?? undefined}>
+        {composerFor(conversation("branch-menu"), knownStatus("main"))}
+      </div>
+    );
+    const view = render(frame(null));
+    const button = await screen.findByRole("button", { name: "Branch main" });
+    fireEvent.click(button);
+    const portal = (await screen.findByRole("menu", { name: "Branches" })).parentElement!;
+    expect([portal.style.left, portal.style.bottom]).toEqual(["626px", "84px"]);
+    for (const [left, edge] of [[40, "12px"], [1_270, "888px"]] as const) {
+      trigger = { left, right: left + 26, top: 480 };
+      fireEvent(window, new Event("resize"));
+      expect([portal.style.left, portal.style.width]).toEqual([edge, "380px"]);
+    }
+
+    trigger = { left: 980, right: 1_006, top: 480 };
+    for (const [pane, left, width] of [["secondary", "972px", "296px"], ["primary", "558px", "380px"]] as const) {
+      view.rerender(frame(pane));
+      fireEvent(window, new Event("resize"));
+      expect([portal.style.left, portal.style.width]).toEqual([left, width]);
+    }
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "Branches" })).toBeNull());
+    expect(button).toHaveFocus();
+  });
 });
 
 describe("composer checkout branch while Git status loads", () => {

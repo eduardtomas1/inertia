@@ -10,7 +10,7 @@ Find what you're seeing below.
 
 ## A chat is waiting and nothing happens
 
-In **Supervised** mode the agent pauses for your approval. Open the chat and answer the request. The **Work** tab marks chats that need input.
+In **Supervised** mode the agent pauses for your approval. Open the chat and answer the request. The sidebar lists chats that wait on you under **Needs you**.
 
 OpenCode keeps admitted approval and question requests open while you decide. Its inactivity limit resumes after you answer; the overall run limit still applies.
 

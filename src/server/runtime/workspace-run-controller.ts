@@ -21,11 +21,11 @@ import {
   publicRuntimeError,
   RuntimeRequestError,
 } from "../runtime-errors";
+import { WorkspaceError } from "../workspace";
 import {
   discoverPackageScripts,
   identifyPreviewScripts,
-  WorkspaceError,
-} from "../workspace";
+} from "../workspace-package-scripts";
 
 const SERVICE_OUTPUT_WINDOW = 4_096;
 

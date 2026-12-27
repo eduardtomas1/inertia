@@ -7,6 +7,7 @@ import type { AgentRunState } from "../../src/shared/contracts";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { createAppFixture } from "./support/app-fixture";
 import { closeWorkspaceTools } from "./support/workspace-tools";
+import { statusItem, statusTitle } from "./support/status-surface";
 
 test("projects exact live run states in the real Electron shell", async ({
   browserName: _browserName,
@@ -127,24 +128,19 @@ test("projects exact live run states in the real Electron shell", async ({
     });
     await closeWorkspaceTools(app.page);
     await expect(workspacePanel).toBeHidden();
-    const workingShelf = sidebar.locator(".sidebar-working-shelf");
-    const shelfToggle = workingShelf.getByRole("button", { name: `Working ${states.length}`, exact: true });
-    await expect(shelfToggle).toHaveAttribute("aria-expanded", "false");
-    await shelfToggle.click();
-    await expect(shelfToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(sidebar.getByRole("heading", { name: `Working ${states.length}`, exact: true })).toBeVisible();
     for (const state of states) {
-      const row = workingShelf.locator(".activity-thread").filter({ hasText: state.title });
+      const row = sidebar.locator('.activity-thread[data-work-section="working"]').filter({ hasText: state.title });
       await expect(row.locator('[data-work-status="working"]')).toBeVisible();
     }
     const cancellingTurn = app.page.locator(`[data-turn-id="${turns.get("cancelling")}"]`);
     await expect(cancellingTurn.locator('[data-active-agent-phase="cancelling"]'))
       .toBeVisible();
-    await expect(cancellingTurn.locator(".turn-working-status"))
-      .toContainText("Codex App Server · OpenAI stopping");
+    const workingPill = statusItem(app.page, "working");
+    await expect(statusTitle(workingPill)).toHaveText("Stopping");
+    await expect(workingPill).toHaveAttribute("data-working-phase", "cancelling");
     await expect(cancellingTurn.locator(".turn-stop-action"))
       .toHaveCount(0);
-    await expect(cancellingTurn.locator(".turn-working-state"))
-      .toHaveAttribute("data-working-header", "lifecycle");
     const stoppingScreenshot = testInfo.outputPath(
       "authoritative-run-state-stopping-wide-dark.png",
     );
@@ -159,8 +155,8 @@ test("projects exact live run states in the real Electron shell", async ({
     const retryingTurn = app.page.locator(`[data-turn-id="${turns.get("retrying")}"]`);
     await expect(retryingTurn.locator('[data-active-agent-phase="retrying"]'))
       .toBeVisible();
-    await expect(retryingTurn.locator(".turn-working-status"))
-      .toContainText("Claude Agent SDK · Anthropic retrying");
+    await expect(statusTitle(workingPill)).toHaveText("Retrying");
+    await expect(workingPill).toHaveAttribute("data-working-phase", "retrying");
     await app.resizeWindow(1100, 760);
     await closeWorkspaceTools(app.page);
     await expect(workspacePanel).toBeHidden();

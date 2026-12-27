@@ -10,10 +10,13 @@ import { CODEX_THREAD_TOOL_PACKS_SCHEMA_VERSION } from "./migrations/codex-threa
 import { SUBAGENT_TASK_SHAPE_SCHEMA_VERSION } from "./migrations/subagent-task-shape";
 import { CONTEXT_COMPACTION_SETTINGS_SCHEMA_VERSION } from "./migrations/context-compaction-settings";
 import { CODEX_COMPACTION_LIMIT_SCHEMA_VERSION } from "./migrations/codex-compaction-limit";
+import { MESSAGE_SEARCH_INDEX_SCHEMA_VERSION } from "./migrations/message-search-index";
 import { AGENT_SECRET_REQUESTS_SCHEMA_VERSION } from "./migrations/agent-secret-requests";
 import { SENT_TO_USER_MESSAGES_SCHEMA_VERSION } from "./migrations/sent-to-user-messages";
 import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "./migrations/conversation-subagent-lineage";
 import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "./migrations/conversation-erp-build-policies";
+import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "./migrations/conversation-groups";
+import { PROJECT_PROFILES_SCHEMA_VERSION } from "./migrations/project-profiles";
 
 export type DatabaseRequiredTables = readonly (
   readonly [number, readonly string[]]
@@ -307,6 +310,24 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
   [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "agent_turns", [
     "executed_model",
   ]],
+  [CONVERSATION_GROUPS_SCHEMA_VERSION, "conversations", [
+    "group_id",
+    "group_name",
+    "group_order",
+  ]],
+  [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles", [
+    "id",
+    "name",
+    "color",
+    "position",
+    "created_at",
+    "updated_at",
+  ]],
+  [PROJECT_PROFILES_SCHEMA_VERSION, "project_profile_projects", [
+    "profile_id",
+    "project_id",
+    "position",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
@@ -361,12 +382,15 @@ export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
   [ORCHESTRATION_V2_RECEIPT_STATUS_SCHEMA_VERSION, ["orchestration_v2_projection_metadata"]],
   [SCHEDULED_TASKS_SCHEMA_VERSION, ["scheduled_tasks", "scheduled_task_runs"]],
   [CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION, ["conversation_erp_build_policies"]],
+  [PROJECT_PROFILES_SCHEMA_VERSION, ["project_profiles", "project_profile_projects"]],
 ];
 
 export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
   tables: REQUIRED_TABLES_BY_SCHEMA_VERSION,
   columns: REQUIRED_COLUMNS_BY_SCHEMA_VERSION,
   indexes: [
+    [67, "subagent_traces_turn_order_idx"],
+    [70, "messages_created_id_idx"],
     [90, "workspace_runs_conversation_started_idx"],
     [92, "agent_turns_provider_session_before_idx"],
     [92, "agent_turns_provider_session_after_idx"],
@@ -397,6 +421,7 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [CUSTOM_AGENTS_SCHEMA_VERSION, "custom_agents_position_idx"],
     [AGENT_SECRET_REQUESTS_SCHEMA_VERSION, "agent_secret_requests_status_expiry_idx"],
     [AGENT_SECRET_REQUESTS_SCHEMA_VERSION, "agent_secret_requests_conversation_idx"],
+    [MESSAGE_SEARCH_INDEX_SCHEMA_VERSION, "message_search_documents_unindexed_idx"],
     [128, "agent_thread_operations_client_request_idx"],
     [128, "queued_messages_delegated_delivery_idx"],
     [128, "delegated_tasks_parent_delivery_idx"],
@@ -409,6 +434,9 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_task_runs_task_idx"],
     [SCHEDULED_TASKS_SCHEMA_VERSION, "scheduled_task_runs_turn_idx"],
     [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations_parent_idx"],
+    [CONVERSATION_GROUPS_SCHEMA_VERSION, "conversations_group_idx"],
+    [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles_position_idx"],
+    [PROJECT_PROFILES_SCHEMA_VERSION, "project_profile_projects_project_idx"],
   ],
   triggers: [
     [99, "watcher_links_active_limit", [
@@ -459,6 +487,11 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, "conversations_lineage_immutable", [
       "before update of relationship_to_parent, parent_conversation_id on conversations",
       "new.relationship_to_parent is not old.relationship_to_parent",
+      "raise(abort,",
+    ]],
+    [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles_count_limit", [
+      "before insert on project_profiles",
+      "(select count(*) from project_profiles) >= 24",
       "raise(abort,",
     ]],
   ],

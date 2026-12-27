@@ -9,6 +9,7 @@ import { RuntimeStore } from "../../src/server/database";
 import type { ServerEvent } from "../../src/shared/contracts";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { attachRuntimeLifecycleFailureDiagnostic } from "./support/runtime-lifecycle-diagnostics";
+import { approvalStatus, decideApproval } from "./support/status-surface";
 
 const providerOutput = "Electron/core bridge provider output is live.";
 const interruptMarker = "core-bridge-interrupt-accepted";
@@ -235,7 +236,7 @@ for (const decision of ["approve", "deny"] as const) {
       const composer = app.page.getByRole("region", { name: "Message composer" });
       await composer.getByRole("textbox", { name: "Message" }).fill("core:approval synthetic check");
       await composer.getByRole("button", { name: "Send message" }).click();
-      await app.page.getByRole("button", { name: decision === "approve" ? "Approve once" : "Deny", exact: true }).click();
+      await decideApproval(approvalStatus(app.page), decision === "approve" ? "approve" : "deny");
       await expect.poll(async () => JSON.parse(await readFile(join(app.workspaceDirectory, "core-bridge-approval.json"), "utf8")
         .catch(() => "null"))).toEqual({ decision: decision === "approve" ? "accept" : "decline" });
       await expect(app.page.locator('[data-turn-status="completed"]')).toBeVisible();

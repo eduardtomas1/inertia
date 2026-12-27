@@ -45,7 +45,7 @@ function fixture() {
     events.set(socket, current);
     onSent?.(true);
   }, new RuntimeSequencer({ runtimeGeneration: GENERATION }));
-  const hydration = { snapshot, approvals: [], inputs: [], plans: [] };
+  const hydration = { snapshot, approvals: [], inputs: [], secretRequests: [], plans: [] };
   const publish = (socket: string, ids: readonly string[]) => {
     events.get(socket)!.length = 0;
     for (const conversationId of ids) {

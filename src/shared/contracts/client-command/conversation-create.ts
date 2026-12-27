@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { conversationGroupSchema } from "../../conversation-groups";
 import { modelSelectionSchema } from "../../model-routing";
 import {
   accessModeSchema,
@@ -23,6 +24,7 @@ export const conversationCreatePayloadSchema = z
     useWorktree: z.boolean().optional(),
     branch: z.string().trim().min(1).max(255).nullable().optional(),
     worktreePath: z.string().min(1).max(4096).nullable().optional(),
+    group: conversationGroupSchema.optional(),
   })
   .strict();
 

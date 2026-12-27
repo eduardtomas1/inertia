@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { MASCOT_SPRITE_STATES, type MascotSpriteState } from "../../src/shared/mascot-sprites";
 import { createAppFixture } from "./support/app-fixture";
 import { setAppearanceInPlace } from "./support/appearance";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const ACCENTS: Record<MascotSpriteState, string> = {
   idle: "#8cb7af", thinking: "#a4b1bd", working: "#f5ce69", idea: "#fff1ae", pickup: "#e39b8f",
@@ -54,7 +55,7 @@ test("custom mascot sprites export a template, preview, apply to the overlay, pe
     await expect(overlay.locator(".mascot")).toHaveAttribute("data-sprites", "default");
     const openSettings = async (): Promise<void> => {
       await app.page.getByRole("button", { name: "Settings", exact: true }).click();
-      await app.page.getByRole("button", { name: "Notifications", exact: true }).click();
+      await openSettingsCategory(app.page, "Notifications");
     };
     await openSettings();
     const section = app.page.getByRole("region", { name: "Custom sprites" });

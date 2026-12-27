@@ -12,6 +12,7 @@ import {
   createdProjectId,
   firstId,
   firstProjectId,
+  firstProjectScope,
   harness,
   NOW,
   ok,
@@ -27,6 +28,7 @@ import {
   todo,
   uuid,
 } from "./tasks-fixtures";
+import { allProjectsScope } from "./work-scope-fixtures";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -46,12 +48,12 @@ describe("Tasks view", () => {
     expect(screen.queryByRole("heading", { level: 2, name: /^No tasks/u })).toBeNull();
     view.update(snapshot([todo(firstId, "Ship the release", { projectId: secondProjectId })]));
     expect(screen.queryByRole("heading", { level: 2, name: /^No tasks/u })).toBeNull();
-    view.setProps({ projectScopeId: firstProjectId });
+    view.setProps({ scope: firstProjectScope });
     expect(screen.getByRole("heading", { level: 2, name: "No tasks in Inertia" })).toBeInTheDocument();
     expect(screen.getByText(/^1 task is in other projects\./u)).toBeInTheDocument();
     view.update(snapshot([]));
     expect(screen.getByRole("heading", { level: 2, name: "No tasks in Inertia yet" })).toBeInTheDocument();
-    view.setProps({ projectScopeId: null });
+    view.setProps({ scope: allProjectsScope });
     expect(screen.getByRole("heading", { level: 2, name: "No tasks yet" })).toBeInTheDocument();
   });
 

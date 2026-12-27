@@ -2285,3 +2285,45 @@ describe("compact on return projections", () => {
     expect(() => parseServerEvent(settingsEvent({ ...defaultSettings, compactOnReturn: "always" }))).toThrow("Malformed server event");
   });
 });
+
+describe("chat group change results", () => {
+  const changed = (snoozed: unknown, previous: unknown = null, current: unknown = null): unknown => ({
+    type: "request.result",
+    requestId: "request-1",
+    result: { kind: "conversation.group.changed", snoozed, previous, current },
+  });
+
+  it("accepts a change with or without a snoozed chat and rejects a malformed one", () => {
+    expect(parseServerEvent(changed(null))).toMatchObject({ result: { snoozed: null } });
+    const snoozed = { conversationId: "chat-1", groupId: "group-1", until: "2026-12-30T09:00:00.000Z" };
+    expect(parseServerEvent(changed(snoozed))).toMatchObject({ result: { snoozed } });
+    for (const malformed of [
+      undefined,
+      "chat-1",
+      { conversationId: "chat-1", until: "2026-12-30T09:00:00.000Z" },
+      { conversationId: "chat-1", groupId: "group-1", until: 5 },
+    ]) {
+      expect(() => parseServerEvent(changed(malformed))).toThrow("Malformed server event");
+    }
+  });
+
+  it("accepts the group as it was before the change and rejects an incomplete one", () => {
+    const previous = { group: { id: "group-1", name: "Checks" }, members: [{ conversationId: "chat-1", order: 1.5 }] };
+    expect(parseServerEvent(changed(null, previous))).toMatchObject({ result: { previous } });
+    for (const malformed of [undefined, { ...previous, members: [] }, { ...previous, members: [{ conversationId: "chat-1" }] }]) {
+      expect(() => parseServerEvent({
+        type: "request.result",
+        requestId: "request-1",
+        result: { kind: "conversation.group.changed", snoozed: null, previous: malformed, current: null },
+      })).toThrow("Malformed server event");
+    }
+  });
+
+  it("accepts the group the chats are in after the change and rejects a malformed one", () => {
+    const current = { id: "group-1", name: "Checks" };
+    expect(parseServerEvent(changed(null, null, current))).toMatchObject({ result: { current } });
+    for (const malformed of ["group-1", { id: "group-1" }, { ...current, name: "two\nlines" }, { ...current, order: 1 }]) {
+      expect(() => parseServerEvent(changed(null, null, malformed))).toThrow("Malformed server event");
+    }
+  });
+});

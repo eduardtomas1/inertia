@@ -144,7 +144,6 @@ function timelineProps(extraMessages: ChatMessage[]): ResponseTimelineProps {
     autoCollapseWorkLog: true,
     showChangedFileSummaries: false,
     checkpointRestoreDisabled: false,
-    onRespondToApproval: respond,
     onRespondToInput: respond,
     onRevertCheckpoint: noop,
     onOpenTurnDiff: noop,

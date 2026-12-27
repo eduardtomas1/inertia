@@ -1,7 +1,7 @@
 import { ProjectIcon, ProjectName } from "../ProjectIcon";
 import { useEffect, useRef, useState } from "react";
 import { ProjectSearchDialog } from "../ProjectSearchDialog";
-import { SettingChevron } from "./ComposerSettings";
+import { SettingChevron } from "./SettingChevron";
 import type { NewChatProjectPicker } from "./types";
 
 export function ProjectPicker({ picker }: { picker: NewChatProjectPicker }): React.JSX.Element {

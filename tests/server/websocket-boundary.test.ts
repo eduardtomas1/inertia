@@ -42,6 +42,7 @@ it("reports a rejected command dispatch to its client instead of leaving the rej
     currentSnapshot: () => ({}),
     approvals: () => [],
     inputs: () => [],
+    secretRequests: () => [],
     plans: () => [],
   } as unknown as RuntimeWebSocketBoundaryOptions);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -81,6 +82,7 @@ function boundaryOptions(
     currentSnapshot: () => ({}),
     approvals: () => [],
     inputs: () => [],
+    secretRequests: () => [],
     plans: () => [],
     ...overrides,
   } as unknown as RuntimeWebSocketBoundaryOptions;

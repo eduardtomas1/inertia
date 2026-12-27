@@ -7,6 +7,7 @@ const source = readRendererCss(
   "components/composer/ComposerSurface.css",
   "components/composer/ComposerSkillsMenu.css",
   "components/composer/ComposerCommandMenu.css",
+  "components/composer/SendButton.css",
   "components/composer/ComposerSendActions.css",
 );
 const rules = parseCssRules(source);
@@ -24,19 +25,18 @@ describe("composer context rows", () => {
     expect(declarationsFor(rules, ".composer-preview-context-toggle:hover").get("background")).toBe("var(--fill)");
   });
 
-  it("shows route readiness and attachment progress as status text, not badges", () => {
-    for (const selector of [".route-readiness-badge", ".provider-status"]) {
-      const status = declarationsFor(rules, selector);
-      expect(status.has("border"), selector).toBe(false);
-      expect(status.has("background"), selector).toBe(false);
-      expect(status.get("font-weight"), selector).toBe("500");
-    }
+  it("shows route readiness as status text, not a badge, and leaves attachment progress to the status surface", () => {
+    const status = declarationsFor(rules, ".route-readiness-badge");
+    expect(status.has("border")).toBe(false);
+    expect(status.has("background")).toBe(false);
+    expect(status.get("font-weight")).toBe("500");
+    expect(source).not.toContain(".provider-status");
   });
 
-  it("keeps the sending loader glyph still under the crown sweep and drops icon tiles", () => {
+  it("keeps the sending glyph still under the turning field and drops icon tiles", () => {
     expect(source).not.toContain("composer-status-dots");
-    expect(declarationsFor(rules, ".composer-compact-notice-icon").has("background")).toBe(false);
-    const sending = '.composer-shell .composer-input-actions .send-button[data-motion-state="sending"]';
+    expect(source).not.toContain("composer-compact-notice");
+    const sending = ':is(.composer-shell .composer-input-actions, .status-panel-actions) .send-button[data-motion-state="sending"]';
     expect(declarationsFor(rules, `${sending} .composer-send-motion-icon`).get("animation")).toBe("none");
     expect(declarationsFor(rules, `${sending}::before`).get("animation")).toBe("send-momentum 1600ms linear infinite");
     expect(source).not.toContain("send-button-loading");

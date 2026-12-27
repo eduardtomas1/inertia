@@ -1,17 +1,16 @@
 import { PASTED_TEXT_ATTACHMENT_BYTES } from "@shared/attachments";
+import { ComposerErrorStatus } from "./ComposerStatusItems";
 import { INTERFACE_LOCALE } from "../../lib/locale";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ArrowLeftRight,
   Check,
-  CircleAlert,
   MessageSquarePlus,
   MessagesSquare,
   Plus,
   X,
 } from "lucide-react";
 import clsx from "clsx";
-import { usePhaseLockedAnimations } from "../../hooks/usePhaseLockedAnimations";
 import type {
   AgentSkillSummary,
   ChatAttachment,
@@ -34,9 +33,7 @@ import {
   type SidebarNavigationKey,
 } from "../../utils/sidebarModel";
 import { ComposerAttachmentList } from "../ComposerAttachmentList";
-import { ContextCompactionIcon } from "../ContextCompactionIcon";
 import { TooltipButton } from "../TooltipButton";
-import { LoadingMark } from "../ui";
 import { useWatcherRunLock } from "../watcher/watcherContext";
 import {
   RouteRepairIcon,
@@ -46,18 +43,20 @@ import type { ComposerCommandMenuItem } from "./ComposerCommandMenu";
 import type { ComposerAgentCall } from "./useComposerAgentCall";
 import { useProviderSlashCommands, type ProviderCommandsConversation } from "./useProviderSlashCommands";
 import type { ProviderCommandsLoader } from "../../hooks/useAgentWorkflows";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 
 type RouteReadiness = ReturnType<typeof composerRouteReadiness>;
 
-const ComposerCommandMenu = lazy(async () => ({
+const ComposerCommandMenu = lazySurface(async () => ({
   default: (await import("./ComposerCommandMenu")).ComposerCommandMenu,
-}));
-const ComposerAgentCallMenu = lazy(async () => ({
+}), failedComposerSurface("The command menu"));
+const ComposerAgentCallMenu = lazySurface(async () => ({
   default: (await import("./ComposerAgentCallMenu")).ComposerAgentCallMenu,
-}));
-const ComposerCalledAgentChip = lazy(async () => ({
+}), failedComposerSurface("The agent list"));
+const ComposerCalledAgentChip = lazySurface(async () => ({
   default: (await import("./ComposerCalledAgentChip")).ComposerCalledAgentChip,
-}));
+}), failedComposerSurface("The called agent"));
 
 interface ComposerSlashCommand extends ComposerCommandMenuItem {
   action?: () => void;
@@ -129,10 +128,6 @@ interface ComposerInputZoneProps {
   compactUnavailableReason: string | null;
   /** Announces that the next turn hands this chat's history to another provider. */
   handoffNotice?: string | null;
-  compactNotice: {
-    kind: "working" | "success" | "error";
-    message: string;
-  } | null;
   goalAvailable: boolean;
   onOpenGoal: () => void;
   onOpenResume: () => void;
@@ -198,7 +193,6 @@ export function ComposerInputZone({
   agentCall,
   onCompactCommand,
   compactUnavailableReason,
-  compactNotice,
   handoffNotice = null,
   goalAvailable,
   onOpenGoal,
@@ -310,9 +304,6 @@ export function ComposerInputZone({
   const previewDismissLabel = previewContextSelected
     ? "Remove attached preview" : "Dismiss preview suggestion";
   const suggestionMenuVisible = skillOpen || mentionMenuVisible || slashMenuVisible || agentMenuVisible;
-  const compactWorking = compactNotice?.kind === "working";
-  const compactError = compactNotice?.kind === "error";
-  const compactNoticeRef = usePhaseLockedAnimations<HTMLDivElement>(compactWorking);
 
   const moveMentionHighlight = (
     key: SidebarNavigationKey,
@@ -435,23 +426,14 @@ export function ComposerInputZone({
           if (event.target === event.currentTarget) textareaRef.current?.focus();
         }}>
         {contextCards}
-        {!routeReadiness.ready && (
+        {!routeReadiness.ready && !routeReadiness.transient && (
           <div
             className="provider-readiness"
             role="status"
             aria-live="polite"
-            data-transient={routeReadiness.transient}
             data-route-repair={routeReadiness.action ?? "none"}
           >
-            <span className={clsx(
-              "route-readiness-badge",
-              routeReadiness.transient ? "is-checking" : "is-attention",
-            )}>
-              {routeReadiness.transient && (
-                <LoadingMark size={14} aria-hidden="true" />
-              )}
-              {routeReadiness.badge}
-            </span>
+            <span className="route-readiness-badge">{routeReadiness.badge}</span>
             <span className="provider-readiness-copy">
               <strong>{routeReadiness.title}</strong>
               <small title={routeReadiness.detail}>{routeReadiness.detail}</small>
@@ -549,29 +531,6 @@ export function ComposerInputZone({
           <div className="composer-handoff-notice" role="status">
             <ArrowLeftRight size={14} aria-hidden="true" />
             <span>{handoffNotice}</span>
-          </div>
-        )}
-        {compactNotice && (
-          <div
-            ref={compactNoticeRef}
-            className={clsx(
-              "composer-compact-notice",
-              `is-${compactNotice.kind}`,
-            )}
-            role={compactError ? "alert" : "status"}
-            aria-live={compactError ? "assertive" : "polite"}
-          >
-            <span className="composer-compact-notice-icon" aria-hidden="true">
-              <ContextCompactionIcon />
-            </span>
-            <span>{compactNotice.message}</span>
-            <span className="composer-compact-notice-state" aria-hidden="true">
-              {compactWorking ? null : compactNotice.kind === "success" ? (
-                <Check size={14} />
-              ) : (
-                <CircleAlert size={14} />
-              )}
-            </span>
           </div>
         )}
         {citationChips}
@@ -743,12 +702,19 @@ export function ComposerInputZone({
             : placeholder}
         />
         {!messageFits && (
-          <p className="composer-limit-warning" role="alert">
-            This message exceeds the {MAX_CHAT_MESSAGE_CHARS.toLocaleString(INTERFACE_LOCALE)} character limit.
-          </p>
+          <ComposerErrorStatus
+            id="composer-length"
+            title="Message too long"
+            message={`This message exceeds the ${MAX_CHAT_MESSAGE_CHARS.toLocaleString(INTERFACE_LOCALE)} character limit.`}
+          />
         )}
         {pasteError && (
-          <p className="composer-limit-warning" role="alert">{pasteError.message}</p>
+          <ComposerErrorStatus
+            id="composer-paste"
+            title="Could not paste"
+            message={pasteError.message}
+            onDismiss={() => setPasteError(null)}
+          />
         )}
       </div>
       {mentionMenuVisible && (

@@ -1,5 +1,6 @@
 import type { ReviewNoteDraft } from "./ReviewNoteDialog";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
+import { failedDialog } from "./surfaceFailure";
 import { createSurfaceLoader } from "../utils/surfaceLoader";
 import {
   useEffect,
@@ -241,7 +242,7 @@ export function ChangesPanel({
   onAddToPrompt,
 }: ChangesPanelProps): React.JSX.Element {
   const [noteDraft, setNoteDraft] = useState<ReviewNoteDraft | null>(null);
-  const ReviewNoteDialog = useLoadedSurface(loadReviewNoteDialog, noteDraft !== null);
+  const ReviewNoteDialog = useLoadedSurface(loadReviewNoteDialog, noteDraft !== null, failedDialog("The review note"));
   const [selection, setSelection] = useState<{ hunkId: string; anchor: number; lineIds: string[] } | null>(null);
   useNativePreviewSuspension(selection !== null);
   const [reviewAction, setReviewAction] = useState<ReviewAction | null>(null);

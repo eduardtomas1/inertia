@@ -10,6 +10,7 @@ import {
   type AppShortcutKey,
 } from "@shared/keybindings";
 import type { SnapshotState } from "@shared/snapshots";
+import { PROFILE_SHORTCUT_SLOTS, profileShortcutLabel } from "../../../utils/profileShortcuts";
 import { SettingSelect } from "../SettingControls";
 import { SettingRow, SettingsGroup } from "../SettingsLayout";
 import { useSettingAction } from "../useSettingAction";
@@ -66,7 +67,8 @@ export function KeyboardSettings({
   const authoritativeRef = useRef(keybindings);
   const pendingRef = useRef<string | null>(null);
   const fingerprint = keybindingsFingerprint(keybindings);
-  const primaryModifier = window.inertia.getPlatform() === "darwin" ? "⌘" : "Ctrl";
+  const platform = window.inertia.getPlatform();
+  const primaryModifier = platform === "darwin" ? "⌘" : "Ctrl";
   useEffect(() => {
     authoritativeRef.current = keybindings;
     if (pendingRef.current !== null && pendingRef.current !== fingerprint) return;
@@ -115,6 +117,19 @@ export function KeyboardSettings({
           ))}
           <SettingRow id="open-settings" title="Open settings" description="Also closes Settings. This shortcut is fixed.">
             <span className="setting-keys"><kbd>{primaryModifier}</kbd><kbd>,</kbd></span>
+          </SettingRow>
+          <SettingRow id="switch-profile" title="Next or previous profile" description="Moves through the profiles at the bottom of the sidebar. This shortcut is fixed.">
+            <span className="setting-keys">
+              <kbd>{profileShortcutLabel(platform, { kind: "step", step: -1 })}</kbd>
+              <kbd>{profileShortcutLabel(platform, { kind: "step", step: 1 })}</kbd>
+            </span>
+          </SettingRow>
+          <SettingRow id="show-profile" title="Switch to a profile" description="1 shows all projects; 2 to 9 show your profiles in order. This shortcut is fixed.">
+            <span className="setting-keys">
+              <kbd>{profileShortcutLabel(platform, { kind: "index", index: 0 })}</kbd>
+              <span aria-hidden="true">–</span>
+              <kbd>{profileShortcutLabel(platform, { kind: "index", index: PROFILE_SHORTCUT_SLOTS - 1 })}</kbd>
+            </span>
           </SettingRow>
           <SettingRow id="reset-shortcuts" title="Default shortcuts" notice={reset.notice}>
             <button

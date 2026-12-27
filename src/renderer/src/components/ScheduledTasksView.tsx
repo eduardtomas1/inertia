@@ -17,11 +17,12 @@ import { IconButton, LoadingMark } from "./ui";
 import { UtilityEmptyState } from "./UtilityEmptyState";
 import "./ScheduledTasksView.css";
 import { isListedConversation } from "@shared/conversation-listing";
+import { workScopeIncludes, workScopeProjectId, type WorkScope } from "../utils/workScope";
 
 export interface ScheduledTasksViewProps {
   snapshot: AppSnapshot | null;
   status: ConnectionStatus;
-  projectScopeId: string | null;
+  scope: WorkScope;
   refreshNonce?: number;
   request(command: CommandWithoutId, options?: { passive?: boolean }): Promise<ServerEvent>;
   onOpenConversation(conversation: Conversation): void;
@@ -209,7 +210,7 @@ function upsertSummary(
 }
 
 export function ScheduledTasksView({
-  snapshot, status, projectScopeId, refreshNonce = 0, request, onOpenConversation, onError,
+  snapshot, status, scope, refreshNonce = 0, request, onOpenConversation, onError,
 }: ScheduledTasksViewProps): React.JSX.Element {
   const headingId = useId();
   const formHeadingId = useId();
@@ -223,7 +224,12 @@ export function ScheduledTasksView({
   const focusAfterDeleteRef = useRef(false);
   const loadSeqRef = useRef(0);
 
-  const [summaries, setSummaries] = useState<ScheduledTaskSummary[]>([]);
+  const [loadedSummaries, setSummaries] = useState<ScheduledTaskSummary[]>([]);
+  const summaries = useMemo(
+    () => loadedSummaries.filter(({ task }) => workScopeIncludes(scope, task.projectId)),
+    [loadedSummaries, scope],
+  );
+  const scopedProjectId = scope.project?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -264,7 +270,7 @@ export function ScheduledTasksView({
     setLoadError(null);
     try {
       const response = await request(
-        { type: "scheduled-task.list", payload: projectScopeId ? { projectId: projectScopeId } : {} },
+        { type: "scheduled-task.list", payload: scopedProjectId ? { projectId: scopedProjectId } : {} },
         { passive: true },
       );
       if (seq !== loadSeqRef.current) return;
@@ -277,7 +283,7 @@ export function ScheduledTasksView({
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [offline, onError, projectScopeId, request]);
+  }, [offline, onError, request, scopedProjectId]);
 
   useEffect(() => {
     if (offline) { setLoading(false); return; }
@@ -321,8 +327,13 @@ export function ScheduledTasksView({
   }, []);
 
   const openCreateForm = useCallback((): void => {
-    openForm(createBlankDraft(resolveDefaultProjectId(projects, projectScopeId, snapshot?.activeProjectId ?? null)));
-  }, [openForm, projectScopeId, projects, snapshot?.activeProjectId]);
+    const activeProjectId = snapshot?.activeProjectId ?? null;
+    openForm(createBlankDraft(resolveDefaultProjectId(
+      projects,
+      workScopeProjectId(scope, snapshot?.projects ?? [], activeProjectId),
+      activeProjectId,
+    )));
+  }, [openForm, projects, scope, snapshot?.activeProjectId, snapshot?.projects]);
 
   const openEditForm = useCallback((task: ScheduledTask): void => { openForm(draftFromTask(task)); }, [openForm]);
   const closeForm = useCallback((): void => { setFormOpen(false); setFormError(null); }, []);
@@ -444,7 +455,7 @@ export function ScheduledTasksView({
     setExpandedRunIds((cur) => toggleSet(cur, taskId));
   }, []);
 
-  const scopedProjectName = projectScopeId ? projectLabel(projectScopeId) : null;
+  const scopeName = scope.name;
   const activeCount = summaries.filter((entry) => entry.task.enabled).length;
   const isEditing = draft.editingTaskId !== null;
   const formDisabled = offline || submitting;
@@ -456,7 +467,7 @@ export function ScheduledTasksView({
           <div className="scheduled-tasks-heading">
             <h1 className="visually-hidden" id={headingId}>Scheduled tasks</h1>
             <p className="scheduled-tasks-subtitle">
-              {scopedProjectName && <span>{scopedProjectName}</span>}
+              {scopeName && <span>{scopeName}</span>}
               <span>{summaries.length === 0 ? "No schedules" : `${activeCount} active of ${summaries.length}`}</span>
             </p>
           </div>
@@ -722,7 +733,7 @@ export function ScheduledTasksView({
                       <span>{task.lastRunStatus ? `Last run ${runStateLabel(task.lastRunStatus)}${task.lastRunAt ? ` · ${formatLocalTimestamp(task.lastRunAt)}` : ""}` : "Never run"}</span>
                     </p>
                     <p className="scheduled-task-meta">
-                      {!projectScopeId && <span>{projectLabel(task.projectId)}</span>}
+                      {!scopedProjectId && <span>{projectLabel(task.projectId)}</span>}
                       <span>{threadLabel(task, conversationsById)}</span>
                       <span>{INTERACTION_LABELS[task.interactionMode]}</span>
                       <span>{ACCESS_LABELS[task.accessMode]}</span>

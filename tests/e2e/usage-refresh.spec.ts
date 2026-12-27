@@ -6,7 +6,8 @@ import WebSocket from "ws";
 
 import type { ProviderInfo, ServerEvent } from "../../src/shared/contracts";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
-import { ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
+import { chatDetailsToggle } from "./support/chat-details";
+import { closeWorkspaceTools, ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
 
 const usageCodexAppServer = `
 const { appendFileSync, existsSync, readFileSync } = require("node:fs");
@@ -142,5 +143,55 @@ test("Refresh usage shows its progress, reports a failed read and reads only quo
   await expect(usage.locator(".workspace-surface-heading small")).toHaveText("Current");
   await expect(usage.getByRole("button", { name: /Refresh/u })).toHaveCount(0);
   expect(await detectionProbes()).toBe(probesBefore);
+  expect(app.rendererErrors).toEqual([]);
+});
+
+test("Chat details lists the route's limits under dense rows and opens Usage from them", async () => {
+  const { page } = app;
+  await closeWorkspaceTools(page);
+  const toggle = chatDetailsToggle(page);
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+  const card = page.locator(".chat-details-card");
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Branch /u })).toBeVisible();
+  const session = card.getByRole("button", { name: "Session: 62% left", exact: true });
+  await expect(session).toBeVisible();
+  await expect(card.getByRole("button", { name: "Weekly: 89% left", exact: true })).toBeVisible();
+  await expect(card.locator('[data-chat-details-meter="limit"]')).toHaveCount(2);
+  await expect(card.getByRole("button", { name: "Add action", exact: true })).toBeVisible();
+  await expect(card.getByText("Uncommitted")).toHaveCount(0);
+
+  const geometry = await card.evaluate((element) => {
+    const box = (selector: string): DOMRect => {
+      const target = element.querySelector<HTMLElement>(selector);
+      if (!target) throw new Error(`Missing ${selector}`);
+      return target.getBoundingClientRect();
+    };
+    const within = (inner: DOMRect, outer: DOMRect): boolean =>
+      inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5
+      && inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
+    const header = box(".chat-details-header .chat-details-row");
+    const branchRow = box(".chat-details-row-group");
+    return {
+      header: Math.round(header.height),
+      branch: Math.round(branchRow.height),
+      addAction: Math.round(box(".chat-details-row.is-muted").height),
+      meters: [...element.querySelectorAll<HTMLElement>('[data-chat-details-meter="limit"]')]
+        .map((meter) => Math.round(meter.getBoundingClientRect().height)),
+      openFolderInHeader: within(box('.chat-details-header [aria-label="Open folder"]'), header),
+      gitMenuInBranchRow: within(box('[aria-label="More Git actions"]'), branchRow),
+    };
+  });
+  expect(geometry).toEqual({
+    header: 28,
+    branch: 28,
+    addAction: 28,
+    meters: [32, 32],
+    openFolderInHeader: true,
+    gitMenuInBranchRow: true,
+  });
+
+  await session.click();
+  await expect(page.getByRole("region", { name: "Usage", exact: true })).toBeVisible();
   expect(app.rendererErrors).toEqual([]);
 });

@@ -42,6 +42,7 @@ import { NativeControlRepository } from "./native-control-repository";
 import { ForkRepository } from "./fork-repository";
 import { HistoryRollbackRepository } from "./history-rollback-repository";
 import { MergeBackRepository, type MergeBackAccess } from "./merge-back-repository";
+import { SettledRunAcknowledgements } from "./settled-run-acknowledgements";
 import { DelegationRepository } from "./delegation-repository";
 import { OrchestrationCommandLanes } from "./command-lanes";
 import { OrchestrationCommandAuthority } from "./command-authority";
@@ -131,6 +132,7 @@ export class OrchestratedTurnRepository {
   readonly lanes = new OrchestrationCommandLanes();
   readonly authority: OrchestrationCommandAuthority;
   readonly runControl: RunControlRepository;
+  private readonly settledAcknowledgements: SettledRunAcknowledgements;
   #effectRuntime: OrchestrationEffectRuntime | null = null;
   #deferredEffectNotifyDepth = 0;
   #deferredEffectNotifyPending = false;
@@ -145,6 +147,7 @@ export class OrchestratedTurnRepository {
     this.effects = new OrchestrationEffectOutbox(database, runtimeId);
     this.events = new OrchestrationEventStore(database, projectOrchestrationEvent, runtimeId, undefined,
       () => this.notifyEffectsCommitted(), projectionVersion, readableProjection);
+    this.settledAcknowledgements = new SettledRunAcknowledgements(this.events);
     this.backings = new ProviderBackingRepository(database, this.events);
     this.nativeBoundaries = new NativeBoundaryRepository(database, this.events);
     this.history = new HistoryRollbackRepository(database, this.events);
@@ -386,9 +389,11 @@ export class OrchestratedTurnRepository {
     const row = observer ? this.events.projection("run", runId) : null;
     const stale = row ? staleAttemptObservation(this.events, orchestrationRunSchema.parse(row.value), observer) : null;
     if (stale) return stale;
-    this.backings.acknowledge(runId);
-    this.history.acknowledge(runId);
-    this.mergeBacks.acknowledge(runId);
+    this.settledAcknowledgements.acknowledge(runId, () => {
+      this.backings.acknowledge(runId);
+      this.history.acknowledge(runId);
+      this.mergeBacks.acknowledge(runId);
+    });
     return null;
   }
 

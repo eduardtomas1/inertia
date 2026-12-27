@@ -26,8 +26,6 @@ export interface SidebarProps {
   onViewChange: (view: AppView) => void;
   onOpenHome: () => void;
   onImportProject: () => void;
-  projectScopeId: string | null;
-  onProjectScopeChange: (projectId: string | null) => void;
   onSelectConversation: (conversation: Conversation) => void;
   detachedConversationIds?: ReadonlySet<string>;
   detachedChatLimitReached?: boolean;
@@ -36,7 +34,7 @@ export interface SidebarProps {
   onOpenConversationInSplit: (conversation: Conversation) => void;
   onOpenConversationInWindow?: (conversation: Conversation) => void;
   onCloseConversationSplit: (conversation: Conversation) => void;
-  onCreateConversation: (project: Project) => void;
+  onCreateConversation: (project?: Project) => void;
   onChooseNewChatProject: () => void;
   onOpenMultiSpawn: () => void;
   onOpenDailyWork: () => void;
@@ -54,6 +52,7 @@ export interface SidebarProps {
   onArchiveConversation: (conversation: Conversation) => void;
   onSettleConversation: (conversation: Conversation) => void;
   onRestoreConversation: (conversation: Conversation) => void;
+  onRestoreSettledState: (conversation: Conversation) => void;
   onUnarchiveConversation?: (conversation: Conversation) => void;
   onDeleteConversation: (conversation: Conversation) => void;
   onAcknowledgeRun: (run: WorkspaceRun) => void;

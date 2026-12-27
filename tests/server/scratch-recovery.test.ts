@@ -14,6 +14,7 @@ vi.mock("../../src/server/git/runner", async (importOriginal) => ({
 
 type Archive = {
   version: number;
+  profiles?: unknown[];
   projects: Array<{ name: string; workspaceKind?: string; conversations: Array<Record<string, unknown>> }>;
 };
 
@@ -68,7 +69,7 @@ afterEach(() => {
 describe("recovering chats without a project", () => {
   it("exports the managed folder kind but never a user project's name as the kind", async () => {
     const archive = JSON.parse(await sourceArchive()) as Archive;
-    expect(archive.version).toBe(3);
+    expect(archive.version).toBe(5);
     const marked = archive.projects.filter(({ workspaceKind }) => workspaceKind === "scratch");
     expect(marked).toHaveLength(1);
     expect(marked[0]!.conversations.map(({ title }) => title).sort()).toEqual(["Packing", "Weekend"]);
@@ -147,6 +148,7 @@ describe("recovering chats without a project", () => {
   it("imports older archives exactly as before", async () => {
     const archive = JSON.parse(await sourceArchive()) as Archive;
     archive.version = 2;
+    delete archive.profiles;
     for (const project of archive.projects) delete project.workspaceKind;
     const dataDirectory = temporaryDirectory();
     const store = openStore(dataDirectory);

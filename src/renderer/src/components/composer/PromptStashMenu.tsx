@@ -1,13 +1,15 @@
 import { assistantCitationsToPlainText } from "@shared/assistant-citations";
 import { Archive, ArchiveRestore, Repeat, Trash2 } from "lucide-react";
-import { lazy, Suspense, useRef } from "react";
+import { Suspense, useRef } from "react";
 import { COMPOSER_LABELS } from "../../lib/interfaceLabels";
 import { readPromptStash, type PromptStashEntry } from "../../utils/promptStash";
 import { menuId } from "./config";
 import type { ComposerMenuController } from "./useComposerMenus";
 import { TooltipButton } from "../TooltipButton";
+import { lazySurface } from "../lazySurface";
+import { failedMenuItem } from "../surfaceFailure";
 
-const LegacyPromptStash = lazy(() => import("./LegacyPromptStash"));
+const LegacyPromptStash = lazySurface(() => import("./LegacyPromptStash"), failedMenuItem("Earlier prompts"));
 
 export function PromptStashMenu({
   entries,

@@ -3,7 +3,7 @@ import {
   readFileSync,
   realpathSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   pinDirectRuntimeJournalRoot,
@@ -32,6 +32,7 @@ import {
   windowsUpdateTerminalReceiptName,
   windowsUpdateTerminalReceiptTemporaryName,
 } from "./windows-update-terminal-receipt.js";
+import { isInsideOrEqual } from "../node/path-containment.js";
 
 const READY_TIMEOUT_MS = 10_000;
 const MAX_SUPERVISOR_BYTES = 1024 * 1024;
@@ -69,10 +70,7 @@ export class WindowsUpdateSupervisorCleanupError extends Error {
 function pathOutsideInstallTree(path: string, executablePath: string): boolean {
   const installRoot = dirname(realpathSync(executablePath));
   const candidate = realpathSync(path);
-  const difference = relative(installRoot, candidate);
-  return difference !== ""
-    && difference !== "."
-    && (difference.startsWith("..") || isAbsolute(difference));
+  return !isInsideOrEqual(installRoot, candidate);
 }
 
 function encodeField(name: string, value: string): string {

@@ -9,6 +9,7 @@ import Database from "better-sqlite3";
 import { RuntimeStore } from "../../src/server/database";
 import { clientCommandSchema } from "../../src/shared/contracts";
 import { expectComposerEndsAtDock } from "./support/layout-assertions";
+import { statusItem } from "./support/status-surface";
 import {
   createAppFixture,
   type AppFixture,
@@ -295,6 +296,7 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
       const style = getComputedStyle(button);
       return {
         background: style.backgroundColor,
+        glyph: style.color,
         boxShadow: style.boxShadow,
         filter: style.filter,
         opacity: style.opacity,
@@ -302,6 +304,7 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
       };
     });
     expect(disabledStyle.background).toBe(await crownPaint("--send-empty"));
+    expect(disabledStyle.glyph).toBe(await crownPaint("--send-empty-glyph"));
     expect(disabledStyle.boxShadow).toContain("inset");
     expect(disabledStyle.filter).toBe("none");
     expect(disabledStyle.opacity).toBe("1");
@@ -325,6 +328,7 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
         height: bounds.height,
         borderRadius: style.borderRadius,
         background: style.backgroundColor,
+        glyph: style.color,
         filter: style.filter,
         field: getComputedStyle(button, "::before").backgroundImage,
       };
@@ -334,6 +338,7 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
     expect(readyGeometry.borderRadius).toBe("50%");
     await expect(readySend).not.toHaveAttribute("aria-disabled", "true");
     expect(readyGeometry.background).toBe(await crownPaint("--send-core"));
+    expect(readyGeometry.glyph).toBe(await crownPaint("--send-glyph"));
     expect(readyGeometry.field).toContain("conic-gradient");
     expect(readyGeometry.filter).toBe("none");
     await expect(textbox).toBeFocused();
@@ -485,6 +490,7 @@ test("keeps Send and Stop clear across submission, cancellation, theme, and scal
     await expect.poll(() => acknowledgements.some((payload) =>
       payload.includes(`"requestId":"${stopCommand.requestId}"`))).toBe(true);
     await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(statusItem(page, "error")).toHaveCount(0);
     await expect(stop).toBeEnabled();
     await expect(stop).toHaveAttribute(
       "data-composer-action-state",

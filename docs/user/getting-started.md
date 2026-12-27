@@ -9,7 +9,7 @@ Download the latest release for macOS, Windows or Linux, on Intel/AMD or ARM64. 
 The first time Inertia opens on a new computer, a short guide introduces the app in four steps:
 
 1. **Welcome.** What Inertia is, with small live demos of following your agents, working side by side, and reviewing before you ship.
-2. **How it works.** A tour of short looping demos: split view, the Work tab, Duo, review and shipping, limits, and your keyboard shortcuts. Each has one line saying what to do.
+2. **How it works.** A tour of short looping demos: split view, the sidebar, Duo, review and shipping, limits, and your keyboard shortcuts. Each has one line saying what to do.
 3. **Connect an agent.** Which agents are ready on this computer, with **Set up** for any that need attention.
 4. **Start.** A summary and **Add a project**.
 
@@ -25,7 +25,7 @@ Open **Settings → Agents** and choose **Add provider** at the end of the provi
 
 The sign-in runs the provider's own login in a terminal. When the provider asks for a code, paste it there with ⌘V (Ctrl+V on Windows and Linux) or right-click and choose **Paste**. After **Copy link** or **Open again**, the terminal keeps focus, so the paste lands in it when you come back from the browser. The pasted code goes only to the provider's login; Inertia does not store it or add it to diagnostics.
 
-For Codex, update the installed CLI from **Settings → Agents** when an update is available, then refresh the provider. Inertia reads models and their reasoning and speed options from that installation. GPT-6.1 Sol (`gpt-6.1-sol`) appears when Codex advertises it for your account; available options depend on your plan and workspace settings. See [OpenAI's model guide](https://learn.chatgpt.com/docs/models) for rollout details.
+For Codex, update the installed CLI from **Settings → Agents** when an update is available, then refresh the provider. Inertia reads models and their reasoning and speed options from that installation. GPT-6.3 Astra (`gpt-6.3-astra`) appears when Codex advertises it for your account; available options depend on your plan and workspace settings. See [OpenAI's model guide](https://learn.chatgpt.com/docs/models) for rollout details.
 
 ## Accounts and API keys
 
@@ -60,7 +60,7 @@ What each provider supports:
 3. Choose **Use the default models**, or **Discover models from the endpoint** to pick from the models your key can use once it is saved. A route can list up to 128 models.
 4. Choose **Add API key**. Inertia saves the route, stores the key in your operating system's credential vault, checks that the key works and turns the route on. The key check lists the provider's models, which costs nothing. The new row shows **Setting up…** right away, and the dialog closes on its own once the route is ready. You can close it sooner; the setup carries on. If a step fails, the dialog stays open with the reason; fix the key or the models and choose **Try again**. If you already closed it, the row shows the reason and **Try again**.
 
-Models are tested the first time a chat uses them: Inertia checks the model just before the chat starts, and the composer shows **Checking the backend…** for that moment.
+Models are tested the first time a chat uses them: Inertia checks the model just before the chat starts, and the pill above the message box shows **Checking the backend…** for that moment.
 
 The provider's command-line tool must be installed for its API keys to appear in the model chooser. You don't need to be signed in to its account.
 

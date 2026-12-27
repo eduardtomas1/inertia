@@ -11,7 +11,7 @@ import {
   stat,
   unlink,
 } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import {
   FILE_OPEN_DIRECTORY,
@@ -21,6 +21,7 @@ import {
   ACCEPTED_ATTACHMENT_MIME_TYPES,
   chatAttachmentStorageExtension,
 } from "../shared/attachments.js";
+import { isInsideOrEqual } from "../node/path-containment.js";
 
 export const MAX_SESSION_ATTACHMENT_RECORDS = 1_024;
 export const TEMPORARY_ATTACHMENT_STORAGE_FULL =
@@ -142,12 +143,6 @@ export async function cleanupOrphanedAttachments(
   };
 }
 
-export function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === ""
-    || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
-}
-
 export function sameIdentity(
   left: { dev: number; ino: number },
   right: { dev: number; ino: number },
@@ -232,7 +227,7 @@ export async function securePrivateDirectory(
       expectedParent !== undefined
       && (
         dirname(canonical) !== expectedParent
-        || !isContained(expectedParent, canonical)
+        || !isInsideOrEqual(expectedParent, canonical)
       )
     )
   ) {

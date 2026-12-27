@@ -1,3 +1,5 @@
+import { plainObject } from "../shared/plain-object";
+
 const REGISTRY_FORMAT_VERSION = 1 as const;
 const OPERATION_FORMAT_VERSION = 1 as const;
 const REGISTRY_REF = "refs/inertia/registries/selective-reversals";
@@ -112,17 +114,13 @@ type RegistryRead =
   | { kind: "known"; oid: string; registry: ReversalRegistry }
   | { kind: "incompatible" };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function isIsoTimestamp(value: unknown, nullable = false): value is string | null {
   if (nullable && value === null) return true;
   return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
 
 function isIdentity(value: unknown, kind: "repository" | "checkout"): boolean {
-  if (!isRecord(value) || typeof value.fingerprint !== "string" || !/^[0-9a-f]{64}$/u.test(value.fingerprint)) return false;
+  if (!plainObject(value) || typeof value.fingerprint !== "string" || !/^[0-9a-f]{64}$/u.test(value.fingerprint)) return false;
   return kind === "repository"
     ? typeof value.commonDirectory === "string" && value.commonDirectory.length > 0
     : typeof value.rootDirectory === "string"
@@ -147,7 +145,7 @@ function validBackupReferences(value: unknown, operationId: string): value is Re
   const seen = new Set<string>();
   for (const entry of value) {
     if (
-      !isRecord(entry)
+      !plainObject(entry)
       || !["pre-worktree", "pre-index", "post-worktree", "post-index"].includes(String(entry.role))
       || typeof entry.ref !== "string"
       || typeof entry.oid !== "string"
@@ -161,7 +159,7 @@ function validBackupReferences(value: unknown, operationId: string): value is Re
 }
 
 function validOperation(value: unknown): value is ReversalOperationRecord {
-  if (!isRecord(value) || value.formatVersion !== OPERATION_FORMAT_VERSION) return false;
+  if (!plainObject(value) || value.formatVersion !== OPERATION_FORMAT_VERSION) return false;
   const id = value.operationId;
   if (typeof id !== "string" || !OPERATION_ID.test(id)) return false;
   if (
@@ -216,7 +214,7 @@ function decodeRegistry(content: Buffer): ReversalRegistry | null {
   try { decoded = JSON.parse(content.toString("utf8")); }
   catch { return null; }
   if (
-    !isRecord(decoded)
+    !plainObject(decoded)
     || decoded.formatVersion !== REGISTRY_FORMAT_VERSION
     || typeof decoded.repositoryIdentity !== "string"
     || !/^[0-9a-f]{64}$/u.test(decoded.repositoryIdentity)

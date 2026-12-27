@@ -11,7 +11,8 @@
 - **Invoke a skill** by typing `$` and part of its name. Use ↑/↓ to choose, Tab or Enter to insert, and Escape to dismiss. You can edit a skill token anywhere in your draft.
 - **What the agent can read from Inertia.** Besides its own tools, an agent with Inertia host tools can read snapshots of what you see in the surfaces: the Git status and the diff of its own turns, the Plan and Goal, the project's Tasks, and the configured Run actions. These reads change nothing and never ask for approval. A chat that delegated work to child chats can also read those children's turns and wait briefly for them, without a chooser card; any other chat still needs your approval.
 - **Type `/` for chat commands:** `/goal` views or sets the chat's goal, `/plan` and `/build` switch the work mode, `/resume` resumes a provider chat from this folder in a terminal, and `/compact` compacts the provider context, with an optional instruction after it. See [Keyboard shortcuts](keyboard-shortcuts.md#composer). In Claude, Cursor, Kimi Code, Grok and Antigravity chats the menu also lists the provider's own commands with their argument hints; pick one to fill it in, or press Enter on an exact match to send it. A provider command is sent on its own, without attached files or context.
-- **Stop** a working agent with the round red button that replaces Send while it works (**Stop agent**).
+- **Stop** a working agent with the button that replaces Send while it works (**Stop agent**).
+- **See what needs you** in the pill just above the message box. It shows one thing at a time: a problem with the connection, an approval, a secret the agent asks for, a question, a problem with your message, a usage limit, *Working* with the elapsed time, or other news such as an update. Select the pill to open it into a panel with the detail and the actions, and press Esc to close it. When several things wait, the pill shows a count such as *1/2* with arrows to step through them; the one you step to stays until something more urgent arrives. A request always comes before an error, and the error returns once you answer. While the agent works, news that asks nothing of you waits behind *Working*. A request that has just appeared takes your answer after a short moment, so a double click cannot answer the next one; you can type in its field at once. Approvals, questions and secrets open by themselves without taking the keyboard from what you are typing, and the turn keeps a row that points to them. An approval shows the access and network it asks for before you choose; **More decisions** (…) holds the wider approvals and **Cancel turn**. Once you answer, the keyboard returns to the message box. While a question waits, the message box reads *Answer the question above · Enter sends a message*: what you type there goes to the agent as a follow-up and does not answer the question.
 - **Follow up** while an agent is working: send a message right away or queue it for the next turn. The composer shows *Enter sends · Tab queues* while this is possible. If the turn ends or the agent refuses the message before it arrives, the message is queued for the next turn instead. Harnesses that cannot take a message mid-turn show *Enter stops and sends · Tab queues*, and **Stop and send** stops the agent and places your message first for the next turn, even when other messages are already queued.
 - **Keep queued work moving.** Up to 20 queued messages, including images and documents, are saved by the local service and continue after a successful turn even when another chat is open. They survive an app restart, and each queued message runs with its own model selection and the chat's current access and work mode when it starts. You can **Edit** a queued message in place inside the composer without losing your unrelated draft or mentions (clear the text and attachments to **Discard** it). A stopped, failed, usage-limited or restarted turn pauses the queue with a **Queue paused** banner; press **Resume queue** (or **Enter** on an empty composer when no approval or question is pending) to resume. Older browser-local drafts appear under **Saved from an earlier version** so you can explicitly **Move to queue** or **Discard** them.
 - **Capture a window.** Turn on [Snapshots](../SNAPSHOTS_AND_COMPACTION.md) in **Settings → Devices & integrations → Snapshots** to attach a screenshot of the foreground window with its accessibility context.
@@ -21,9 +22,9 @@
 
 Every turn of a chat re-reads its whole history. While the provider's prompt cache is warm, that history is cheap to resend; once the cache expires, the next turn pays for all of it again, and every step after it keeps re-reading it. On a subscription that comes out of your usage limits; on an API key it is billed. When you come back to a chat of 200K tokens or more whose cache has expired, the composer's send button reads **Compact and send**. Point at it to see *Summarize ‹N› tokens of history, then send*.
 
-- **Compact and send** summarizes the history first, then sends your message on the shorter chat. Enter follows the button, so it does the same. The composer and the timeline show *Compacting before sending…* while it runs, and your draft stays in the composer until the message is sent.
+- **Compact and send** summarizes the history first, then sends your message on the shorter chat. Enter follows the button, so it does the same. The pill above the message box shows *Compacting before sending…* with the time it has taken while it runs, the timeline gains its *Compacted on return* line once it is done, and your draft stays in the composer until the message is sent.
 - Compacting is itself a model call, and the summary keeps less detail than the full chat; choose **Full history** when you need exact earlier details. Press **Full history** beside the button and it reads **Send**: this message goes with the whole history. The next message offers compaction again.
-- If compacting fails, nothing is sent. Your draft stays, the composer shows why, and you can choose **Send without compacting** or **Try again**.
+- If compacting fails, nothing is sent. Your draft stays, the pill above the message box shows why, and you can choose **Send without compacting** or **Try again**.
 - The timeline marks it with one line, such as *Compacted on return · 252K → 18.3K tokens*, without a `/compact` message.
 - It applies to Claude Code signed in with a Claude subscription, whose cache lasts an hour; to Claude Code signed in for API billing, which uses Claude Code's 5-minute default unless Claude reports a longer one; to Claude on an Anthropic API key, whose cache lasts 5 minutes or 1 hour (see [Prompt cache](getting-started.md#prompt-cache)); and to Codex on an OpenAI API key. When Claude reports the length of the cache it wrote, Inertia uses that. Inertia assumes about 30 minutes for OpenAI keys; OpenAI does not publish a fixed lifetime.
 - Codex on a ChatGPT account, custom backends, Kimi, watcher chats and Duo judge chats are never offered it, nor is a chat whose last turn stopped on a usage limit, a billing or sign-in problem, or a rate limit. Queued messages and limit-reset resumes are sent as they are. A message from Private Connect is sent as it is too, and one that arrives while the chat is compacting is refused until compacting ends.
@@ -51,7 +52,7 @@ Codex does the same at about 95% of the model's context. **Auto-compact Codex ch
 - A finished turn shows its answer and folds the work behind one row, **Worked for 3m 2s** or **Stopped after 12s**. Open it to see the steps in the order they ran, with each block's time on hover. Approvals, questions, failures, changed files and called custom agents stay outside the fold, and each turn keeps your choice while the window is open.
 - Tool calls are summed up as a sentence, such as *Ran 3 commands, edited 2 files and 4 other actions*. A turn's subagents share one row with their provider marks, a count and their state; open it for one line per agent, and choose a line to open that agent in **Background tasks**.
 - Repository paths in an answer, such as `src/app.ts:42`, are chips: choose one to open the file in **Files** at that line. Paths outside the project, in code blocks or in links stay plain text.
-- The **Work** tab lists your chats. Running chats show the agent pixels and elapsed time, and a chat that needs your input or finishes gets a brief cue.
+- The sidebar lists your chats by what they need: **Needs you**, then **Idle**, then **Working**, each with a count. A row has the chat's title and age on its first line and its project on the second. A dot before the title marks a chat that waits on you, has finished unread or is working, and a chat that waits on you shows the command to approve, the secret it asks for or the question in place of the project. **Snoozed** and **Settled** chats are folded at the end of the list, and **Search** in the sidebar header opens the search field.
 - The **Plan** and **Goal** panels show the plan and objective that the provider reports. Inertia doesn't invent a goal from the chat text. A local goal, which you set for a provider without native goals, is shown to the agent on each turn as a short line with its objective and status, as context rather than as an instruction. When the provider reports no plan, a list in a Plan-mode reply appears in the Plan panel: while the reply runs, its first step shows as in progress; once it finishes, the list is labeled **Derived from the reply** and no step is marked done. Lists in Build-mode replies never appear in the Plan panel, running or finished.
 - **Implement** switches the chat to Build mode and sends the plan itself, not a pointer to an earlier reply, so the request still makes sense after compaction or a provider switch. A plan read from a reply keeps its **Derived from the reply** label in the message. Plan text over 16 KiB is cut at a line and the message says it was trimmed. **Implement in a new chat** opens a new chat in the same checkout, the chat's worktree when it has one, with that message waiting in the message box for you to review and send.
 - The **Browser** panel shows the local pages the agent works on. Its **Viewport** menu chooses **Fit**, which follows the panel's size, or a fixed **Desktop**, **Tablet** or **Mobile** size that is scaled down when the panel is smaller; the agent can change the same setting.
@@ -87,12 +88,12 @@ Type `/calling` in the message box and choose an agent: it shows on the message 
 
 ## Secrets an agent asks for
 
-When an agent needs a credential, such as an API token for a test environment, it can ask for it in a private card in the chat instead of asking you to paste it. Type the value there and choose **Save securely**, or **Decline**.
+When an agent needs a credential, such as an API token for a test environment, it can ask for it in a private field above the message box instead of asking you to paste it. Choose the field, type the value and choose **Save securely**, or **Decline**. What you have typed stays in the field while you look at something else that is waiting in the same chat.
 
 - The value must be at least 8 characters. It never enters the chat, its history, Inertia's database or the logs. The agent receives only the path of a file it can read, private to your user account, for up to 24 hours. On Windows the file stays in your user profile even when Inertia's data folder is elsewhere.
 - The value and its common encodings are replaced with *[redacted]* in anything the agent prints back.
 - With a system keychain, the secret is kept there too and survives a restart; otherwise it lasts until Inertia quits. **Settings → Data → Agent secrets** lists active secrets, and **Revoke** there or on the card deletes them.
-- You can answer from the chat's own window. The agent waits up to ten minutes (four and a half on Cursor and Kimi Code); providers without Inertia's tools are told never to ask you for a secret in the chat.
+- You can answer from the chat's own window. Elsewhere the pill offers **View request**, which goes to the request in the conversation. The agent waits up to ten minutes (four and a half on Cursor and Kimi Code); providers without Inertia's tools are told never to ask you for a secret in the chat.
 
 ## Etendo and Openbravo builds
 
@@ -121,11 +122,80 @@ Right-click a chat in the sidebar, or focus it and press Shift+F10 or the Menu k
 
 - **Pin** or **unpin** it.
 - **Snooze** it for one or three hours, until this evening, tomorrow or next week.
-- **Settle** finished work, or **reopen** it.
+- **Settle** finished work, or **reopen** it. Settling a snoozed chat ends its snooze, and **Undo** brings the snooze back.
 - **Rename** it, **regenerate the title** from the latest message, or **mark it unread**.
 - **Copy** its path or thread ID.
 - **Archive** it with **Archive thread**.
 - **Open it in a new window** or **add it to split view**. See [Working side by side](working-side-by-side.md).
+
+## Select several chats
+
+Select chats in the sidebar to act on them together. ⌘-click a chat on macOS, or Ctrl-click it on Windows and Linux, to add it to the selection or take it out. Shift-click takes every chat between the last one you picked and this one, in the order shown. With the keyboard, press Shift+Space on a chat to select it, and Shift+↑ or Shift+↓ to take in the chats above or below it.
+
+Right-click any selected chat, or press Shift+F10 or the Menu key on it, for actions on the whole selection: **Pin**, **Settle**, **Reopen**, **Snooze**, **Add to group** and **Remove from group**. Each says how many chats it changes, such as **Settle 4 chats**. A chat that is working or waiting for you is not settled or snoozed, so that number can be lower than the number selected. An action changes all of its chats or none of them, and one **Undo** (⌘Z, or Ctrl+Z on Windows and Linux) puts them all back.
+
+Drag any selected chat to move the whole selection into a group, within it, or out of it. When one of the chats cannot be moved, such as a watcher or a snoozed or settled chat, the row you drag says so and nothing moves.
+
+Choose a chat without a key held, or press Escape, to clear the selection. Chats that leave the list leave the selection, and changing the profile or project clears it.
+
+## Chat groups
+
+A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, has something unread or is working, in that order. Searching the sidebar finds chats by their group's name too, and opens the groups it finds; folding one then lasts for that search.
+
+A group is only a way of arranging chats. It holds nothing of its own, a chat is in one group at a time, and the group ends when its last chat leaves.
+
+**Where a group is listed.** A group's open chats stay together: the group sits in **Needs you** while one of them needs you and in **Idle** otherwise, also while one of them is working. The number beside **Needs you** counts only the chats that need you, not the others listed with them. Its snoozed and settled chats are listed under the same heading in **Snoozed** and **Settled**. In **Idle** and **Settled** a group counts as one entry, so **Show more** brings in a whole group and never part of one.
+
+**Create a group.** Right-click a chat, choose **Add to group** and then **New group**. The group is named after the chat and its name opens for editing: type a name and press Enter, or press Escape to keep it. Wherever you start it from, the sidebar shows the new group: it unfolds the section, clears a search, and shows all projects when the current profile does not hold the chat.
+
+**Add, move and remove chats.**
+
+- Right-click a chat and choose **Add to group**, or **Move to group** when it is already in one, then the group. **Remove from group** takes it out.
+- Drag a chat onto a group. The other chats move apart to show where it will land; release it there. Drop it on a folded group's heading to add it at the end. Drag a chat out of its group, among the chats outside it, to remove it. Press Escape to cancel a drag.
+- The chat's actions menu in the chat header and **Search everything** (⌘K, Ctrl+K elsewhere) offer the same choices for the chat you have open. **Search everything** also lists the actions for its whole group, such as **Rename group**, **Snooze group** and **Wake group**.
+
+After each of these the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). It puts the chat back in its place in the group it came from. When the chat was the last one in its group, the group returns with its name.
+
+A watcher stays with the chat it watches and cannot be put in a group. After **Stop watching** it is an ordinary chat and can join one.
+
+A group marked **Snoozed** in the list is asleep: a chat you add to it is snoozed with it, until the group's latest wake time. The sidebar says so, and **Undo** puts the chat back where it was, awake.
+
+**Reorder chats.** Drag a chat up or down inside its group. With the keyboard, focus the chat and press Alt+↑ or Alt+↓ (⌥↑ or ⌥↓ on macOS), or choose **Move up in group** or **Move down in group** from its menu.
+
+**Act on the whole group.** Open the group's menu with the **⋯** button on its heading, by right-clicking the heading, or by focusing it and pressing Shift+F10 or the Menu key:
+
+- **New chat in group** starts a chat that joins the group. When the group's chats come from several projects, choose which one; chats that belong to no project are listed as **Chat folder**.
+- **Pin group** or **Unpin group**, **Settle group**, **Reopen group** and **Snooze group** act on every chat in the group, including chats listed in another section or hidden by the current profile or project. Archived chats are left as they are, and a chat that is working or waiting for you is not settled or snoozed.
+- **Rename group** changes the name for every chat in it. Giving a group that lists a single chat the name of another open group moves that chat into the other group, and the group's archived chats go with it; the sidebar then says which group it joined. Otherwise two groups can share a name. **Undo** gives the group its old name back, and takes joined groups apart again.
+- **Ungroup chats** takes every chat out, archived ones included, and ends the group. The chats themselves are not changed.
+
+After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unpin group** or **Ungroup chats**, the sidebar offers **Undo** for a few seconds (⌘Z, or Ctrl+Z on Windows and Linux). One undo reverses the action for the whole group: unread marks and snoozes come back after **Settle group**, and **Ungroup chats** is undone with the same order and the archived chats. A chat that has since been deleted or put in another group is left as it is.
+
+**When a group is only partly listed.** A profile, a project filter or a search lists only the matching chats of a group, and its snoozed and settled chats are listed in their own sections. The heading then counts both, such as **2 of 5**, without archived chats, and the group's menu says how many chats its actions apply to. Moving a chat up or down steps over the chats listed with it.
+
+**What agents do.** Inertia never groups chats on its own. An agent with Inertia's tools can start a group, put a chat into one, or take a chat out, when its work calls for it. A chat an agent starts from a chat that is in a group joins that group, and so does a fork of a grouped chat; started from a chat without a group, the new chat has none either. A chat you take out of a group stays out.
+
+## Profiles
+
+A profile is a named set of projects with its own colour. Use one to see only the work that belongs together: the sidebar lists the chats in the profile's projects, its sections count only that work, and Tasks and Schedules follow the same scope.
+
+Profiles live in a row of round buttons at the bottom of the sidebar, once you have a project. The first button shows **All projects**; each profile follows with its initial; **New profile** is last, and stays in view when the row is long enough to scroll.
+
+- **Switch** by choosing a profile. On macOS you can also swipe sideways on the sidebar with two fingers. For the keys, see [Keyboard shortcuts](keyboard-shortcuts.md#sidebar).
+- **Create** one with **New profile**. It opens ready to edit.
+- **Edit** a profile by double-clicking or right-clicking it, or by focusing it and pressing F2, Shift+F10 or the Menu key. Give it a name and a colour, tick the projects it shows, and tick **Chats without a project** to include those too. **Move left** and **Move right** change its place in the row. Each change is saved as you make it, and a name you are still typing is saved when the editor closes; press Escape to close it and leave the name as it was.
+- **Delete** removes the profile without touching its projects or chats. It asks first while **Confirm destructive actions** is on in Settings, Chats.
+- A project can be in several profiles, or in none. A project you add while a profile is showing joins that profile. Removing a project takes it out of every profile.
+
+A small dot on a profile you are not looking at tells you what matters most among its chats: one needs you, one failed, one has finished unread, or one is working, in that order. Hover the profile for how many of each.
+
+A new chat starts in the profile you are looking at, from **New chat**, its shortcut or search: in the open chat's project when the profile has it, otherwise in the profile's first project. A profile with no projects asks which one to use. When a search in the sidebar also finds chats outside the profile, it says so; choose **Search all projects** to see them.
+
+A chat group lists only its chats from the profile's projects, and its heading says how many of the group's chats that is. See [Chat groups](#chat-groups).
+
+The chat you have open stays open when you switch. Opening a chat from outside the current profile, for example from search, shows all projects again. When you archive or delete the open chat and Inertia moves to another one, the profile stays as it is. Choosing one project from the project list at the top of the sidebar shows only that project, and adds a temporary button for it to the row; **New profile** then starts a profile with that project.
+
+Profiles are saved with your projects, and Inertia opens on the one you were last showing. A chat opened in its own window has no sidebar and does not change the profile.
 
 ## Right-click menus
 

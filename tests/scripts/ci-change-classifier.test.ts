@@ -138,6 +138,8 @@ describe("CI change classifier", () => {
       "tests/renderer/app-shell.dom.test.tsx",
       "scripts/check-renderer-bundle.mjs",
       "scripts/renderer-bundle-imports.mjs",
+      "scripts/renderer-bundle-budgets.mjs",
+      "scripts/renderer-bundle-budgets.json",
       "scripts/color-palette.mjs",
       "scripts/generate-color-themes.mjs",
       "source-assets/mascot/idle.svg",

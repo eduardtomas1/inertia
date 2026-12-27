@@ -1,10 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import {
-  ContextCompactionRow,
-  PendingContextCompaction,
-} from "../../src/renderer/src/components/response-timeline/ContextCompactionRow";
+import { ContextCompactionRow } from "../../src/renderer/src/components/response-timeline/ContextCompactionRow";
 import { responseTimelineArticleLabel } from "../../src/renderer/src/components/response-timeline/row-label";
 import { estimateTimelineRowSize } from "../../src/renderer/src/utils/response-timeline/virtualization";
 import type { ChatMessage } from "../../src/shared/contracts";
@@ -75,23 +72,5 @@ describe("compaction timeline rows", () => {
     const manual = estimateTimelineRowSize({ kind: "compaction", id: "b", message: receipt("manual", "/compact") });
     expect(onReturn).toBeLessThan(manual);
     expect(idle).toBe(onReturn);
-  });
-
-  it.each([
-    ["manual" as const, "Compacting context"],
-    ["on-return" as const, "Compacting before sending"],
-    ["idle" as const, "Compacting context"],
-  ])("shows a live row while a %s compaction runs", (trigger, label) => {
-    render(
-      <PendingContextCompaction
-        since="2026-10-25T10:20:00.000Z"
-        trigger={trigger}
-        items={[]}
-        elapsed={<span>3s</span>}
-      />,
-    );
-    const separator = screen.getByRole("separator", { name: label });
-    expect(separator).toHaveAttribute("data-compaction-state", "live");
-    expect(separator.querySelector(".context-compaction-marker")).toHaveTextContent(`${label}·3s`);
   });
 });

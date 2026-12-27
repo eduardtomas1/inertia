@@ -34,6 +34,7 @@ import type { TrustedRuntimeAttachment } from "../../../shared/runtime-attachmen
 import { AttachmentResolutionError } from "./attachment-errors.js";
 import { MAX_ATTACHMENT_READ_ROOTS } from "../../provider/attachment-read-grant.js";
 import { imageMediaType } from "../../provider/provider-image-read.js";
+import { isInsideOrEqual } from "../../../node/path-containment.js";
 
 export interface RuntimeAttachmentBroker {
   resolve(
@@ -59,12 +60,6 @@ export interface ResolvedAttachmentPayload {
   attachment: ChatAttachment;
   bytes: Uint8Array;
   source?: AttachmentFileSource;
-}
-
-function isContained(root: string, target: string): boolean {
-  const child = relative(root, target);
-  return child === ""
-    || (child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child));
 }
 
 function sameIdentity(
@@ -158,7 +153,7 @@ export class TrustedAttachmentResolver {
       if (!pathInfo.isFile() || pathInfo.isSymbolicLink()) throw publicAttachmentError();
       const canonicalPath = await realpath(trusted.path);
       if (
-        !isContained(canonicalRoot, canonicalPath)
+        !isInsideOrEqual(canonicalRoot, canonicalPath)
         || canonicalPath !== trusted.path
         || basename(canonicalPath)
           !== `${trusted.id}.${chatAttachmentStorageExtension(trusted.mimeType)}`

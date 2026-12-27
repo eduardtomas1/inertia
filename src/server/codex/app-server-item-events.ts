@@ -6,7 +6,7 @@ import {
 } from "./app-server-item-labels";
 import { strictCodexProviderIdentifier } from "./app-server-subagents";
 import { codexHookActivityPhase, codexItemActivityPhase } from "./app-server-status";
-import { boundedText, objectValue, stringValue, type JsonObject } from "./protocol";
+import { boundedText, stringValue, type JsonObject } from "./protocol";
 import { completedReasoningSummary } from "./reasoning";
 import {
   officialToolResultText,
@@ -16,6 +16,7 @@ import { stableProviderActivityId } from "../provider/activity-lifecycle";
 import type { CodexAppServerOptions } from "./types";
 import type { CodexCommandOutput } from "./app-server-command-output";
 import { CODEX_CONTEXT_COMPACTION_TITLE } from "../provider/context-compaction-activity";
+import { plainObjectOrNull } from "../../shared/plain-object";
 
 export type CodexItemActivity = {
   kind: "command" | "tool" | "system";
@@ -63,14 +64,14 @@ export function handleCodexHook(
   method: "hook/started" | "hook/completed",
   params: JsonObject,
 ): void {
-  const run = objectValue(params.run);
+  const run = plainObjectOrNull(params.run);
   if (!run) return;
   const activityId = boundedText(run.id, 1_000);
   const eventName = boundedText(run.eventName, 120) ?? "lifecycle";
   const phase = codexHookActivityPhase(method, run.status);
   const entries = Array.isArray(run.entries)
     ? run.entries.slice(0, 100).flatMap((entry) =>
-        boundedText(objectValue(entry)?.text, 4_000) ?? [])
+        boundedText(plainObjectOrNull(entry)?.text, 4_000) ?? [])
     : [];
   const detail = [boundedText(run.statusMessage, 4_000), ...entries]
     .filter(Boolean)
@@ -87,7 +88,7 @@ export function handleCodexItem(
   method: "item/started" | "item/completed",
   params: JsonObject,
 ): void {
-  const item = objectValue(params.item);
+  const item = plainObjectOrNull(params.item);
   const activityId = boundedText(item?.id, 1_000);
   if (activityId) host.setLastActivityId(activityId);
   if (item && host.handleSubagentItem(
@@ -203,8 +204,8 @@ export function handleCodexItem(
     if (method === "item/started") {
       rememberItemActivity(state, activityId, { kind: "tool", label });
     }
-    const result = objectValue(item.result);
-    const error = objectValue(item.error);
+    const result = plainObjectOrNull(item.result);
+    const error = plainObjectOrNull(item.error);
     const detail = providerActivityDetailSections({
       output: result?.content,
       error: error?.message,
@@ -320,7 +321,7 @@ function emitItemActivity(
 function codexItemTextContent(value: unknown): string | undefined {
   if (!Array.isArray(value)) return undefined;
   const text = value.flatMap((entry) => {
-    const content = objectValue(entry);
+    const content = plainObjectOrNull(entry);
     if (
       (content?.type === "text" || content?.type === "inputText")
       && typeof content.text === "string"
@@ -333,7 +334,7 @@ function codexItemTextContent(value: unknown): string | undefined {
 function fileChangeDetail(item: JsonObject): string | undefined {
   if (!Array.isArray(item.changes)) return undefined;
   const changes = item.changes.slice(0, 100).flatMap((entry) => {
-    const change = objectValue(entry);
+    const change = plainObjectOrNull(entry);
     const path = boundedText(change?.path, 2_000);
     if (!path) return [];
     const kind = boundedText(change?.kind, 80);

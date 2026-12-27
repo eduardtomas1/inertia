@@ -1,3 +1,5 @@
+import { modalIsOpen } from "./modalIsOpen";
+
 export interface GlobalShortcutActions {
   keybindings: AppKeybindings;
   createConversation: () => void;
@@ -31,7 +33,6 @@ type CurrentActions = { current: GlobalShortcutActions };
 
 const PANE_SELECTOR = ".conversation-pane-workspace, .workspace-body";
 const PRIMARY_PANE_SELECTOR = '.conversation-pane-workspace[data-pane-owner="primary"]';
-const MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], dialog[open]';
 
 function paneOwnPanel(pane: Element): HTMLElement | null {
   return Array.from(pane.querySelectorAll<HTMLElement>(".workspace-panel"))
@@ -120,7 +121,7 @@ export function installWindowCloseShortcut(
     if (!isCloseTabChord(event, platform) || event.defaultPrevented) return;
     if (event.target instanceof Element && event.target.closest(".xterm")) return;
     const ownerDocument = target.document;
-    if (ownerDocument.querySelector(MODAL_SELECTOR)) return;
+    if (modalIsOpen(ownerDocument)) return;
     event.preventDefault();
     event.stopPropagation();
     if (!closeActivePanelSurface(ownerDocument, event.target)) closeWindow();
@@ -142,6 +143,20 @@ export function installGlobalShortcuts(
     /^Key[A-Z]$/u.test(event.code ?? "") ? event.code.slice(3).toLowerCase() : event.key.toLowerCase();
   const handleKeyDown = (event: KeyboardEvent): void => {
     const key = physicalKey(event);
+    const selectProfile = profileShortcutHandler();
+    const profileShortcut = selectProfile ? matchProfileShortcut(event, platform) : null;
+    if (selectProfile && profileShortcut) {
+      const profileDocument = typeof Node !== "undefined" && event.target instanceof Node
+        ? event.target.ownerDocument
+        : typeof document !== "undefined" ? document : null;
+      if (!event.metaKey && typeof Element !== "undefined" && event.target instanceof Element && event.target.closest(".xterm")) return;
+      if (actions.current.suspended || (profileDocument && modalIsOpen(profileDocument))) return;
+      if (!event.repeat && !selectProfile(profileShortcut)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      ownedKeyUps.add(key);
+      return;
+    }
     const primaryModifier = platform === "darwin"
       ? event.metaKey && !event.ctrlKey
       : event.ctrlKey && !event.metaKey;
@@ -155,7 +170,7 @@ export function installGlobalShortcuts(
         ? event.target.ownerDocument
         : typeof document !== "undefined" ? document : null;
       if (event.repeat || actions.current.suspended || !panelDocument) return;
-      if (panelDocument.querySelector(MODAL_SELECTOR)) return;
+      if (modalIsOpen(panelDocument)) return;
       if (!toggleFocusedPanelMaximized(panelDocument, event.target)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -172,7 +187,7 @@ export function installGlobalShortcuts(
         ? event.target.ownerDocument
         : typeof document !== "undefined" ? document : null;
       if (terminalTarget || actions.current.suspended || !closeDocument) return;
-      if (closeDocument.querySelector(MODAL_SELECTOR)) return;
+      if (modalIsOpen(closeDocument)) return;
       if (!closeActivePanelSurface(closeDocument, event.target)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -187,10 +202,8 @@ export function installGlobalShortcuts(
     const ownerDocument = typeof Node !== "undefined" && event.target instanceof Node
       ? event.target.ownerDocument
       : typeof document !== "undefined" ? document : null;
-    const modalOpen = Boolean(ownerDocument?.querySelector(
-      '[role="dialog"][aria-modal="true"]',
-    ));
-    if (shortcut && (event.repeat || actions.current.suspended || modalOpen)) {
+    const blocked = Boolean(ownerDocument && modalIsOpen(ownerDocument));
+    if (shortcut && (event.repeat || actions.current.suspended || blocked)) {
       event.preventDefault();
       event.stopPropagation();
       ownedKeyUps.add(key);
@@ -261,3 +274,4 @@ import {
   OPEN_PANEL_SURFACE_CHOOSER_EVENT,
   TOGGLE_PANEL_MAXIMIZED_EVENT,
 } from "./rightPanelSurfaces";
+import { matchProfileShortcut, profileShortcutHandler } from "./profileShortcuts";

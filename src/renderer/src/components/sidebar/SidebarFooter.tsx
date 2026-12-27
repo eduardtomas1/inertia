@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import clsx from "clsx";
 import { ArrowLeft, Bookmark, Clock, ListTodo, RefreshCw, Settings } from "lucide-react";
 import type { AppSnapshot } from "@shared/contracts";
@@ -17,10 +17,12 @@ import { IconButton } from "../ui";
 import { SidebarHelpButton } from "./SidebarHelpButton";
 import { sidebarTasksLabel } from "./sidebarTaskCount";
 import { SidebarUsageButton } from "./SidebarUsageButton";
+import { lazySurface } from "../lazySurface";
+import { failedControl } from "../surfaceFailure";
 
-const SidebarUpdateControl = lazy(async () => ({
+const SidebarUpdateControl = lazySurface(async () => ({
   default: (await import("./SidebarUpdateControl")).SidebarUpdateControl,
-}));
+}), failedControl("Application updates"));
 
 type FooterDestination = Extract<AppView, "settings" | "tasks" | "schedules" | "library">;
 
@@ -59,6 +61,7 @@ export function SidebarFooter({
   appUpdate,
   updateEverything,
   snapshot,
+  profileRow,
   undoNotice,
   onNavigate,
   onOpenDailyWork,
@@ -73,6 +76,7 @@ export function SidebarFooter({
   appUpdate?: AppUpdateController;
   updateEverything?: UpdateEverythingController;
   snapshot: AppSnapshot | null;
+  profileRow: ReactNode;
   undoNotice: ReactNode;
   onNavigate: (view: AppView) => void;
   onOpenDailyWork: () => void;
@@ -81,6 +85,7 @@ export function SidebarFooter({
 }): React.JSX.Element {
   return (
     <div className="sidebar-footer sidebar-utility-footer">
+      {profileRow}
       {view !== "workspace" && view !== "home" && (
         <IconButton label="Back to workspace" aria-label="Workspace" className="sidebar-destination" onClick={() => onNavigate("workspace")}>
           <ArrowLeft size={16} />

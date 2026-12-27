@@ -1,6 +1,5 @@
 import type {
   AgentActivity,
-  ChangedFile,
   GitStatusSnapshot,
   ProviderInfo,
 } from "../shared/contracts";
@@ -12,6 +11,7 @@ import {
 } from "./providers";
 import { productionProviderCapabilityManifests } from "./provider/capability-manifest";
 import { PROVIDER_MAINTENANCE_RECOVERY_MESSAGE } from "../shared/provider-maintenance";
+import { changedFiles } from "./workspace-git";
 
 function declaredCapabilityContract(
   providerId: ProviderInfo["id"],
@@ -126,20 +126,6 @@ export function providerSnapshot(
       capabilityContract,
     ),
   };
-}
-
-export function changedFiles(status: GitRepositoryStatus): ChangedFile[] {
-  return status.files.map((file) => ({
-    path: file.path,
-    status: file.status,
-    insertions: file.insertions,
-    deletions: file.deletions,
-    untracked: file.status === "untracked",
-    staged: file.staged,
-    unstaged: file.unstaged,
-    indexStatus: file.indexStatus,
-    worktreeStatus: file.worktreeStatus,
-  }));
 }
 
 export function gitStatusSnapshot(

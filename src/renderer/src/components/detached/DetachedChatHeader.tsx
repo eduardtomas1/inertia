@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 import type {
   AppSettings,
   Conversation,
@@ -23,11 +23,14 @@ import { PanelLayoutControls } from "../workspace-header/PanelLayoutControls";
 import { DetachedWindowActions, type DetachedWindowActionsProps } from "./DetachedWindowChrome";
 import { newChatTarget } from "./detachedTargets";
 import type { DetachedHandoff } from "./useDetachedHandoff";
+import { lazySurface } from "../lazySurface";
+import { failedDialog } from "../surfaceFailure";
 
-const RootCommitDialog = lazy(async () => ({
+const RootCommitDialog = lazySurface(async () => ({
   default: (await loadCommitDialog()).RootCommitDialog,
-}));
-const PullRequestDialog = lazy(() => import("../PullRequestDialog"));
+}), failedDialog("The commit review"));
+const PullRequestDialog = lazySurface(() => import("../PullRequestDialog"), failedDialog("The pull request form"));
+const GitHistoryPanel = lazySurface(() => import("../GitHistoryPanel"), failedDialog("Git history"));
 
 const NO_SPLITS: ReadonlySet<string> = new Set();
 const NO_RUNS: readonly WorkspaceRun[] = [];
@@ -77,6 +80,7 @@ export function DetachedChatHeader({
 }: DetachedChatHeaderProps): React.JSX.Element {
   const [commitDialogOpen, setCommitDialogOpen] = useState(false);
   const [pullRequestDialogOpen, setPullRequestDialogOpen] = useState(false);
+  const [gitHistoryOpen, setGitHistoryOpen] = useState(false);
   const { preferredEditor, detectedEditors } = useEditorPreference();
   const controls = <DetachedWindowActions {...windowActions} />;
   const gitStatus = tools.gitStatus;
@@ -138,6 +142,9 @@ export function DetachedChatHeader({
         project={project}
         conversation={conversation}
         details={details}
+        usage={toolScene?.usage.usage ?? null}
+        onOpenUsage={() => layout.openSurface("usage")}
+        contextCompaction={toolScene?.contextCompaction}
         view="workspace"
         sidebarCollapsed={false}
         gitStatus={gitStatus}
@@ -160,6 +167,7 @@ export function DetachedChatHeader({
         onOpenFiles={() => layout.openSurface("files")}
         onOpenChanges={() => layout.openSurface("changes")}
         onOpenInEditor={openCheckoutInEditor}
+        onAddAction={() => handoff.openInMain({ kind: "project-settings" })}
         onRefreshBranches={() => tools.loadBranches()}
         onSwitchBranch={(name, remote) => tools.mutateBranch("git.branch.switch", name, remote)}
         onCreateBranch={(name) => tools.mutateBranch("git.branch.create", name)}
@@ -184,6 +192,7 @@ export function DetachedChatHeader({
         onPull={() => { void mutateRemote("git.pull").catch(() => undefined); }}
         onPush={() => { void mutateRemote("git.push").catch(() => undefined); }}
         onRefreshGitStatus={() => { void tools.loadGit({ scope: "status" }).catch(() => undefined); }}
+        onOpenGitHistory={() => setGitHistoryOpen(true)}
         onRunAction={activity.runProjectAction}
       />
       <PanelLayoutControls
@@ -214,6 +223,19 @@ export function DetachedChatHeader({
             onClose={() => setCommitDialogOpen(false)}
             onError={setActionError}
             onCommit={tools.commit}
+          />
+        </Suspense>
+      )}
+      {gitHistoryOpen && (
+        <Suspense fallback={null}>
+          <GitHistoryPanel
+            open
+            projectId={project.id}
+            conversationId={conversation.id}
+            {...(rootRepository ? { repositoryPath: rootRepository.repositoryPath, authorityRef: rootRepository.authorityRef } : {})}
+            branch={gitStatus?.branch ?? null}
+            run={run}
+            onClose={() => setGitHistoryOpen(false)}
           />
         </Suspense>
       )}

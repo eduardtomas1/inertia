@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   downloadLatestAntigravity,
   downloadLatestGrok,
+  OPENCODE2_PACKAGE,
   parsePiRpcResponses,
   PI_DISCOVERY_ARGUMENTS,
   PI_PACKAGE,
@@ -14,14 +15,17 @@ import {
   requireAntigravityArchiveListing,
   requireAntigravityCliSurface,
   requireGrokCliSurface,
+  requireOpenCode2CliSurface,
   requirePiDiscoverySurface,
   requirePiSessionSurface,
   requirePiVersion,
 } from "./provider-drift-native-clis.mjs";
 import { requireAcpInitializeHandshake } from "./provider-drift-process.mjs";
 import {
+  OPENCODE2_ISOLATION_TIMEOUT_MS,
   openCodeRuntimeTimeoutMs,
   stageKimiTerminalAuthPolicy,
+  stageOpenCode2IsolationProof,
   stageOpenCodeRuntime,
 } from "./provider-drift-staging.mjs";
 import { runBounded } from "./bounded-process-tree.mjs";
@@ -418,6 +422,69 @@ async function main() {
       await requireOwnedRuntime("discover");
       await unlink(sentinel);
       await requireOwnedRuntime("pure");
+    });
+  }
+
+  const openCode2Root = join(options.workspace, "opencode2");
+  let openCode2Version = "";
+  await check("OpenCode 2 latest CLI installs in isolation and exposes version and server help", async () => {
+    await mkdir(openCode2Root, { recursive: true });
+    await writeFile(
+      join(openCode2Root, "package.json"),
+      `${JSON.stringify({ private: true }, null, 2)}\n`,
+      "utf8",
+    );
+    await requireSuccessfulCommand(
+      "npm",
+      [
+        "install",
+        "--package-lock=false",
+        "--no-audit",
+        "--no-fund",
+        "--save-exact",
+        `${OPENCODE2_PACKAGE}@latest`,
+      ],
+      { cwd: openCode2Root, environment, timeoutMs: INSTALL_TIMEOUT_MS },
+    );
+    const published = await packageVersion(openCode2Root, OPENCODE2_PACKAGE);
+    report.latestPackages[OPENCODE2_PACKAGE] = published;
+    const executable = join(openCode2Root, "node_modules", ".bin", "opencode2");
+    openCode2Version = requireOpenCode2CliSurface({
+      versionOutput: await requireSuccessfulCommand(
+        executable,
+        ["--version"],
+        { cwd: openCode2Root, environment },
+      ),
+      serveHelp: await requireSuccessfulCommand(
+        executable,
+        ["serve", "--help"],
+        { cwd: openCode2Root, environment },
+      ),
+      expectedVersion: published,
+    });
+  });
+
+  if (openCode2Version) {
+    await check("OpenCode 2 latest CLI starts a credential-free server and keeps plugins out", async () => {
+      const { proof, runtime } = await stageOpenCode2IsolationProof(
+        join(repositoryRoot, "scripts"),
+        options.workspace,
+      );
+      await requireSuccessfulCommand(
+        process.execPath,
+        [runtime, proof, join(openCode2Root, "node_modules", ".bin", "opencode2"), openCode2Version],
+        {
+          cwd: openCode2Root,
+          environment,
+          onSpawn: ({ pid, processGroupId }) => {
+            if (!Number.isSafeInteger(pid) || pid <= 1
+              || (process.platform !== "win32" && processGroupId !== pid)) {
+              throw new Error("OpenCode 2 runtime ownership admission failed.");
+            }
+          },
+          timeoutMs: OPENCODE2_ISOLATION_TIMEOUT_MS,
+        },
+      );
     });
   }
 

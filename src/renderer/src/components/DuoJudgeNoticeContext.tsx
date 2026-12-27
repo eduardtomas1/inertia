@@ -1,17 +1,12 @@
-import {
-  createContext,
-  lazy,
-  Suspense,
-  useContext,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { createContext, Suspense, useContext } from "react";
 import type { ThreadStatus } from "@shared/contracts";
 import type { DuoJudgeNotices } from "../hooks/useDuoLaunchWatch";
+import { lazySurface } from "./lazySurface";
+import { failedNotice } from "./surfaceFailure";
 
-const DuoJudgeNotice = lazy(async () => ({
+const DuoJudgeNotice = lazySurface(async () => ({
   default: (await import("./DuoJudgeNotice")).DuoJudgeNotice,
-}));
+}), failedNotice("The comparison"));
 
 export const DuoJudgeNoticeContext = createContext<DuoJudgeNotices | null>(null);
 
@@ -29,18 +24,6 @@ export function DuoJudgeNoticeSlot({
   const notices = useDuoJudgeNotices();
   const entry = notices?.comparisonForConversation(conversationId) ?? null;
   const pendingAction = entry ? notices?.pendingAction(entry.launchId) ?? null : null;
-  const focusRegion = useRef<Element | null>(null);
-  useLayoutEffect(() => {
-    const region = focusRegion.current;
-    if (!region || pendingAction) return;
-    focusRegion.current = null;
-    if (document.activeElement && document.activeElement !== document.body) return;
-    (region.querySelector<HTMLElement>(".duo-judge-notice button:not(:disabled)")
-      ?? region.querySelector<HTMLElement>("textarea"))?.focus();
-  });
-  const keepFocus = (): void => {
-    focusRegion.current = document.activeElement?.closest(".composer-region") ?? null;
-  };
   if (
     !notices
     || !entry
@@ -57,11 +40,9 @@ export function DuoJudgeNoticeSlot({
         conversationStatus={conversationStatus}
         pendingAction={pendingAction}
         onRetry={() => {
-          keepFocus();
           void notices.retry(entry.launchId);
         }}
         onCancel={() => {
-          keepFocus();
           void notices.cancel(entry.launchId);
         }}
         onOpenJudge={notices.openJudge}
@@ -70,7 +51,6 @@ export function DuoJudgeNoticeSlot({
           notices.openJudge(judgeConversationId);
         }}
         onDismiss={() => {
-          keepFocus();
           notices.dismissVerdict(entry.launchId, conversationId);
         }}
       />

@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 
 import { createAppFixture, type AppFixture, type RuntimeTestSnapshot } from "./support/app-fixture";
 import { closeElectronAfterTest } from "./support/electron-failure-evidence";
+import { installRuntimeRecoveryConsent } from "./support/runtime-recovery-consent";
+import { statusItem, statusTitle } from "./support/status-surface";
 import {
   declineNativeRecoverySheet,
   LIFECYCLE_PROVIDER_DONE,
@@ -21,6 +23,11 @@ test.afterEach(async () => {
   bodyFailure = undefined;
   if (app) await closeElectronAfterTest(() => app.close(), () => test.info(), failure);
 });
+
+async function annotateRuntime(app: AppFixture, type: string): Promise<void> {
+  const { phase, generation, restartAttempt, lastError } = await app.runtimeSnapshot();
+  test.info().annotations.push({ type, description: JSON.stringify({ phase, generation, restartAttempt, lastError }) });
+}
 
 async function crashRuntime(app: AppFixture): Promise<RuntimeTestSnapshot> {
   return await app.electronApp.evaluate(() => {
@@ -57,11 +64,25 @@ test("restarts a stopped local service from the banner and runs a chat again", {
     await declineNativeRecoverySheet(app);
     const crashes = await crashUntilStopped(app);
     test.info().annotations.push({ type: "crashes-until-stopped", description: String(crashes) });
-    const banner = page.locator(".runtime-connection-banner");
-    await expect(banner).toContainText("The local service stopped.", { timeout: 30_000 });
+    await annotateRuntime(app, "runtime-when-stopped");
+    const banner = statusItem(page, "connection");
+    await expect(statusTitle(banner)).toHaveText("The local service stopped", { timeout: 30_000 });
+    await expect(banner).toHaveAttribute("data-status-tone", "danger");
     await expect(page.locator(".app-shell")).not.toHaveAttribute("data-connection-status", "online");
+    const shownNotices = page.locator('.status-item[data-status-kind="connection"]').filter({ visible: true });
+    await expect(shownNotices).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Status", exact: true })).toHaveCount(1);
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.getByRole("main", { name: "Settings", exact: true })).toBeVisible();
+    await expect(shownNotices).toHaveCount(1);
+    await expect(shownNotices).toContainText("The local service stopped");
+    await page.getByRole("button", { name: "Close settings", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Message composer" })).toBeVisible();
+    await expect(shownNotices).toHaveCount(1);
+    const restoreRecoverySheet = await installRuntimeRecoveryConsent(app.electronApp);
     await banner.getByRole("button", { name: "Restart" }).click();
     await expect(page.locator(".app-shell")).toHaveAttribute("data-connection-status", "online", { timeout: 60_000 });
+    await restoreRecoverySheet();
     await expect(banner).toBeHidden();
     expect((await app.runtimeSnapshot()).phase).toBe("ready");
 
@@ -74,6 +95,7 @@ test("restarts a stopped local service from the banner and runs a chat again", {
     await expect(turn.locator('[data-turn-status="completed"]')).toBeVisible();
   } catch (error) {
     bodyFailure = { error };
+    await annotateRuntime(app, "runtime-at-failure").catch(() => undefined);
     throw error;
   }
 });

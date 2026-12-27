@@ -3,6 +3,11 @@ interface RowPosition {
   top: number;
 }
 
+interface Offset {
+  x: number;
+  y: number;
+}
+
 interface MotionState {
   animations: Map<string, Animation>;
   identities: ReadonlySet<string> | null;
@@ -10,9 +15,12 @@ interface MotionState {
 }
 
 const POSITION_EPSILON = 0.75;
-export const SIDEBAR_INDEX_MOTION_MS = 150;
+export const SIDEBAR_INDEX_MOTION_MS = 200;
 export const SIDEBAR_INDEX_MAX_TRAVEL = 40;
-const SIDEBAR_INDEX_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+export const SIDEBAR_INDEX_ARRIVAL_RISE = 6;
+export const SIDEBAR_INDEX_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+export const SIDEBAR_INDEX_SETTLE_EASING = "cubic-bezier(0.25, 1.3, 0.45, 1)";
+const AT_REST: Offset = { x: 0, y: 0 };
 const stateByContainer = new WeakMap<HTMLElement, MotionState>();
 const ignoreAnimationCancellation = (): void => undefined;
 
@@ -31,6 +39,27 @@ function motionState(container: HTMLElement): MotionState {
   };
   stateByContainer.set(container, created);
   return created;
+}
+
+function containerScale(container: HTMLElement): number {
+  const transform = getComputedStyle(container).transform;
+  return transform && transform !== "none" ? new DOMMatrixReadOnly(transform).a || 1 : 1;
+}
+
+function glideOffset(state: MotionState, identity: string, row: HTMLElement): Offset {
+  if (!state.animations.has(identity)) return AT_REST;
+  const transform = getComputedStyle(row).transform;
+  if (!transform || transform === "none") return AT_REST;
+  const { e: x, f: y } = new DOMMatrixReadOnly(transform);
+  return { x, y };
+}
+
+function entranceOffset(row: HTMLElement, container: HTMLElement): Offset {
+  let item = row;
+  while (item.parentElement && item.parentElement !== container) item = item.parentElement;
+  if (item === row) return AT_REST;
+  const [x = 0, y = 0] = (getComputedStyle(item).translate || "none").split(" ").map((part) => Number.parseFloat(part) || 0);
+  return { x, y };
 }
 
 function clampTravel(delta: number, distance: number): number {
@@ -54,14 +83,19 @@ export function updateSidebarIndexMotion(container: HTMLElement, identities?: Re
     "[data-sidebar-motion-id]",
   )];
   const containerBounds = container.getBoundingClientRect();
+  const scale = containerScale(container);
   const nextPositions = new Map<string, RowPosition>();
+  const glides = new Map<string, Offset>();
   for (const row of rows) {
     const identity = row.dataset.sidebarMotionId;
     if (!identity) continue;
     const bounds = row.getBoundingClientRect();
+    const glide = glideOffset(state, identity, row);
+    const entrance = entranceOffset(row, container);
+    glides.set(identity, glide);
     nextPositions.set(identity, {
-      left: bounds.left - containerBounds.left,
-      top: bounds.top - containerBounds.top,
+      left: (bounds.left - containerBounds.left) / scale - glide.x - entrance.x,
+      top: (bounds.top - containerBounds.top) / scale - glide.y - entrance.y,
     });
   }
   const shell = container.closest<HTMLElement>(".app-shell");
@@ -76,19 +110,23 @@ export function updateSidebarIndexMotion(container: HTMLElement, identities?: Re
       const previous = state.positions.get(identity);
       const next = nextPositions.get(identity);
       if (!previous && next && identities && state.identities && !state.identities.has(identity)) {
-        track(state, identity, row.animate([{ opacity: 0 }, { opacity: 1 }], {
+        track(state, identity, row.animate([
+          { opacity: 0, transform: `translate(0, ${SIDEBAR_INDEX_ARRIVAL_RISE}px)` },
+          { opacity: 1, transform: "translate(0, 0)" },
+        ], {
           duration: SIDEBAR_INDEX_MOTION_MS,
-          easing: SIDEBAR_INDEX_EASING,
+          easing: SIDEBAR_INDEX_SETTLE_EASING,
         }));
         continue;
       }
       if (!previous || !next) continue;
-      const deltaX = previous.left - next.left;
-      const deltaY = previous.top - next.top;
       if (
-        Math.abs(deltaX) < POSITION_EPSILON
-        && Math.abs(deltaY) < POSITION_EPSILON
+        Math.abs(previous.left - next.left) < POSITION_EPSILON
+        && Math.abs(previous.top - next.top) < POSITION_EPSILON
       ) continue;
+      const glide = glides.get(identity) ?? AT_REST;
+      const deltaX = previous.left + glide.x - next.left;
+      const deltaY = previous.top + glide.y - next.top;
       const previousAnimation = state.animations.get(identity);
       if (previousAnimation) cancelAnimation(previousAnimation);
       const distance = Math.hypot(deltaX, deltaY);
@@ -101,7 +139,7 @@ export function updateSidebarIndexMotion(container: HTMLElement, identities?: Re
         { opacity: 1, transform: "translate(0, 0)" },
       ], {
         duration: SIDEBAR_INDEX_MOTION_MS,
-        easing: SIDEBAR_INDEX_EASING,
+        easing: SIDEBAR_INDEX_SETTLE_EASING,
       }));
     }
   }

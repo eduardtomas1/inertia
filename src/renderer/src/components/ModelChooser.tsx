@@ -1,21 +1,33 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { useLoadedSurface } from "../hooks/useLoadedSurface";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { createSurfaceLoader } from "../utils/surfaceLoader";
 import { outsidePointerShouldRestoreFocus } from "../utils/dismissibleMenu";
 import { SelectedModelChip } from "./SelectedModelChip";
-import type { ModelChooserProps } from "./ModelChooserLoaded";
+import { SurfaceFailureDialog, type SurfaceFailure } from "./surfaceFailure";
+import type { ModelChooser as LoadedModelChooser, ModelChooserProps } from "./ModelChooserLoaded";
 
 const loadModelChooser = createSurfaceLoader(async () => ({
   default: (await import("./ModelChooserLoaded")).ModelChooser,
 }));
+
+const chooserFailed: SurfaceFailure<ComponentProps<typeof LoadedModelChooser>> = ({ setOpen, onOpenChange }, retry) => (
+  <SurfaceFailureDialog
+    name="The model list"
+    onRetry={retry}
+    onClose={() => {
+      setOpen(false);
+      onOpenChange?.(false);
+    }}
+  />
+);
 
 export function ModelChooser(props: ModelChooserProps): React.JSX.Element {
   const { onOpenChange, disabled, closeSignal } = props;
   const [activated, setActivated] = useState(false);
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
-  const Loaded = useLoadedSurface(loadModelChooser, activated);
+  const Loaded = useLoadedSurface(loadModelChooser, open, chooserFailed);
   const pending = open && !Loaded;
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();

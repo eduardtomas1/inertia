@@ -14,7 +14,7 @@ import {
   expectGlassLayer,
   expectHoverBackground,
   expectLongestChipsFoldAtLarge,
-  expectRoundSendLiftsOnHover,
+  expectRoundSendHover,
   expectSettingChips,
   expectRestingComposerAnatomy,
   expectSolidComposerSurface,
@@ -25,6 +25,7 @@ import {
   recycleRuntimeAndWait,
   seedLongestComposerLabels,
 } from "./support/composer-responsive";
+import { seedContextUsage } from "./support/context-usage";
 let app!: AppFixture;
 let electronApp!: AppFixture["electronApp"];
 let page!: AppFixture["page"];
@@ -51,6 +52,7 @@ test.beforeAll(async () => {
   runtimeSnapshot = app.runtimeSnapshot;
   resizeWindow = app.resizeWindow;
   expectNoViewportOverflow = app.expectNoViewportOverflow;
+  seedContextUsage(testDirectory, workspaceDirectory);
 });
 
 test.afterAll(async () => {
@@ -240,15 +242,13 @@ test("keeps the composer as one cohesive dock across themes and responsive split
         shellOrder: [...(element.parentElement?.children ?? [])].map((child) =>
           child === element
             ? "dock"
-            : child.classList.contains("chat-goal-control")
-              ? "goal"
+            : child.classList.contains("status-surface")
+              ? "status"
               : "unexpected"),
         readinessOutside: document.querySelectorAll(
           ".composer-shell > .provider-readiness",
         ).length,
-        permanentFooter: document.querySelectorAll(
-          ".composer-footer, .composer-note",
-        ).length,
+        permanentFooter: document.querySelectorAll(".composer-note").length,
         detachedUsage: document.querySelectorAll(
           ".composer-shell > [data-composer-control='usage']",
         ).length,
@@ -287,7 +287,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     expect(wideGeometry.surfaceImage).toBe("none");
     await expectSolidComposerSurface(dock);
     expect(wideGeometry.inputBackground).toBe("rgba(0, 0, 0, 0)");
-    expect(wideGeometry.shellOrder).toEqual(["dock"]);
+    expect(wideGeometry.shellOrder).toEqual(["status", "dock"]);
     expect(wideGeometry.readinessOutside).toBe(0);
     expect(wideGeometry.permanentFooter).toBe(0);
     expect(wideGeometry.detachedUsage).toBe(0);
@@ -472,7 +472,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     )).toHaveCount(0);
     await textbox.fill("Summarize the attached document.");
     await expect(dock.getByRole("button", { name: "Send message" })).toBeEnabled();
-    await expectRoundSendLiftsOnHover(page, dock.getByRole("button", { name: "Send message" }));
+    await expectRoundSendHover(page, dock.getByRole("button", { name: "Send message" }));
     await textbox.fill("");
     await expectComposerEndsAtDock(dock);
     const attachmentGeometry = await attachmentList.evaluate((list) => {
@@ -566,9 +566,9 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     await splitDock.evaluate((element) => { element.style.maxWidth = "280px"; });
     await expect(splitDock.getByRole("button", { name: "More composer options" })).toBeHidden();
     await expect(splitDock.getByRole("group", { name: "Composer settings" })).toBeHidden();
-    expect(await splitDock.getByRole("textbox", { name: "Message" }).evaluate(
-      (element) => getComputedStyle(element).overflowY,
-    )).toBe("hidden");
+    await expect.poll(() => splitDock.getByRole("textbox", { name: "Message" }).evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    )).toBeLessThanOrEqual(1);
     const splitAccess = splitDock.getByRole("group", { name: "Run settings", exact: true })
       .getByRole("button", { name: /^Choose project access/u });
     await splitAccess.focus();

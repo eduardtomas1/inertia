@@ -8,6 +8,7 @@ import { cursorSdkStartSchema } from "../../node/cursor-sdk-protocol";
 import { CursorSdkSession, executeCursorSdkRun, resumeCursorSdkAgent } from "./cursor-sdk-session";
 import { loadCursorSdk, verifyCursorSdkPlatform } from "./cursor-sdk-loader";
 import { openCursorSdkStore, prepareCursorSdkAgentStore } from "./cursor-sdk-store";
+import { CURSOR_SDK_VERSION } from "../../shared/cursor-sdk-auth";
 
 let session: CursorSdkSession | undefined;
 let used = false;
@@ -22,7 +23,7 @@ async function handle(method: string, params: unknown): Promise<unknown> {
   if (method === "hello") {
     const [major, minor] = process.versions.node.split(".").map(Number);
     if (process.versions.electron || major !== 22 || minor! < 13) throw new Error("Unsupported Node runtime.");
-    return { version: "1.5.7", node: process.versions.node };
+    return { version: CURSOR_SDK_VERSION, node: process.versions.node };
   }
   if (method === "cancel") { controller.abort(); await session?.cancel(); return null; }
   if (method === "steer") {
@@ -59,7 +60,7 @@ async function handle(method: string, params: unknown): Promise<unknown> {
     try {
       const store = await openCursorSdkStore(directory, workspace);
       await store.dispose();
-      return { sdkVersion: "1.5.7", nativeStore: true, storeKind: "inertia-journal-v1" };
+      return { sdkVersion: CURSOR_SDK_VERSION, nativeStore: true, storeKind: "inertia-journal-v1" };
     } finally { await rm(directory, { recursive: true, force: true }); }
   }
   if (method !== "start") throw new Error("Unknown operation.");

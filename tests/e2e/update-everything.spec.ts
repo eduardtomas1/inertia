@@ -242,11 +242,11 @@ test("updates Codex, interrupts the running chat and continues it on the same th
     await capture(page, "updating-strip");
     await writeFile(fake.brewGatePath, "release\n", "utf8");
 
-    await expect(page.getByText(`Updated to ${latestVersion}`, { exact: true })).toBeVisible();
     const continued = turnRow(page, continuation);
     await expect(page.getByRole("button", { name: `Codex updated to ${latestVersion}`, exact: true })).toBeVisible();
     await capture(page, "updated-strip", undefined, "allow");
     await expect(continued.getByText(continuedAnswer, { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(`Updated to ${latestVersion}`, { exact: true })).toBeVisible();
     await expect(updateControl(page)).not.toHaveAttribute("aria-label", "Update details");
     if (evidenceDirectory) await page.waitForTimeout(1_200);
     await stopFrames();

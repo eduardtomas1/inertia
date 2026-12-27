@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useEffect,
   useId,
@@ -50,6 +49,8 @@ import {
   nextSidebarNavigationIndex,
   type SidebarNavigationKey,
 } from "../utils/sidebarModel";
+import { lazySurface } from "./lazySurface";
+import { failedMenuItem, failedNotice } from "./surfaceFailure";
 
 export type { WorkspacePanelTab } from "./workspacePanelTypes";
 
@@ -116,12 +117,12 @@ const TAB_KEYSHORTCUTS_WITH_MOVE = [
 const NO_HIDDEN_SURFACES: readonly WorkspacePanelTab[] = [];
 
 const loadWorkspacePanelLauncher = () => import("./WorkspacePanelLauncher");
-const RightPanelLauncher = lazy(async () => ({
+const RightPanelLauncher = lazySurface(async () => ({
   default: (await loadWorkspacePanelLauncher()).RightPanelLauncher,
-}));
-const AddSurfaceMenuItems = lazy(async () => ({
+}), failedNotice("The panel list"));
+const AddSurfaceMenuItems = lazySurface(async () => ({
   default: (await loadWorkspacePanelLauncher()).AddSurfaceMenuItems,
-}));
+}), failedMenuItem("The panel list"));
 
 function surfaceActions(
   unavailable: Partial<Record<WorkspacePanelTab, string>>,

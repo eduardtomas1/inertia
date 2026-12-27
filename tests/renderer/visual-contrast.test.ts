@@ -255,6 +255,16 @@ describe("visual contrast system", () => {
       .toBeGreaterThanOrEqual(3);
   });
 
+  it.each(themeCases)("keeps the %s %s tint readable on the name of the group that holds the open chat", (colorTheme, theme) => {
+    const tokens = themeTokens(theme, colorTheme);
+    const surface = tokens.get("surface")!;
+    const weight = /--sidebar-row-hover: color-mix\(in srgb, var\(--text\) (?<weight>\d+)%/u
+      .exec(cssBlock(theme === "dark" ? ':root[data-theme="dark"]' : ":root"))!.groups!.weight!;
+    for (const background of [surface, blend(tokens.get("text")!, surface, Number(weight) / 100)]) {
+      expect(contrast(blend(tokens.get("accent")!, tokens.get("text")!, 0.8), background)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it.each(["light", "dark"] as const)(
     "keeps %s primary, secondary, metadata, and semantic text readable",
     (theme) => {
@@ -529,6 +539,7 @@ describe("chat details text contrast", () => {
 const composerCascadeCss = [
   "../../src/renderer/src/styles.css",
   "../../src/renderer/src/components/composer/ComposerSurface.css",
+  "../../src/renderer/src/components/composer/SendButton.css",
   "../../src/renderer/src/components/composer/ComposerSendActions.css",
 ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"))
   .join("\n")
@@ -574,12 +585,12 @@ describe("composer primary action contrast", () => {
   const { document } = cascadeWindow;
   document.body.innerHTML = [
     '<div class="composer-shell"><div class="composer"><div class="composer-toolbar">',
-    '<div class="composer-input-actions" role="group">',
-    '<button type="button" class="icon-button send-button" data-role="primary"></button>',
-    "</div>",
     '<div class="composer-primary-rail"><div class="composer-attach-actions" role="group">',
     '<button type="button" class="icon-button" data-role="attach"></button>',
-    "</div></div></div></div></div>",
+    "</div></div>",
+    '<div class="composer-input-actions" role="group">',
+    '<button type="button" class="icon-button send-button" data-role="primary"></button>',
+    "</div></div></div></div>",
   ].join("");
   const attach = document.querySelector('[data-role="attach"]')!;
   const primary = document.querySelector('[data-role="primary"]')!;
@@ -675,7 +686,7 @@ describe("composer primary action contrast", () => {
   );
 
   it.each(themeCases)("draws the %s %s selected project swatch ring at 3:1 or more", (colorTheme, theme) => {
-    const controls = readFileSync(new URL("../../src/renderer/src/components/ProjectAppearanceControls.css", import.meta.url), "utf8");
+    const controls = readFileSync(new URL("../../src/renderer/src/components/ColorSwatchGroup.css", import.meta.url), "utf8");
     const ring = /\.project-swatch\[aria-checked="true"\] \{ box-shadow: 0 0 0 2px var\(--(?<token>[\w-]+)\); \}/u.exec(controls)?.groups?.token;
     expect(ring, "selected swatch ring token").toBeDefined();
     const tokens = themeTokens(theme, colorTheme);
@@ -686,7 +697,7 @@ describe("composer primary action contrast", () => {
   });
 });
 
-const crownCss = readFileSync(new URL("../../src/renderer/src/components/composer/ComposerSendActions.css", import.meta.url), "utf8")
+const crownCss = readFileSync(new URL("../../src/renderer/src/components/composer/SendButton.css", import.meta.url), "utf8")
   .replace(/\r\n?/gu, "\n");
 const CROWN_GLYPH_SAFETY_RADIUS = 11;
 const CROWN_PRESS_DISPLACEMENT = 1;
@@ -821,5 +832,61 @@ describe("composer send crown contrast", () => {
     expect(hexToOklch(stop).c, `${colorTheme} ${theme} neutral stop`).toBeLessThan(0.03);
     const core = crownEndpoints(declarations, hexToOklch(tokens.get("accent")!))[0]!;
     expect(core.c, `${colorTheme} ${theme} coloured send core`).toBeGreaterThanOrEqual(0.1);
+  });
+});
+
+describe("composer control contrast", () => {
+  const controlWindow = new Window();
+  afterAll(async () => {
+    await controlWindow.happyDOM.close();
+  });
+  const controlCascade = createCascade([
+    "../../src/renderer/src/styles.css",
+    "../../src/renderer/src/components/composer/ComposerSurface.css",
+    "../../src/renderer/src/components/composer/ComposerContextStrip.css",
+  ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n").replace(/\r\n?/gu, "\n"));
+  controlWindow.document.body.innerHTML = [
+    '<div class="composer-shell">',
+    '<section class="composer" data-disabled="false">',
+    '<div class="composer-toolbar" role="group">',
+    '<div class="composer-primary-rail"><div class="composer-options">',
+    '<span class="model-chooser-anchor"><button type="button" class="selected-model-chip" data-ink="model"></button></span>',
+    '<span class="composer-setting-family"><button type="button" class="composer-chip" aria-haspopup="menu" data-ink="setting"></button></span>',
+    "</div></div>",
+    '<div class="composer-context-strip" role="group">',
+    '<div class="composer-setting-family composer-run-settings"><button type="button" class="composer-chip" aria-haspopup="menu" data-ink="run setting"></button></div>',
+    '<div class="composer-checkout-context"><button type="button" class="composer-chip" data-ink="checkout"></button></div>',
+    "</div>",
+    "</div></section></div>",
+  ].join("");
+  const inks = [...controlWindow.document.querySelectorAll("[data-ink]")].map((element) => {
+    let color: string | undefined;
+    let alpha = 1;
+    for (let current: typeof element | null = element; current; current = current.parentElement) {
+      const declared = controlCascade(current, ["color"], false);
+      if (declared !== "inherit") color ??= declared;
+      alpha *= Number.parseFloat(controlCascade(current, ["opacity"], false) ?? "1");
+    }
+    return { name: element.getAttribute("data-ink")!, color, alpha };
+  });
+
+  it("draws the model chips in the softened text and the chips under the box in the muted ink, all at full strength at rest", () => {
+    const softened = "color-mix(in srgb, var(--text) 80%, transparent)";
+    expect(inks).toEqual([
+      { name: "model", color: softened, alpha: 1 },
+      { name: "setting", color: softened, alpha: 1 },
+      { name: "run setting", color: "var(--text-muted)", alpha: 1 },
+      { name: "checkout", color: "var(--text-muted)", alpha: 1 },
+    ]);
+  });
+
+  it.each(themeCases)("keeps the %s %s composer chips at 4.5:1", (colorTheme, theme) => {
+    const tokens = themeTokens(theme, colorTheme);
+    for (const [backgroundName, background] of paintedBackgrounds(tokens)) {
+      for (const { name, color } of inks) {
+        const ink = color === "var(--text-muted)" ? tokens.get("text-muted")! : blend(tokens.get("text")!, background, 0.8);
+        expect(contrast(ink, background), `${colorTheme} ${theme} ${name} on ${backgroundName}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

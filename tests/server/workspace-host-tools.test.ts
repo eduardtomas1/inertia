@@ -754,7 +754,11 @@ describe("inertia_list_tasks", () => {
     await mkdir(otherRoot);
     const otherProject = env.store.createProject("Other", otherRoot);
     const otherChat = env.store.createConversation(otherProject.id, "Elsewhere");
-    const create = (title: string, extra: Json = {}) => env.store.todos.create({ id: randomUUID(), title, ...extra });
+    let created = 0;
+    const create = (title: string, extra: Json = {}) => {
+      created += 1;
+      return env.store.todos.create({ id: `00000000-0000-4000-8000-${String(created).padStart(12, "0")}`, title, ...extra });
+    };
     const unlinked = create("Unlinked", { note: `${"n".repeat(1_500)} ${GITHUB_TOKEN}` });
     const linked = env.store.todos.link(
       create("Linked here", { priority: "high", dueDate: "2026-11-01" }).id,

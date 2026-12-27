@@ -34,6 +34,7 @@ export const SUBAGENT_WITHHELD_TOOL_NAMES: readonly string[] = Object.freeze([
   "inertia_create_conversation",
   "inertia_fork_conversation",
   "inertia_merge_back_fork",
+  "inertia_group_conversation",
   "inertia_schedule_task",
   "inertia_run_scheduled_task_now",
   "inertia_delete_scheduled_task",

@@ -6,6 +6,7 @@ import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { mascotChatsProviderFixture } from "./support/mascot-chats-provider-fixture";
 import { focusAppWindow } from "./support/window-focus";
+import { approvalStatus, decideApproval } from "./support/status-surface";
 
 const TITLES = {
   A: "Refactor the desktop mascot status feed so several running agents can be followed at a glance",
@@ -122,9 +123,14 @@ test("mascot follows three provider chats by priority, lists the others and spea
     await capture(app, overlay, "question-shown-approval-listed", info);
 
     await select("A");
-    const composer = app.page.getByRole("region", { name: "Message composer" });
-    await composer.getByRole("radio", { name: /Keep finished chats visible/u }).click();
-    await composer.getByRole("button", { name: "Submit", exact: true }).click();
+    const status = app.page.getByRole("region", { name: "Status", exact: true });
+    const answer = status.getByRole("radio", { name: /Keep finished chats visible/u });
+    await expect(answer).toBeEnabled();
+    await answer.focus();
+    await app.page.keyboard.press("1");
+    await expect(answer).toBeChecked();
+    await app.page.keyboard.press("ControlOrMeta+Enter");
+    await expect.poll(() => app.page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Message");
     await expect(title).toHaveText(TITLES.B);
     await expect(mascot).toHaveAttribute("data-phase", "waiting-for-approval");
     await expect(message).toHaveText("Run rm -rf node_modules/.vite && npm ci? — Clear the Vite cache and reinstall dependencies, because the failure only appears with a stale optimized dependency bundle.");
@@ -134,8 +140,8 @@ test("mascot follows three provider chats by priority, lists the others and spea
 
     await overlay.getByRole("button", { name: /Review approval/u }).click();
     await expect(app.page.getByRole("heading", { name: TITLES.B, level: 1 })).toBeVisible();
-    const approval = app.page.getByRole("group", { name: "Approve command" });
-    await approval.getByRole("button", { name: "Approve once", exact: true }).click();
+    const approval = approvalStatus(app.page);
+    await decideApproval(approval, "approve");
     await expect(approval).toHaveCount(0);
     await select("C");
     await gate("B-3");

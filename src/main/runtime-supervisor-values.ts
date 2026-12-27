@@ -10,9 +10,29 @@ export function postRuntimeWorkerCommand(child: UtilityProcess, message: Runtime
   catch (error) { return publicProcessError(error, "The runtime process could not receive a lifecycle message."); }
 }
 
-export function clearSupervisorTimer(timer: ReturnType<typeof setTimeout> | null, clear: typeof clearTimeout): null {
-  if (timer) clear(timer);
-  return null;
+export class SupervisorTimer {
+  private handle: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly setTimer: typeof setTimeout,
+    private readonly clearTimer: typeof clearTimeout,
+  ) {}
+
+  get scheduled(): boolean { return this.handle !== null; }
+
+  schedule(expired: () => void, delayMs: number): void {
+    this.clear();
+    this.handle = this.setTimer(() => {
+      this.handle = null;
+      expired();
+    }, delayMs);
+  }
+
+  clear(): void {
+    if (this.handle === null) return;
+    this.clearTimer(this.handle);
+    this.handle = null;
+  }
 }
 
 const INITIAL_RESTART_DELAY_MS = 500;

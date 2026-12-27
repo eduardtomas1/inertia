@@ -154,8 +154,6 @@ async function sendTurn(mode: "Build" | "Plan", text: string, expectedModes: str
   const page = app.page;
   const composer = page.getByRole("region", { name: "Message composer" });
   const modeButton = composer.getByRole("button", { name: /^Choose work mode/u });
-  // With Workspace tools open the composer folds its mode control into
-  // "More composer options"; close the panel while choosing the mode.
   await closeWorkspaceTools(page);
   await expect(modeButton).toBeEnabled({ timeout: 30_000 });
   if (!(await modeButton.getAttribute("aria-label"))?.includes(`Current mode: ${mode}`)) {

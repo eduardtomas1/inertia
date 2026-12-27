@@ -1,16 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { SETTINGS_SECTIONS } from "../../src/renderer/src/components/settingsSections";
 import { SETTINGS_SECTION_ROWS } from "../../src/renderer/src/components/settingsRows";
+import type { SettingsSummaryContext } from "../../src/renderer/src/components/settings/settingsSummaries";
 import { legacySettingsTarget, parseSettingsTarget } from "../../src/renderer/src/lib/settingsTarget";
 import { SETTINGS_SECTION_IDS } from "../../src/shared/settings-sections";
 import { defaultSettings, type Conversation, type Project } from "../../src/shared/contracts";
 import { emptyMascotStatus } from "../../src/shared/mascot";
 import { defaultProjectPreferences } from "../../src/shared/project-preferences";
 import { conversation } from "./composer-fixtures";
-import { settingsProvider, settingsViewProps } from "./settings-view-fixtures";
+import { RoutedSettingsView, settingsCategoryRow, settingsProvider, settingsViewProps } from "./settings-view-fixtures";
 import { archivedChatsProps } from "./archived-chats-fixtures";
 
 const themeLibraryRenders = vi.hoisted(() => ({ count: 0 }));
@@ -123,6 +123,24 @@ describe("Settings section registry", () => {
     }
   });
 
+  it("gives every section a summary that states a value even before anything is set up or loaded", () => {
+    const nothingYet = {
+      settings: defaultSettings,
+      providers: [],
+      backendProfiles: [],
+      backendDefaults: [],
+      projects: [],
+      regularProjects: [],
+      conversations: [],
+      appUpdateStatus: null,
+      privateConnect: { state: null, error: null },
+    } as unknown as SettingsSummaryContext;
+    for (const section of SETTINGS_SECTIONS) {
+      expect(section.summary, section.id).toBeTypeOf("function");
+      expect(section.summary(nothingYet).trim(), section.id).not.toBe("");
+    }
+  });
+
   it.each([
     "general", "snapshots", "providers", "backends", "connections", "discord", "diagnostics", "source", "keybindings", "support", "archive",
   ] as const)("maps the old %s section to an existing section and row", (legacy) => {
@@ -163,7 +181,7 @@ describe("Settings row metadata coverage", () => {
     const rendered = new Map<string, Set<string>>();
     const mislabelled: string[] = [];
     for (const target of views) {
-      render(<SettingsView {...settingsViewProps({
+      render(<RoutedSettingsView {...settingsViewProps({
         target,
         onReportCommand: vi.fn(async () => ({ type: "request.ok" as const, requestId: "coverage" })),
         settings: { ...defaultSettings, completionSound: { ...defaultSettings.completionSound, enabled: true } },
@@ -197,34 +215,33 @@ describe("Settings anchors", () => {
   it("scrolls to the anchored row and focuses its control", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
-    const view = render(<SettingsView {...settingsViewProps({ target: { section: "chats", anchor: "terminal-font-size" } })} />);
+    const view = render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats", anchor: "terminal-font-size" } })} />);
     await waitFor(() => expect(screen.getByRole("slider", { name: "Terminal font size" })).toHaveFocus());
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
 
-    view.rerender(<SettingsView {...settingsViewProps({ target: { section: "appearance", anchor: "interface-scale" } })} />);
+    view.rerender(<RoutedSettingsView {...settingsViewProps({ target: { section: "appearance", anchor: "interface-scale" } })} />);
     await waitFor(() => expect(within(screen.getByRole("radiogroup", { name: "Interface scale" })).getByRole("radio", { name: "Default" })).toHaveFocus());
 
-    view.rerender(<SettingsView {...settingsViewProps({ target: { section: "chats", anchor: "ignore-whitespace" } })} />);
+    view.rerender(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats", anchor: "ignore-whitespace" } })} />);
     await waitFor(() => expect(screen.getByRole("switch", { name: "Ignore whitespace" })).toHaveFocus());
   });
 
   it("focuses a row without controls and leaves its look unchanged", async () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "keyboard", anchor: "open-settings" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "keyboard", anchor: "open-settings" } })} />);
     await waitFor(() => expect(document.querySelector<HTMLElement>('[data-setting-id="open-settings"]')).toHaveFocus());
     const row = document.querySelector<HTMLElement>('[data-setting-id="open-settings"]')!;
     expect(row).toHaveAttribute("tabindex", "-1");
     expect(row.className).toBe("setting-row");
   });
 
-  it("keeps focus on a control after the current section is chosen again and a snapshot arrives", async () => {
-    const target = { section: "chats" as const };
-    const view = render(<SettingsView {...settingsViewProps({ target })} />);
-    const navigation = screen.getByRole("button", { name: "Chats" });
-    navigation.focus();
-    fireEvent.click(navigation);
-    const wrap = screen.getByRole("switch", { name: "Wrap long diff lines" });
+  it("keeps focus on a control when a snapshot arrives after the category is opened from the list", async () => {
+    const view = render(<RoutedSettingsView {...settingsViewProps()} />);
+    const category = settingsCategoryRow("Chats");
+    category.focus();
+    fireEvent.click(category);
+    const wrap = await screen.findByRole("switch", { name: "Wrap long diff lines" });
     wrap.focus();
-    view.rerender(<SettingsView {...settingsViewProps({ target, settings: { ...defaultSettings, wrapDiffs: false } })} />);
+    view.rerender(<RoutedSettingsView {...settingsViewProps({ settings: { ...defaultSettings, wrapDiffs: false } })} />);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(wrap).toHaveFocus();
   });
@@ -239,7 +256,7 @@ describe("Settings anchors", () => {
       return this.localName === "summary" && !this.hasAttribute("tabindex") ? 0 : tabIndex.get!.call(this);
     });
     try {
-      render(<SettingsView {...settingsViewProps({
+      render(<RoutedSettingsView {...settingsViewProps({
         target: { section: "help", anchor: "diagnostics-incidents", selection: { incidentId: "11111111-1111-4111-8111-111111111111" } },
       })} />);
       await waitFor(() => expect(screen.getByRole("button", { name: "Show all" })).toHaveFocus());
@@ -254,7 +271,7 @@ describe("Settings anchors", () => {
     style.textContent = "[data-setting-id=\"terminal-font-size\"] input { display: none; }";
     document.head.append(style);
     try {
-      render(<SettingsView {...settingsViewProps({ target: { section: "chats", anchor: "terminal-font-size" } })} />);
+      render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats", anchor: "terminal-font-size" } })} />);
       await waitFor(() => expect(document.querySelector('[data-setting-id="terminal-font-size"]')).toHaveFocus());
     } finally {
       style.remove();
@@ -273,7 +290,7 @@ describe("Settings anchors", () => {
           : bridge[key],
       }),
     });
-    render(<SettingsView {...settingsViewProps({ target: { section: "devices", anchor: "private-connect" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "devices", anchor: "private-connect" } })} />);
     const row = (): HTMLElement => document.querySelector<HTMLElement>('[data-setting-id="private-connect"]')!;
     await waitFor(() => expect(row()).toHaveFocus());
     await act(async () => { resolveState(privateConnectState); });
@@ -292,18 +309,18 @@ describe("Settings anchors", () => {
           : bridge[key],
       }),
     });
-    render(<SettingsView {...settingsViewProps({ target: { section: "devices", anchor: "private-connect" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "devices", anchor: "private-connect" } })} />);
     await waitFor(() => expect(document.querySelector('[data-setting-id="private-connect"]')).toHaveFocus());
-    const navigation = screen.getByRole("button", { name: "Data" });
-    navigation.focus();
+    const back = screen.getByRole("button", { name: "Back to Settings" });
+    back.focus();
     await act(async () => { resolveState(privateConnectState); });
     expect(await screen.findByRole("button", { name: "Disable" })).not.toHaveFocus();
-    expect(navigation).toHaveFocus();
+    expect(back).toHaveFocus();
   });
 
   it("lands on a plain line in Provider updates when the provider has no update status", async () => {
     installFullBridge();
-    render(<SettingsView {...settingsViewProps({
+    render(<RoutedSettingsView {...settingsViewProps({
       target: { section: "agents", anchor: "provider-updates" },
       providers: [settingsProvider("codex", "Codex")],
     })} />);
@@ -317,7 +334,7 @@ describe("Settings anchors", () => {
     style.textContent = "[data-setting-id=\"terminal-font-size\"] { display: none; }";
     document.head.append(style);
     try {
-      render(<SettingsView {...settingsViewProps({ target: { section: "chats", anchor: "terminal-font-size" } })} />);
+      render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats", anchor: "terminal-font-size" } })} />);
       await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toHaveFocus());
     } finally {
       style.remove();
@@ -327,7 +344,7 @@ describe("Settings anchors", () => {
   it("focuses the row itself when its control refuses focus", async () => {
     const focus = vi.spyOn(HTMLInputElement.prototype, "focus").mockImplementation(() => undefined);
     try {
-      render(<SettingsView {...settingsViewProps({ target: { section: "chats", anchor: "terminal-font-size" } })} />);
+      render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats", anchor: "terminal-font-size" } })} />);
       await waitFor(() => expect(document.querySelector('[data-setting-id="terminal-font-size"]')).toHaveFocus());
       expect(focus).toHaveBeenCalled();
     } finally {
@@ -336,7 +353,7 @@ describe("Settings anchors", () => {
   });
 
   it("falls back to the section title for an unknown anchor", async () => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "chats", anchor: "missing-row" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "chats", anchor: "missing-row" } })} />);
     await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Chats" })).toHaveFocus());
   });
 });
@@ -345,23 +362,24 @@ describe("Settings render stability", () => {
   it("does not re-render the open section for equal snapshots or unrelated conversation updates", () => {
     const shells = [conversation("11111111-1111-4111-8111-111111111111"), conversation("22222222-2222-4222-8222-222222222222")];
     const props = (conversations: Conversation[], settings = { ...defaultSettings }) => settingsViewProps({
+      target: { section: "appearance" },
       settings,
       providers: [],
       conversations: conversations.filter(({ archivedAt }) => archivedAt === null),
       maintenanceStatuses: new Map(),
       maintenanceOperations: new Map(),
     });
-    const view = render(<SettingsView {...props(shells)} />);
+    const view = render(<RoutedSettingsView {...props(shells)} />);
     expect(themeLibraryRenders.count).toBe(1);
 
-    view.rerender(<SettingsView {...props(shells.map((shell) => ({ ...shell })))} />);
-    view.rerender(<SettingsView {...props(shells.map((shell) => ({ ...shell })))} />);
+    view.rerender(<RoutedSettingsView {...props(shells.map((shell) => ({ ...shell })))} />);
+    view.rerender(<RoutedSettingsView {...props(shells.map((shell) => ({ ...shell })))} />);
     expect(themeLibraryRenders.count).toBe(1);
 
-    view.rerender(<SettingsView {...props([{ ...shells[0]!, status: "running", updatedAt: "2030-01-01T00:00:00.000Z" }, shells[1]!])} />);
+    view.rerender(<RoutedSettingsView {...props([{ ...shells[0]!, status: "running", updatedAt: "2030-01-01T00:00:00.000Z" }, shells[1]!])} />);
     expect(themeLibraryRenders.count).toBe(1);
 
-    view.rerender(<SettingsView {...props(shells, { ...defaultSettings, theme: "dark" })} />);
+    view.rerender(<RoutedSettingsView {...props(shells, { ...defaultSettings, theme: "dark" })} />);
     expect(themeLibraryRenders.count).toBe(2);
   });
 });

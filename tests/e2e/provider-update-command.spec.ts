@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const codexAppServerSource = `
 if (process.argv[2] === "--help") {
@@ -75,7 +76,7 @@ test("shows the Homebrew command instead of a native updater for a Homebrew Clau
   test.skip(process.platform === "win32", "Homebrew kegs exist only on macOS and Linux");
   await app.resizeWindow(1440, 920);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
   const configure = page.getByRole("button", { name: "Configure Claude" });
   await expect(configure).toHaveAccessibleDescription(/Update required/u);
   await configure.click();
@@ -89,9 +90,9 @@ test("shows the Homebrew command instead of a native updater for a Homebrew Clau
   await expect(updates).toContainText("Inertia could not find the Homebrew that owns this installation.");
 
   for (const theme of ["Light", "Dark"] as const) {
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: theme }).click();
-    await page.getByRole("button", { name: "Agents", exact: true }).click();
+    await openSettingsCategory(page, "Agents");
     await page.getByRole("button", { name: "Configure Claude" }).click();
     for (const [width, height] of [[1440, 920], [760, 900]] as const) {
       await app.resizeWindow(width, height);
@@ -107,7 +108,7 @@ test("offers Update with Homebrew once the keg's own brew is present and compare
   test.skip(process.platform === "win32", "Homebrew kegs exist only on macOS and Linux");
   await mkdir(join(brewPrefix, "bin"), { recursive: true });
   await writeFile(join(brewPrefix, "bin", "brew"), fakeBrew, { mode: 0o755 });
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
   await page.getByRole("button", { name: "Configure Claude" }).click();
   const updates = page.getByRole("group", { name: "Provider updates" });
   await updates.getByRole("button", { name: "Check" }).click();
@@ -117,9 +118,9 @@ test("offers Update with Homebrew once the keg's own brew is present and compare
   await expect(updates.locator("code")).toHaveCount(0);
 
   for (const theme of ["Light", "Dark"] as const) {
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: theme }).click();
-    await page.getByRole("button", { name: "Agents", exact: true }).click();
+    await openSettingsCategory(page, "Agents");
     await page.getByRole("button", { name: "Configure Claude" }).click();
     await app.resizeWindow(1440, 920);
     await updates.scrollIntoViewIfNeeded();

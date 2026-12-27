@@ -15,6 +15,7 @@ import {
   buildNewConversationPayload,
 } from "../../src/renderer/src/lib/newConversation";
 import type { InertiaConnection } from "../../src/renderer/src/hooks/useInertiaConnection";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 export const projectId = "61616161-6161-4161-8161-616161616161";
 export const conversationId = "62626262-6262-4262-8262-626262626262";
@@ -104,6 +105,7 @@ export function recordingConnection(
 ): RecordingConnection {
   const listeners = new Set<Listener>();
   const commands: ClientCommand[] = [];
+  const pendingInteractions = new PendingInteractionStore();
   const clearError = (): void => undefined;
   const connection: InertiaConnection = {
     snapshot,
@@ -115,6 +117,7 @@ export function recordingConnection(
     clearError,
     runtimeStopped: null,
     restartRuntime: async () => undefined,
+    pendingInteractions,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
@@ -144,6 +147,7 @@ export function recordingConnection(
     commands,
     emit: (event) => {
       act(() => {
+        pendingInteractions.apply(event);
         for (const listener of listeners) listener(event as Parameters<Listener>[0]);
       });
     },

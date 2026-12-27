@@ -7,6 +7,7 @@ import { buildCustomPaletteTokens } from "../../scripts/color-theme-spec.mjs";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { updateSettingsInPlace } from "./support/appearance";
 import { ensureWorkspaceTools, openTerminalDock, selectWorkspaceTool } from "./support/workspace-tools";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const scenarios: readonly (readonly [string, AppSettingsUpdate])[] = [
   ["ember", { lightColorTheme: "ember", darkColorTheme: "ember" }],
@@ -106,7 +107,7 @@ test("mutes custom colours from Settings and recolours the terminal and the deta
     await expect(popup.locator(".terminal-dock")).toBeVisible();
     await expect(popup.locator(".terminal-dock .terminal-panel[data-terminal-state=ready]")).toHaveCount(1);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     const muted = page.getByRole("switch", { name: "Muted colours" });
     await expect(muted).not.toBeChecked();
     await muted.click();
@@ -118,7 +119,7 @@ test("mutes custom colours from Settings and recolours the terminal and the deta
     await page.getByRole("button", { name: "Workspace", exact: true }).click();
     await expectTerminalFollows(popup);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("button", { name: "Reset light custom colour", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-color-theme", "inertia");
     await expect(popup.locator("html")).toHaveAttribute("data-color-theme", "inertia");
@@ -147,7 +148,7 @@ test("carries custom colours through the workbench, terminal, Settings, and the 
     }
     const popup = await openDetachedChat(app, "custom-colours-reach");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     for (const [label, update] of scenarios) {
       for (const theme of ["light", "dark"] as const) {
         await applyScenario(app, update, theme, [page, popup]);

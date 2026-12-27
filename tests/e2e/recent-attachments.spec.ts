@@ -3,6 +3,7 @@ import { expect, test, type TestInfo } from "@playwright/test";
 import { copyFile, rename } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 import { ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
 
 let app: AppFixture;
@@ -36,6 +37,7 @@ test("recent attachments show real thumbnails, open retained previews and handle
   expect(source).not.toContain(app.testDirectory);
   for (const theme of ["dark", "light"] as const) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: theme === "dark" ? "Dark" : "Light", exact: true }).click();
     await page.getByRole("button", { name: "Workspace", exact: true }).click();
     await expect(recent).toBeVisible();

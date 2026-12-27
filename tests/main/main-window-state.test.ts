@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
   MAIN_WINDOW_DEFAULT_STATE,
   mainWindowStateSnapshot,
+  readMainWindowState,
   restoreMainWindowState,
+  writeMainWindowState,
 } from "../../src/main/main-window-state";
 
 const displays = [{
@@ -80,5 +85,49 @@ describe("main window state", () => {
     expect(restoreMainWindowState({ width: "wide" }, displays)).toEqual(
       MAIN_WINDOW_DEFAULT_STATE,
     );
+  });
+});
+
+describe("main window state file", () => {
+  const directories: string[] = [];
+  const window = {
+    isMaximized: () => true,
+    getNormalBounds: () => ({ x: 120, y: 80, width: 1_200, height: 760 }),
+  };
+
+  afterEach(() => {
+    for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  function directory(): string {
+    const path = mkdtempSync(join(tmpdir(), "inertia-window-state-"));
+    directories.push(path);
+    return path;
+  }
+
+  it("reads back what it wrote", () => {
+    const path = join(directory(), "window-state.json");
+
+    writeMainWindowState(path, window);
+
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+      x: 120, y: 80, width: 1_200, height: 760, maximized: true,
+    });
+    expect(readMainWindowState(path, displays)).toEqual({
+      x: 120, y: 80, width: 1_200, height: 760, maximized: true,
+    });
+  });
+
+  it("falls back to the default state for a missing or corrupt file", () => {
+    const path = join(directory(), "window-state.json");
+    expect(readMainWindowState(path, displays)).toEqual(MAIN_WINDOW_DEFAULT_STATE);
+
+    writeFileSync(path, "{not json");
+    expect(readMainWindowState(path, displays)).toEqual(MAIN_WINDOW_DEFAULT_STATE);
+  });
+
+  it("never throws when the state cannot be saved", () => {
+    expect(() => writeMainWindowState(join(directory(), "missing", "window-state.json"), window))
+      .not.toThrow();
   });
 });

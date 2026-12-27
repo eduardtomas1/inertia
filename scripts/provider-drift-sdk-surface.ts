@@ -46,10 +46,7 @@ export const cursorCriticalMethods = {
   sessionUpdate: acp.methods.client.session.update,
 } as const;
 export type CursorSessionUpdateSurface = acp.SessionNotification["update"];
-export type CursorPromptTerminalSurface = Pick<
-  acp.PromptResponse,
-  "stopReason" | "usage"
->;
+export type CursorPromptTerminalSurface = Pick<acp.PromptResponse, "stopReason">;
 
 // Native Kimi uses the same ACP v1 transport but additionally prefers the
 // negotiated session/resume method before the legacy load fallback.
@@ -71,10 +68,11 @@ export const kimiCriticalMethods = {
   sessionUpdate: acp.methods.client.session.update,
 } as const;
 export type KimiSessionUpdateSurface = acp.SessionNotification["update"];
-export type KimiPromptTerminalSurface = Pick<
-  acp.PromptResponse,
-  "stopReason" | "usage"
->;
+export type KimiPromptTerminalSurface = Pick<acp.PromptResponse, "stopReason">;
+export type KimiNoticeSurface = Pick<acp.Notice, "severity" | "title" | "description">;
+export const kimiNoticeCapability = {
+  notices: {},
+} as const satisfies Pick<acp.ClientSessionCapabilities, "notices">;
 
 export const grokClient: acp.ClientApp = acp.client({
   name: "Inertia Grok provider drift",
@@ -94,10 +92,7 @@ export const grokCriticalMethods = {
   sessionUpdate: acp.methods.client.session.update,
 } as const;
 export type GrokSessionUpdateSurface = acp.SessionNotification["update"];
-export type GrokPromptTerminalSurface = Pick<
-  acp.PromptResponse,
-  "stopReason" | "usage"
->;
+export type GrokPromptTerminalSurface = Pick<acp.PromptResponse, "stopReason">;
 
 export const antigravityClient: acp.ClientApp = acp.client({
   name: "Inertia Antigravity provider drift",
@@ -117,10 +112,7 @@ export const antigravityCriticalMethods = {
   sessionUpdate: acp.methods.client.session.update,
 } as const;
 export type AntigravitySessionUpdateSurface = acp.SessionNotification["update"];
-export type AntigravityPromptTerminalSurface = Pick<
-  acp.PromptResponse,
-  "stopReason" | "usage"
->;
+export type AntigravityPromptTerminalSurface = Pick<acp.PromptResponse, "stopReason">;
 
 export const acpSessionUpdateDispositions = {
   user_message_chunk: "ignored",
@@ -140,13 +132,27 @@ export const acpSessionUpdateDispositions = {
   compaction_summary_chunk: "projected",
   prompt_suggestions_update: "ignored",
   cursor_update: "ignored",
-  notice: "refused",
+  token_usage: "ignored",
+  notice: "negotiated",
   subagent_update: "refused",
   session_message: "refused",
   session_message_chunk: "refused",
 } as const satisfies Record<
   acp.SessionNotification["update"]["sessionUpdate"],
-  "projected" | "ignored" | "refused"
+  "projected" | "ignored" | "refused" | "negotiated"
+>;
+export type AcpUsageUpdateSurface = Pick<
+  acp.UsageUpdate,
+  "used" | "size" | "cumulativeUsage"
+>;
+export type AcpSessionTotalSurface = Pick<
+  acp.CumulativeUsage,
+  | "totalTokens"
+  | "inputTokens"
+  | "outputTokens"
+  | "thoughtTokens"
+  | "cachedReadTokens"
+  | "cachedWriteTokens"
 >;
 export const acpPlanRepresentations = {
   items: true,

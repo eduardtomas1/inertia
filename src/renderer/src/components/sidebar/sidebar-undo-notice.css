@@ -40,7 +40,7 @@
 
 .sidebar-undo-notice-label {
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 100000 auto;
   overflow: hidden;
   text-overflow: ellipsis;
 }

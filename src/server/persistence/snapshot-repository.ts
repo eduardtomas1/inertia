@@ -71,6 +71,7 @@ import { ConversationHistoryTooLargeError } from "./errors";
 import { PromptPresetRepository } from "./prompt-preset-repository";
 import { TodoRepository } from "./todo-repository";
 import { CustomAgentRepository } from "./custom-agent-repository";
+import { ProjectProfileRepository } from "./project-profile-repository";
 import { LibraryRepository } from "./library-repository";
 import { listedAgentTracesField } from "./listed-agent-traces";
 import { cachedStatement } from "./statement-cache";
@@ -173,12 +174,14 @@ export class SnapshotRepository {
   readonly promptPresets: PromptPresetRepository;
   readonly todos: TodoRepository;
   readonly customAgents: CustomAgentRepository;
+  readonly projectProfiles: ProjectProfileRepository;
   readonly library: LibraryRepository;
 
   constructor(private readonly context: SnapshotPersistenceContext) {
     this.promptPresets = new PromptPresetRepository(context.database);
     this.todos = new TodoRepository(context.database);
     this.customAgents = new CustomAgentRepository(context.database);
+    this.projectProfiles = new ProjectProfileRepository(context.database);
     this.library = new LibraryRepository(context.database);
   }
 
@@ -227,6 +230,7 @@ export class SnapshotRepository {
       providers,
       promptPresets: this.promptPresets.list(),
       customAgents: this.customAgents.list(),
+      projectProfiles: this.projectProfiles.list(),
       todos: this.todos.list(),
       library: this.library.snapshot(),
       settings: settingsFromState(state),
@@ -250,6 +254,7 @@ export class SnapshotRepository {
       providers,
       promptPresets: this.promptPresets.list(),
       customAgents: this.customAgents.list(),
+      projectProfiles: this.projectProfiles.list(),
       todos: this.todos.list(),
       library: this.library.snapshot(),
       watchers: watcherLinkViews(this.context.database),

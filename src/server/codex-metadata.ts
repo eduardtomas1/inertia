@@ -7,6 +7,7 @@ import {
   CODEX_CONTROL_MAX_FRAME_BYTES,
   withCodexControlClient,
 } from "./codex/control-client";
+import { plainObjectOrNull } from "../shared/plain-object";
 
 type JsonObject = Record<string, unknown>;
 
@@ -20,10 +21,6 @@ interface CodexMetadata {
 interface CodexMetadataDependencies {
   terminateProcessTree?: ProcessTreeTerminator;
   signal?: AbortSignal;
-}
-
-function objectValue(value: unknown): JsonObject | undefined {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : undefined;
 }
 
 function stringValue(value: unknown, maxLength = 1_000): string | undefined {
@@ -43,7 +40,7 @@ function titleCase(value: string): string {
 function reasoningOptions(value: unknown): ProviderReasoningOption[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
-    const option = objectValue(entry);
+    const option = plainObjectOrNull(entry);
     const effort = stringValue(option?.reasoningEffort, 40);
     if (!effort) return [];
     return [{
@@ -57,7 +54,7 @@ function reasoningOptions(value: unknown): ProviderReasoningOption[] {
 function codexFastMode(model: JsonObject): ProviderModel["fastMode"] {
   if (!Array.isArray(model.serviceTiers)) return null;
   const tier = model.serviceTiers.find((entry) => {
-    const candidate = objectValue(entry);
+    const candidate = plainObjectOrNull(entry);
     return stringValue(candidate?.id, 40) === "priority"
       && stringValue(candidate?.name, 40)?.toLowerCase() === "fast";
   });
@@ -73,7 +70,7 @@ function codexFastMode(model: JsonObject): ProviderModel["fastMode"] {
 export function parseCodexModels(result: JsonObject): ProviderModel[] {
   if (!Array.isArray(result.data)) return [];
   return result.data.flatMap((entry) => {
-    const model = objectValue(entry);
+    const model = plainObjectOrNull(entry);
     const id = stringValue(model?.model, 160) ?? stringValue(model?.id, 160);
     if (!id || model?.hidden === true) return [];
     const options = reasoningOptions(model?.supportedReasoningEfforts);
@@ -94,7 +91,7 @@ export function parseCodexModels(result: JsonObject): ProviderModel[] {
 }
 
 function parseLimitWindow(limitId: string, label: string, suffix: "primary" | "secondary", value: unknown): ProviderRateLimit[] {
-  const window = objectValue(value);
+  const window = plainObjectOrNull(value);
   const usedPercent = clampProviderPercent(window?.usedPercent);
   if (usedPercent === null) return [];
   return [{
@@ -108,15 +105,15 @@ function parseLimitWindow(limitId: string, label: string, suffix: "primary" | "s
 }
 
 export function parseCodexRateLimits(result: JsonObject): ProviderRateLimit[] {
-  const byId = objectValue(result.rateLimitsByLimitId);
-  const fallback = objectValue(result.rateLimits);
+  const byId = plainObjectOrNull(result.rateLimitsByLimitId);
+  const fallback = plainObjectOrNull(result.rateLimits);
   const entries: Array<[string, unknown]> = byId
     ? Object.entries(byId)
     : fallback
       ? [[stringValue(fallback.limitId, 120) ?? "codex", fallback]]
       : [];
   return entries.flatMap(([key, value]) => {
-    const limit = objectValue(value);
+    const limit = plainObjectOrNull(value);
     if (!limit) return [];
     const id = stringValue(limit.limitId, 120) ?? key;
     const label = stringValue(limit.limitName, 120) ?? (id === "codex" ? "Codex usage" : titleCase(id.replace(/^codex_/u, "")));

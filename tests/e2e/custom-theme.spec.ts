@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildCustomPaletteTokens, buildPaletteTokens } from "../../scripts/color-theme-spec.mjs";
 import { createAppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 async function expectPalette(page: Page, color: string, mode: "light" | "dark"): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
@@ -20,7 +21,7 @@ test("selects custom colors per appearance, follows System, and restores them af
   try {
     await app.resizeWindow(1440, 1100);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await page.getByRole("radio", { name: "Light", exact: true }).click();
     const light = page.getByRole("textbox", { name: "Light colour", exact: true });
     await light.fill("#0d9488");
@@ -44,6 +45,7 @@ test("selects custom colors per appearance, follows System, and restores them af
       await page.screenshot({ path: workspacePath, animations: "disabled" });
       await info.attach(`Custom workspace · ${mode}`, { path: workspacePath, contentType: "image/png" });
       await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await openSettingsCategory(page, "Appearance");
     }
     await page.getByRole("radio", { name: "System", exact: true }).click();
     await page.emulateMedia({ colorScheme: "light" });
@@ -61,6 +63,7 @@ test("selects custom colors per appearance, follows System, and restores them af
     await popup.locator(".detached-chat-shell").waitFor();
     await expectPalette(popup, "#f97316", "dark");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsCategory(page, "Appearance");
     await expect(page.getByRole("textbox", { name: "Light colour", exact: true })).toHaveValue("#0d9488");
     await expect(page.getByRole("textbox", { name: "Dark colour", exact: true })).toHaveValue("#f97316");
     await page.getByRole("button", { name: "Use Ocean for dark", exact: true }).click();

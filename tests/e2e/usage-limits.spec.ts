@@ -5,6 +5,7 @@ import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { seedContextUsage } from "./support/context-usage";
 import { createLinuxSecretService, type LinuxSecretService } from "./support/linux-secret-service";
 import { setAppearanceInPlace } from "./support/appearance";
 import { ensureWorkspaceTools, selectWorkspaceTool } from "./support/workspace-tools";
@@ -86,6 +87,7 @@ test("shows every account's limits in the Usage popup, the composer and the Usag
       const codexHome = join(testDirectory, "fixture-codex-home"); await mkdir(codexHome);
       await writeFile(join(codexHome, "auth.json"), JSON.stringify({ tokens: { account_id: "fixture-native-account" } })); environment.CODEX_HOME = codexHome;
       const store = new RuntimeStore(join(testDirectory, "data", "inertia.sqlite"), workspaceDirectory, { recoverInterruptedRuns: false }); store.updateSettings({ theme: "light" }); store.close();
+      seedContextUsage(testDirectory, workspaceDirectory);
     } });
   await writeFile(testInfo.outputPath("fixture-ownership.json"), JSON.stringify({ testDirectory: app.testDirectory, launcherPid: app.electronApp.process().pid, workspace: app.workspaceDirectory }, null, 2));
   if (secretService) {

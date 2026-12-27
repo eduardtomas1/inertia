@@ -17,6 +17,7 @@ import {
   buildNewConversationPayload,
 } from "../../src/renderer/src/lib/newConversation";
 import type { InertiaConnection } from "../../src/renderer/src/hooks/useInertiaConnection";
+import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 
 const counting = vi.hoisted(() => {
   const renders: Record<string, number> = {};
@@ -81,6 +82,16 @@ vi.mock("../../src/renderer/src/components/Composer", async (importOriginal) => 
   const actual = await importOriginal<typeof import("../../src/renderer/src/components/Composer")>();
   const { memo } = await import("react");
   return { ...actual, Composer: counting.counted("Composer", actual.Composer, memo as never) };
+});
+vi.mock("../../src/renderer/src/components/status-surface/StatusSurface", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/renderer/src/components/status-surface/StatusSurface")>();
+  const { memo } = await import("react");
+  return { ...actual, StatusSurfaceProvider: counting.counted("StatusSurfaceProvider", actual.StatusSurfaceProvider, memo as never) };
+});
+vi.mock("../../src/renderer/src/components/status-surface/WorkingStatus", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/renderer/src/components/status-surface/WorkingStatus")>();
+  const { memo } = await import("react");
+  return { ...actual, WorkingStatus: counting.counted("WorkingStatus", actual.WorkingStatus, memo as never) };
 });
 vi.mock("../../src/renderer/src/components/response-timeline/viewport", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/renderer/src/components/response-timeline/viewport")>();
@@ -221,7 +232,10 @@ const detail: ConversationDetail = {
   contextPackets: [],
 };
 
+const pendingInteractions = new PendingInteractionStore();
+
 function emit(event: ServerEvent): void {
+  pendingInteractions.apply(event);
   for (const listener of harness.listeners) listener(event);
 }
 
@@ -261,6 +275,7 @@ beforeEach(async () => {
       }
       return await new Promise<ServerEvent>(() => undefined);
     },
+    pendingInteractions,
     subscribe: (listener) => {
       harness.listeners.add(listener as (event: unknown) => void);
       return () => {
@@ -351,7 +366,7 @@ async function mountQuietApp() {
 }
 
 describe("streamed agent text", () => {
-  it("coalesces same-frame tokens into one transcript commit and keeps the shell still", async () => {
+  it("coalesces same-frame tokens into one transcript commit, moves the working pill to its next phase in one commit of its own, and keeps the shell and the surface still", async () => {
     // LiveElapsed ticks independently of token delivery. Keep its clock fixed
     // while counting token commits, including on slower Windows workers.
     vi.useFakeTimers({ toFake: [...STREAMING_TIMERS] });
@@ -371,7 +386,7 @@ describe("streamed agent text", () => {
       vi.advanceTimersByTime(20);
     });
     expect({ commits: counter.commits, ...counting.renders }).toEqual({
-      commits: 2,
+      commits: 3,
       App: 0,
       AppLayout: 0,
       Sidebar: 0,
@@ -379,9 +394,13 @@ describe("streamed agent text", () => {
       WorkspaceScene: 0,
       ChatWorkspace: 0,
       Composer: 0,
+      StatusSurfaceProvider: 0,
+      WorkingStatus: 1,
       ResponseTimeline: 2,
       TurnTimeline: 2,
     });
+    expect(counter.commits - counting.renders.WorkingStatus!).toBe(counting.renders.ResponseTimeline);
+    expect(view.container.querySelector("[data-working-phase]")).toHaveAttribute("data-working-phase", "responding");
     vi.useRealTimers();
     await waitFor(() => expect(view.container.textContent)
       .toContain(`token${TOKENS - 1}`));
@@ -516,6 +535,25 @@ describe("streamed agent text", () => {
       .toContain("Read · file-11.ts"));
   });
 
+  it("keeps the open chat still when another chat asks for approval, an answer or a secret", async () => {
+    vi.useFakeTimers({ toFake: [...STREAMING_TIMERS] });
+    const { counter } = await mountQuietApp();
+    const owner = { conversationId: "53535353-5353-4353-8353-535353535353", runId: "other-run", turnId: "other-turn" };
+    act(() => {
+      emit({ type: "agent.approval.requested", request: { ...owner, id: "other-approval", title: "Run a command" } } as ServerEvent);
+      emit({ type: "agent.input.requested", request: { ...owner, id: "other-input", questions: [] } } as unknown as ServerEvent);
+      emit({ type: "conversation.message.persisted", message: { ...request, ...owner, id: "other-secret", role: "system",
+        secretRequest: { requestId: "other-secret", title: "Deploy token", status: "pending" } } } as unknown as ServerEvent);
+    });
+    expect(pendingInteractions.approvals()).toHaveLength(1);
+    expect(pendingInteractions.secrets()).toHaveLength(1);
+    expect(counter.commits).toBe(0);
+    act(() => { emit({ type: "agent.completed", ...owner } as ServerEvent); });
+    expect(pendingInteractions.secrets()).toEqual([]);
+    expect(counter.commits).toBe(0);
+    vi.useRealTimers();
+  });
+
   it("keeps the chat workspace still while transcript scrolls leave navigation unchanged", async () => {
     vi.useFakeTimers({ toFake: [...STREAMING_TIMERS] });
     const { view } = await mountQuietApp();
@@ -577,14 +615,12 @@ describe("streamed agent text", () => {
       .find((candidate) => candidate.classList.contains("sidebar-primary-action"))!;
     expect(newChat.querySelector("kbd")).toHaveTextContent("⌘N");
     expect(newChat).toHaveAccessibleDescription("⌘N");
-    for (const [name, shortcut] of [["Toggle project navigation", "⌘B"]] as const) {
-      const button = screen.getAllByRole("button", { name })
-        .find((candidate) => candidate.classList.contains("icon-button"))!;
-      fireEvent.pointerEnter(button, { pointerType: "mouse" });
-      await waitFor(() => expect(document.querySelector('[role="tooltip"] kbd')).toHaveTextContent(shortcut), { timeout: 2_000 });
-      fireEvent.pointerLeave(button, { pointerType: "mouse" });
-      await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull());
-    }
+    const navigation = screen.getAllByRole("button", { name: "Toggle project navigation" })
+      .find((candidate) => candidate.classList.contains("icon-button"))!;
+    fireEvent.pointerEnter(navigation, { pointerType: "mouse" });
+    await waitFor(() => expect(document.querySelector('[role="tooltip"] kbd')).toHaveTextContent("⌘B"), { timeout: 2_000 });
+    fireEvent.pointerLeave(navigation, { pointerType: "mouse" });
+    await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull());
   });
 
   it("opens the prefetched command palette without re-rendering the background transcript", async () => {

@@ -9,6 +9,7 @@ import { createAppFixture } from "./support/app-fixture";
 import { closeWorkspaceTools } from "./support/workspace-tools";
 import { closeElectronAfterTest } from "./support/electron-failure-evidence";
 import { startPrivateX11Desktop } from "./support/private-x11-desktop";
+import { openSettingsCategory, settingsCategory } from "./support/settings-navigation";
 
 function fixturePixels(): number[] {
   const canvas = createCanvas(800, 500); const ctx = canvas.getContext("2d");
@@ -104,8 +105,7 @@ test(`reviews ${theme} snapshot attachments and retained compaction receipts wit
     await expect(page.locator(".composer").getByRole("button", { name: "Snapshots", exact: true })).toHaveCount(0);
     await app.resizeWindow(1100, 760);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const navigation = page.getByRole("navigation", { name: "Settings sections" });
-    const devices = navigation.getByRole("button", { name: "Devices & integrations", exact: true });
+    const devices = settingsCategory(page, "Devices & integrations");
     await devices.focus(); await devices.press("Enter");
     const setup = page.getByRole("main", { name: "Settings", exact: true });
     await expect(setup.getByRole("switch", { name: "Window snapshots" })).not.toBeChecked();
@@ -113,13 +113,13 @@ test(`reviews ${theme} snapshot attachments and retained compaction receipts wit
     await expect(setup.getByText(/Switch to the window you want to share/u)).toBeVisible();
     await app.expectNoViewportOverflow();
     await save(`snapshot-settings-privacy-${theme}`);
-    await navigation.getByRole("button", { name: "Keyboard", exact: true }).click();
+    await openSettingsCategory(page, "Keyboard");
     await expect(setup.getByRole("combobox", { name: "Window snapshot" })).not.toHaveAttribute("aria-disabled", "true");
     await setup.getByRole("combobox", { name: "Window snapshot" }).selectOption("accelerator");
     await expect(setup.getByRole("combobox", { name: "Window snapshot" })).not.toHaveAttribute("aria-disabled", "true");
     await page.reload();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Keyboard", exact: true }).click();
+    await openSettingsCategory(page, "Keyboard");
     await expect(page.getByRole("combobox", { name: "Window snapshot" })).toHaveValue("accelerator");
     expect(app.rendererErrors).toEqual([]);
   } catch (error) { bodyFailure = { error }; throw error; }

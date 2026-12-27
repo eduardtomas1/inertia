@@ -20,7 +20,7 @@ function setup(projects: Project[] = []) {
   const setActionError = vi.fn();
   const generation = { current: 0 };
   const hook = renderHook(({ choices }) => useProjectChatNavigation({
-    project: choices[0] ?? null, projects: choices, busyAction: null, draftConversation: draft,
+    project: choices[0] ?? null, newChatProject: choices[0] ?? null, projects: choices, busyAction: null, draftConversation: draft,
     selectionCommandQueue: queue, conversationSelectionGenerationRef: generation,
     clearSplitPanes: vi.fn(), setSidebarOpen: vi.fn(), setView, setActionError,
   }), { initialProps: { choices: projects } });

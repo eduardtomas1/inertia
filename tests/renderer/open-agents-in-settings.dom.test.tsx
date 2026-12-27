@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { DELEGATED_AGENT_OPEN_TARGET_KEY } from "../../src/renderer/src/components/orchestration/delegated-agent-open-target";
-import { settingsViewProps } from "./settings-view-fixtures";
+import { RoutedSettingsView, settingsViewProps } from "./settings-view-fixtures";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -35,7 +35,7 @@ describe("Open agents in setting", () => {
 
   it("shows a stored choice and is found by search", async () => {
     window.localStorage.setItem(DELEGATED_AGENT_OPEN_TARGET_KEY, "main");
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     fireEvent.change(screen.getByRole("combobox", { name: "Search settings" }), { target: { value: "side panel" } });
     const results = screen.getByRole("listbox", { name: "Matching settings" });
     fireEvent.click(within(within(results).getByRole("group", { name: "Chats" })).getByRole("option", { name: "Open agents in" }));

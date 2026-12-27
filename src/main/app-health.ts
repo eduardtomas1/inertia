@@ -1,3 +1,6 @@
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
+
 import type {
   AppHealthSnapshot,
   AppHealthWarning,
@@ -122,6 +125,31 @@ function warnings(codes: readonly AppHealthWarningCode[]): AppHealthWarning[] {
     code,
     message: WARNING_MESSAGES[code],
   }));
+}
+
+const DATABASE_FILE_NAMES = [
+  "inertia.sqlite",
+  "inertia.sqlite-wal",
+  "inertia.sqlite-shm",
+] as const;
+
+async function regularFileBytes(path: string): Promise<number> {
+  try {
+    const metadata = await lstat(path);
+    return metadata.isFile() && !metadata.isSymbolicLink()
+      ? metadata.size
+      : 0;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+    throw error;
+  }
+}
+
+export async function databaseFileBytes(directory: string): Promise<number> {
+  const sizes = await Promise.all(
+    DATABASE_FILE_NAMES.map((name) => regularFileBytes(join(directory, name))),
+  );
+  return sizes.reduce((total, size) => total + size, 0);
 }
 
 export class AppHealthCollector {

@@ -1,7 +1,7 @@
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import config from "../../playwright.config";
 import {
   assertE2eWindowResource,
@@ -96,5 +96,19 @@ describe("Electron scenario resource ownership", () => {
       expect(projects.find((project) => project.name === name)?.workers).toBe(1);
     }
     expect(config.retries ?? 0).toBe(0);
+  });
+
+  it("annotates failing scenarios on GitHub Actions and keeps the line reporter everywhere", async () => {
+    try {
+      vi.stubEnv("GITHUB_ACTIONS", "true");
+      vi.resetModules();
+      expect((await import("../../playwright.config")).default.reporter).toEqual([["line"], ["github"]]);
+      vi.stubEnv("GITHUB_ACTIONS", "");
+      vi.resetModules();
+      expect((await import("../../playwright.config")).default.reporter).toBe("line");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });

@@ -1,10 +1,11 @@
-import { lazy, Suspense, useId } from "react";
+import { Suspense, useId } from "react";
 import { ExternalLink } from "lucide-react";
 import type { AppUpdateStatus } from "@shared/desktop";
+import { lazySurface } from "../lazySurface";
 
-const UpdateReleaseNotes = lazy(async () => ({
+const UpdateReleaseNotes = lazySurface(async () => ({
   default: (await import("./UpdateReleaseNotes")).UpdateReleaseNotes,
-}));
+}), ({ text }) => <p className="update-release-plain">{text}</p>);
 
 function Notes({ text }: { text: string }): React.JSX.Element {
   return <Suspense fallback={<p className="update-release-plain">{text}</p>}><UpdateReleaseNotes text={text} /></Suspense>;

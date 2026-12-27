@@ -1,8 +1,7 @@
-import { lazy, memo, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { memo, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
 import {
   ChevronDown,
   Ellipsis,
-  Paperclip,
   Play,
   Wrench,
 } from "lucide-react";
@@ -11,7 +10,6 @@ import type {
   AgentTurn,
   AgentSkillSummary,
   AgentWorkflowSkillsCapability,
-  ChatAttachment,
   Conversation,
   ModelBackendProfileView,
   ProjectAction,
@@ -20,15 +18,10 @@ import type {
   ThreadUsageSnapshot,
   UsageDisplayMode,
 } from "@shared/contracts";
-import { MAX_ATTACHMENT_COUNT } from "@shared/attachments";
 import {
   modelSelectionUsesFastMode,
   routeSupportsNativeFastModeIdentity,
 } from "../../../../shared/model-routing";
-import {
-  supportsActiveParentFollowUp,
-  type ComposerPrimaryActionState,
-} from "../../utils/composerPrimaryAction";
 import type { ComposerModelRoute } from "../../utils/modelChooserRoutes";
 import type { ModelSearchRoute } from "../../utils/modelSearch";
 import {
@@ -39,43 +32,41 @@ import { CheckoutBranchControlContext } from "../CheckoutBranchControl";
 import type { CheckoutBranchMenuOpener } from "../checkoutBranchChip";
 import { setComposerToolsOpen, useComposerToolsOpen } from "../../hooks/useComposerToolsOpen";
 import { ModelChooser } from "../ModelChooser";
-import { IconButton, LoadingMark } from "../ui";
+import { IconButton } from "../ui";
 import { UsageIndicator } from "../UsageIndicator";
+import { chatUsageModelNames } from "../../utils/usageWindowSelection";
 import { menuId } from "./config";
 import {
   ComposerSettings,
   type ComposerSettingsModel,
 } from "./ComposerSettings";
-import { ComposerSendActionsFallback } from "./ComposerSendActionsFallback";
+import {
+  ComposerAttachActions,
+  ComposerMessageActions,
+  type ComposerMessageActionsProps,
+} from "./ComposerEntryActions";
 import { ComposerContextStrip } from "./ComposerContextStrip";
 import type { ComposerMenuController } from "./useComposerMenus";
 import { useComposerChipFolding } from "./useComposerChipFolding";
 import type { NewChatProjectPicker, PromptPresetCommandRunner } from "./types";
-import type { AgentTurnStatus } from "../../../../shared/turn-lifecycle";
 import type { PromptStashEntry } from "../../utils/promptStash";
-import type { QueueCommandRunner, QueuedMessageEdit } from "./runtimeQueueClient";
-import type { ComposerCompactOnReturnAction } from "./ComposerSendActions";
-import type { ComposerQuestionAction } from "./useComposerQuestion";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
+import { lazySurface } from "../lazySurface";
+import { failedControl } from "../surfaceFailure";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 
-const PromptStashMenu = lazy(async () => ({
+const PromptStashMenu = lazySurface(async () => ({
   default: (await import("./PromptStashMenu")).PromptStashMenu,
-}));
-const PromptPresetMenu = lazy(async () => ({
+}), failedControl("Scratch prompts"));
+const PromptPresetMenu = lazySurface(async () => ({
   default: (await import("./PromptPresetMenu")).PromptPresetMenu,
-}));
-const ComposerSkillsMenu = lazy(async () => ({
+}), failedControl("Prompt presets"));
+const ComposerSkillsMenu = lazySurface(async () => ({
   default: (await import("./ComposerSkillsMenu")).ComposerSkillsMenu,
-}));
-const ComposerSendActions = lazy(async () => ({
-  default: (await import("./ComposerSendActions")).ConversationComposerSendActions,
-}));
-
-const SnapshotControl = lazy(async () => ({ default: (await import("./SnapshotControl")).SnapshotControl }));
-
-const ComposerMoreMenu = lazy(async () => ({
+}), failedComposerSurface("Skills", ({ completion }) => typeof completion === "string"));
+const ComposerMoreMenu = lazySurface(async () => ({
   default: (await import("./ComposerMoreMenu")).ComposerMoreMenu,
-}));
+}), failedControl("More options"));
 
 const COMPOSER_TOOL_MENUS: ReadonlySet<string> = new Set(["presets", "stash", "action"]);
 
@@ -109,24 +100,12 @@ export function composerCheckoutBranch(
     : liveBranch ?? conversation.branch) ?? null;
 }
 
-export interface ComposerToolbarProps {
-  onQueueCommand?: QueueCommandRunner;
-  queueEdit?: QueuedMessageEdit;
-  queueHost?: HTMLElement | null;
-  editBannerHost?: HTMLElement | null;
-  canSteer?: boolean;
-  canInterrupt?: boolean;
-  providerSwitchWaitsForTurn?: boolean;
-  hasPendingQuestionOrApproval?: boolean;
-  resuming?: boolean;
-  onResume?: () => Promise<unknown>;
-  providers?: readonly ProviderInfo[];
+export interface ComposerToolbarProps extends Omit<ComposerMessageActionsProps, "conversationId"> {
   actions: ProjectAction[];
   disabled: boolean;
   running: boolean;
   attachmentCount: number;
   attachmentDisabled: boolean;
-  attachmentImporting: boolean;
   onChooseAttachments: () => Promise<void>;
   imageInputUnavailableReason: string | null;
   onRunAction: (action: ProjectAction) => void;
@@ -178,7 +157,6 @@ export interface ComposerToolbarProps {
     >>,
   ) => Promise<void>;
   conversationUpdatePending: boolean;
-  conversationUpdateError: string | null;
   menuController: ComposerMenuController;
   selectedProvider: ProviderInfo | undefined;
   selectedBackendProfile: ModelBackendProfileView | undefined;
@@ -187,24 +165,7 @@ export interface ComposerToolbarProps {
   usageDisplayMode: UsageDisplayMode;
   latestTurn: AgentTurn | null;
   onUsageDisplayModeChange: (mode: UsageDisplayMode) => void;
-  primaryAction: ComposerPrimaryActionState;
-  questionAction?: ComposerQuestionAction | null;
-  compactOnReturn?: ComposerCompactOnReturnAction | null;
-  compacting?: boolean;
   promptCache?: Pick<PromptCacheFacts, "lastRequestStartedAt" | "lifetimeMs" | "source"> | null;
-  canSendQueuedNow: boolean;
-  queuedTurnId: string | null;
-  queuedTurnStatus: AgentTurnStatus | null;
-  queuedTurnAuthoritative: boolean;
-  onSendQueued: (
-    content: string,
-    attachments: ChatAttachment[],
-  ) => Promise<unknown>;
-  onReleaseAttachment: (attachmentId: string) => Promise<void>;
-  onSubmit: () => Promise<void>;
-  onStop: () => Promise<void>;
-  onFocusInput?: () => void;
-  awaitingInput?: boolean;
 }
 
 export const ComposerToolbar = memo(function ComposerToolbar({
@@ -213,7 +174,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   running,
   attachmentCount,
   attachmentDisabled,
-  attachmentImporting,
   onChooseAttachments,
   imageInputUnavailableReason,
   onRunAction,
@@ -257,7 +217,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   newChatCheckout = false,
   onUpdateConversation,
   conversationUpdatePending,
-  conversationUpdateError,
   menuController,
   selectedProvider,
   selectedBackendProfile,
@@ -266,36 +225,12 @@ export const ComposerToolbar = memo(function ComposerToolbar({
   usageDisplayMode,
   latestTurn,
   onUsageDisplayModeChange,
-  primaryAction,
-  questionAction = null,
-  compactOnReturn = null,
-  compacting = false,
   promptCache = null,
-  canSendQueuedNow,
-  queuedTurnId,
-  queuedTurnStatus,
-  queuedTurnAuthoritative,
-  onSendQueued,
   onQueueCommand,
-  queueEdit,
-  queueHost,
-  editBannerHost,
   canSteer,
-  canInterrupt,
-  providerSwitchWaitsForTurn,
-  hasPendingQuestionOrApproval,
-  resuming,
-  onResume,
-  providers,
-  onReleaseAttachment,
-  onSubmit,
-  onStop,
   onFocusInput,
-  awaitingInput = false,
+  ...messageActions
 }: ComposerToolbarProps): React.JSX.Element {
-  const canSendAttachmentWhileRunning = canSteer ?? supportsActiveParentFollowUp(
-    latestTurn?.harnessId ?? null,
-  );
   const visibleCheckoutBranch = composerCheckoutBranch(
     conversation,
     checkoutBranch,
@@ -394,15 +329,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
             onOpenChange={handleModelChooserOpenChange}
             onSelect={onChooseModelRoute}
           />
-          {conversationUpdateError ? (
-            <p
-              className="composer-control-error composer-route-control-error"
-              role="alert"
-              aria-live="assertive"
-            >
-              {conversationUpdateError}
-            </p>
-          ) : null}
           <ComposerSettings {...settingsProps} part="model" folded={folded} />
           <Suspense fallback={null}>
             <ComposerMoreMenu
@@ -422,12 +348,6 @@ export const ComposerToolbar = memo(function ComposerToolbar({
             />
           </Suspense>
         </div>
-        {attachmentImporting && (
-          <span className="provider-status" role="status">
-            <LoadingMark size={14} aria-hidden="true" />
-            <span>Adding attachments…</span>
-          </span>
-        )}
         <Suspense fallback={null}>
           <ComposerSkillsMenu
             skills={skills}
@@ -459,6 +379,7 @@ export const ComposerToolbar = memo(function ComposerToolbar({
               conversation.modelSelection,
               selectedBackendProfile,
             )}
+            modelNames={chatUsageModelNames(conversation.modelSelection, selectedProvider)}
             mode={usageDisplayMode}
             providerLabel={selectedIdentityLabel}
             contextQuality={contextUsageQualityForTurn(
@@ -584,81 +505,26 @@ export const ComposerToolbar = memo(function ComposerToolbar({
         ) : null}
         </div>
         </div>
-        <div className="composer-attach-actions" role="group" aria-label="Attach">
-          <IconButton
-            label={running && onQueueCommand
-              ? imageInputUnavailableReason
-                ? `Attach documents or spreadsheets to queue. ${imageInputUnavailableReason}`
-                : canSendAttachmentWhileRunning
-                  ? "Attach follow-up images, or documents to queue"
-                  : "Attach images or documents to queue"
-              : running
-              ? imageInputUnavailableReason
-                ? `Attach images. ${imageInputUnavailableReason}`
-                : canSendAttachmentWhileRunning
-                  ? "Attach follow-up images"
-                  : "Attach queued images"
-              : imageInputUnavailableReason
-                ? `Attach documents or spreadsheets. ${imageInputUnavailableReason}`
-                : "Attach images, documents, or spreadsheets"}
-            onClick={() => void onChooseAttachments()}
-            disabled={
-              attachmentDisabled
-              || attachmentCount >= MAX_ATTACHMENT_COUNT
-              || (running && !onQueueCommand && imageInputUnavailableReason !== null)
-            }
-          >
-            <Paperclip size={16} />
-          </IconButton>
-          <Suspense fallback={null}><SnapshotControl conversationId={conversation.id} disabled={attachmentDisabled || attachmentCount >= MAX_ATTACHMENT_COUNT || imageInputUnavailableReason !== null} /></Suspense>
-        </div>
+        <ComposerAttachActions
+          conversationId={conversation.id}
+          running={running}
+          queues={Boolean(onQueueCommand)}
+          canSteer={canSteer}
+          latestHarnessId={latestTurn?.harnessId ?? null}
+          imageInputUnavailableReason={imageInputUnavailableReason}
+          attachmentCount={attachmentCount}
+          attachmentDisabled={attachmentDisabled}
+          onChooseAttachments={onChooseAttachments}
+        />
       </div>
-      <div className="composer-input-actions" role="group" aria-label="Message actions">
-        <Suspense
-          fallback={(
-            <ComposerSendActionsFallback
-              primaryAction={primaryAction}
-              questionAction={questionAction}
-              compactOnReturnMode={compactOnReturn?.mode ?? null}
-              compacting={compacting}
-              onSubmit={onSubmit}
-              onStop={onStop}
-              onFocusInput={onFocusInput}
-              awaitingInput={awaitingInput}
-            />
-          )}
-        >
-          <ComposerSendActions
-            conversationId={conversation.id}
-            primaryAction={primaryAction}
-            questionAction={questionAction}
-            canSendQueuedNow={canSendQueuedNow}
-            running={running}
-            canSteer={canSteer}
-            canInterrupt={canInterrupt}
-            providerSwitchWaitsForTurn={providerSwitchWaitsForTurn}
-            hasPendingQuestionOrApproval={hasPendingQuestionOrApproval}
-            resuming={resuming}
-            onResume={onResume}
-            providers={providers}
-            queueHost={queueHost}
-            editBannerHost={editBannerHost}
-            latestTurnId={queuedTurnId}
-            latestTurnStatus={queuedTurnStatus}
-            latestTurnAuthoritative={queuedTurnAuthoritative}
-            compactOnReturn={compactOnReturn}
-            compacting={compacting}
-            onSendQueued={onSendQueued}
-            onQueueCommand={onQueueCommand}
-            queueEdit={queueEdit}
-            onReleaseAttachment={onReleaseAttachment}
-            onSubmit={onSubmit}
-            onStop={onStop}
-            onFocusInput={onFocusInput}
-            awaitingInput={awaitingInput}
-          />
-        </Suspense>
-      </div>
+      <ComposerMessageActions
+        {...messageActions}
+        conversationId={conversation.id}
+        running={running}
+        canSteer={canSteer}
+        onQueueCommand={onQueueCommand}
+        onFocusInput={onFocusInput}
+      />
       <ComposerContextStrip
         settings={settingsProps}
         checkoutStrip={checkoutStrip}

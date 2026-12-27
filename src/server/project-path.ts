@@ -5,6 +5,7 @@ import type { OpenProjectPathRequest } from "../shared/desktop";
 import type { AppSettings, Conversation, Project } from "../shared/contracts";
 import { RuntimeRequestError } from "./runtime-errors";
 import { resolveWorkspacePathForOpen, type ResolvedWorkspacePath } from "./workspace";
+import { isInsideOrEqual } from "../node/path-containment";
 
 interface ProjectPathStore {
   project: (projectId: string) => Project;
@@ -141,10 +142,8 @@ export async function resolveAuthorizedEditorFile(
     } catch {
       continue;
     }
+    if (!isInsideOrEqual(canonicalRoot, canonicalTarget)) continue;
     const rel = relative(canonicalRoot, canonicalTarget);
-    if (rel === ".." || rel.startsWith("..\\") || rel.startsWith("../") || isAbsolute(rel)) {
-      continue;
-    }
     try {
       await assertProjectIdentityAuthority(authority, candidate.projectId, candidate.projectRoot);
       const resolved = await resolveWorkspacePathForOpen(

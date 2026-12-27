@@ -5,6 +5,11 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CommandPalette, type CommandPaletteView } from "../../src/renderer/src/components/CommandPalette";
+import {
+  SidebarGroupActionsContext,
+  SidebarGroupConversationsContext,
+  type SidebarGroupActions,
+} from "../../src/renderer/src/components/sidebar/SidebarGroupActions";
 import type { Conversation, Project } from "../../src/shared/contracts";
 import type { PaletteWorkspaceCommand } from "../../src/renderer/src/utils/paletteWorkspaceCommands";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
@@ -546,6 +551,44 @@ describe("CommandPalette commands for the current chat", () => {
     await user.type(search(), "terminal");
     expect(within(screen.getByRole("group", { name: "Window" })).getByRole("option", { name: /Toggle terminal dock/u }))
       .toHaveTextContent("⌘J");
+  });
+
+  it("lists the open chat's group commands under their own heading and runs them through the group actions", async () => {
+    const user = userEvent.setup();
+    const launch = { id: "group-launch", name: "Launch" };
+    const first = { ...conversation, id: "first", title: "Plan the launch", group: { ...launch, order: 1 } };
+    const second = { ...conversation, id: "second", title: "Write the announcement", group: { ...launch, order: 2 } };
+    const set = vi.fn<SidebarGroupActions["set"]>(() => Promise.resolve());
+    const onClose = vi.fn();
+    renderPalette(
+      <SidebarGroupActionsContext.Provider value={{ set } as unknown as SidebarGroupActions}>
+        <SidebarGroupConversationsContext.Provider value={[first, second]}>
+          <CommandPalette open currentProjectId={project.id} projects={[project]} conversations={[first, second]}
+            newThreadShortcut="⌘N" onClose={onClose} onSelectProject={noOp} onSelectConversation={noOp}
+            onNewThread={noOp} onNewThreadIn={noOp} onAddProject={noOp} onOpenSettings={noOp}
+            workspaceCommands={workspaceCommands()} groupChat={first} />
+        </SidebarGroupConversationsContext.Provider>
+      </SidebarGroupActionsContext.Provider>,
+    );
+    expect(screen.queryByRole("group", { name: "Chat group" })).toBeNull();
+
+    await user.type(search(), "move up");
+    const up = within(screen.getByRole("group", { name: "Chat group" })).getByRole("option", { name: /Move up in group/u });
+    expect(up).toHaveAttribute("aria-disabled", "true");
+    expect(up).toHaveTextContent("This chat is already first in its group.");
+
+    await user.clear(search());
+    await user.type(search(), "remove from group");
+    await user.click(within(screen.getByRole("group", { name: "Chat group" })).getByRole("option", { name: /Remove from group/u }));
+    expect(set).toHaveBeenCalledExactlyOnceWith(first, null);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("offers no group commands without a chat to act on", async () => {
+    const user = userEvent.setup();
+    render(workspaceCommands());
+    await user.type(search(), "remove from group");
+    expect(screen.queryByRole("group", { name: "Chat group" })).toBeNull();
   });
 
   it("lists an unavailable command with its reason and does not run it", async () => {

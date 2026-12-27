@@ -42,9 +42,8 @@ export async function expectComposerEndsAtDock(composer: Locator): Promise<void>
     const shellStyle = shell ? getComputedStyle(shell) : null;
     return {
       dockEndsShell: shell?.lastElementChild === dock,
-      preDockGoalOnly: preDockChildren.length <= 1
-        && preDockChildren.every((element) =>
-          element.classList.contains("chat-goal-control")),
+      preDockStatusOnly: preDockChildren.length === 1
+        && preDockChildren[0]!.classList.contains("status-surface"),
       directShellOnly: region?.children.length === 1
         && region.firstElementChild === shell
         && region.lastElementChild === shell,
@@ -54,13 +53,13 @@ export async function expectComposerEndsAtDock(composer: Locator): Promise<void>
       contextStrip: Boolean(dock.querySelector(".composer-context-strip")),
       bottomGap: shellBounds ? shellBounds.bottom - dockBounds.bottom : Number.NaN,
       detachedContextRows: region?.querySelectorAll(
-        ":scope > .provider-readiness, :scope > .composer-usage, :scope > .composer-footer, :scope > .composer-note",
+        ":scope > .provider-readiness, :scope > .composer-usage, :scope > .composer-note",
       ).length ?? -1,
     };
   });
 
   expect(layout.dockEndsShell).toBe(true);
-  expect(layout.preDockGoalOnly).toBe(true);
+  expect(layout.preDockStatusOnly).toBe(true);
   expect(layout.directShellOnly, `composer region children: ${layout.regionChildren.join(", ")}`).toBe(true);
   expect(layout.bottomPadding).toBeGreaterThanOrEqual(layout.contextStrip ? 6 : 8);
   expect(layout.bottomPadding).toBeLessThanOrEqual(22);

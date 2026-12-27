@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsView } from "../../src/renderer/src/components/SettingsView";
 import { defaultSettings } from "../../src/shared/contracts";
-import { settingsViewProps } from "./settings-view-fixtures";
+import { RoutedSettingsView, settingsViewProps } from "./settings-view-fixtures";
 
 const TITLE = "Continue chats automatically when delegated tasks finish";
 
@@ -47,7 +47,7 @@ describe("Automatic delegated wakes setting", () => {
   });
 
   it.each(["delegated tasks", "subagents", "continue"])("finds the setting by searching for %s", async (query) => {
-    render(<SettingsView {...settingsViewProps({ target: { section: "appearance" } })} />);
+    render(<RoutedSettingsView {...settingsViewProps()} />);
     fireEvent.change(screen.getByRole("combobox", { name: "Search settings" }), { target: { value: query } });
     const results = screen.getByRole("listbox", { name: "Matching settings" });
     fireEvent.click(within(within(results).getByRole("group", { name: "Chats" })).getByRole("option", { name: TITLE }));

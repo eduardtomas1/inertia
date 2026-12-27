@@ -39,7 +39,7 @@ function navigation({ detached = false, cited = other }: { detached?: boolean; c
     detachedChats: { ready: true, windows: [], conversationIds: new Set(detached ? [cited.id] : []), atLimit: false, focus, open: vi.fn() },
     exitGlobalChat: vi.fn(),
     conversationSelectionGenerationRef: generation, splitSelectionTransitionsRef: { current: 0 },
-    setSuppressedMainConversationIds: vi.fn(), setSecondaryPaneFirst: vi.fn(),
+    showInMain: vi.fn(), setSecondaryPaneFirst: vi.fn(),
     selectConversationCommand: select, updateSplitConversationId: vi.fn(), request, setActionError: vi.fn(),
   }));
   return { hook, focus, select, request };

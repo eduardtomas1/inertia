@@ -2,6 +2,140 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.97 — 2026-12-27
+
+A sidebar sorted by what needs you, chat groups, profiles, one place for
+what a chat needs, a calmer Settings, a one-time tour of what changed, and
+current provider support.
+
+### Sidebar
+
+- Open chats are listed under Needs you, Idle and Working, and move between them
+  as their state changes. The day headings, the separate No project area and
+  the Working shelf with its setting are gone. Chats without a project are
+  listed with the others as Chat folder.
+- Each chat takes two short lines. A dot marks a chat that waits on you, has
+  finished or is working, and a waiting chat shows the command or question
+  under its title. About three more chats fit in the same space.
+- New chat and Search sit in two rows at the top, and every chat shows its
+  project.
+- Select several chats with Command-click (Ctrl-click on Windows and Linux),
+  Shift-click or Shift+Space, then pin, settle, reopen, snooze or group them
+  together, or drag them all at once. One Undo puts them all back.
+- Settling a chat ends its snooze, and Undo brings the snooze back.
+- Rows no longer shift slightly the first time you fold a group after launch,
+  and a row that turns back mid-move continues from where it is.
+- The open chat stays readable when the system uses forced colours.
+
+### Chat groups
+
+- Keep related chats together under one collapsible heading, even when they
+  belong to different projects. A collapsed group still shows the most urgent
+  state inside it, and the group moves to Needs you when one of its chats does.
+- Drag a chat into a group, reorder it inside the group, or drag it back out.
+  Chats you hold over a group stay in it while you point at any of its rows.
+  The chat's menu, the chat header and Search everything offer the same, and
+  Alt+Up and Alt+Down move a chat within its group.
+- Settle, snooze, reopen, pin or ungroup a whole group, with one Undo for all of
+  it. Undo also covers adding, moving and removing a chat and renaming a group.
+  The heading reads "2 of 5" when a profile, project or search hides some
+  of its chats.
+- A fork, or a chat an agent starts, joins the group of the chat it came from
+  when that chat has one. Agents can also organize groups when you ask.
+- Rename, snooze or wake a chat's group from Search everything.
+- Recovery files include your groups and profiles. Files from earlier versions
+  still import; earlier versions cannot read the new files.
+
+### Profiles
+
+- Save a named, coloured set of projects and switch between them from a row at
+  the bottom of the sidebar. The list, its counts, Tasks and Schedules follow
+  the profile you are in, and a project you add while a profile is showing
+  joins it.
+- A new chat starts in a project of the profile you are in. A search there says
+  when there are matches outside it and can search all projects.
+- A dot on a profile tells you its chats need you, failed, are working or have
+  something unread.
+- Switch with a click, from Search everything, with a two-finger swipe on
+  macOS, or from the keyboard: Command+Option+Left and Right on macOS,
+  Ctrl+Alt+Left and Right on Windows, Alt+Left and Right on Linux.
+- The project or profile you were showing comes back after a restart.
+
+### Composer
+
+- A status pill above the message box shows what the chat is doing and what it
+  needs: approvals, questions, secrets, usage limits, connection trouble and
+  notices. It grows into a panel when you have something to answer. Requests
+  always come first, and their buttons wait a moment, so a double click cannot
+  answer the next one by accident.
+- A command approval shows the request's title when it says more than the
+  command and its reason.
+- With a goal showing, the ring for maximum reasoning follows the message box
+  only.
+- A pending question no longer takes the Enter key from the message you are
+  writing. Answer it in the status pill, with the keys 1 to 9 if you like.
+- The message box's menus open from their button with Reduce Motion on, and the
+  branch menu stays inside its own chat in a split view.
+
+### Chats
+
+- The chat details card is denser: its controls sit inline, and session, weekly
+  and context usage are always visible. All three show what is left, and Claude's
+  separate weekly limit for apps is named as such.
+- The list of panels you can open shows only the ones that can open right now.
+- A run that fails is reported once, as a short block in the conversation.
+- A long chat returns to the message you were reading after you visit Settings,
+  Tasks, Schedules or the Library.
+- A keyboard shortcut pressed while a dialog is closing is no longer lost.
+- When part of the window cannot load, it says so where it would have been and
+  offers Retry, and the rest of the chat keeps working.
+- Chats use much less processor time while an answer streams, which helps most
+  when several chats run at once or on slower computers.
+- Chats with many delegated tasks stay responsive as the chat grows.
+- A delegated task keeps recording its progress if the project folder is moved
+  or removed while the chat is running.
+
+### Settings
+
+- Settings opens on one searchable list of every category with its current
+  value. Press `/` to search, open a category, and use Escape to step back.
+
+### What's new
+
+- After updating, Inertia shows the new features once, each with a short
+  demonstration and a button to try it. You can reopen it from Help, Search
+  everything or Settings.
+- Help explains chat groups, profiles and selecting several chats.
+
+### Agents and providers
+
+- Token totals from Cursor, Kimi Code, Grok and Antigravity are kept again, and
+  include subagent use when the provider reports a session total. A malformed
+  total no longer replaces the usage already saved for a chat.
+- When Claude is waiting for an account usage limit to reset, Inertia says so
+  and shows when the limit resets. It waits when the reset is within 12
+  minutes and otherwise ends the turn as usage-limited straight away.
+- Kimi Code's retry and approval-review notices appear as activity in the
+  turn and no longer inside the answer.
+- OpenCode 2.2.3 and newer receive the plugin restriction in the form they now
+  read.
+- New API keys start on the current model at the price they had: Claude Fable
+  5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5, and GPT-6.2 Sol, with GPT-6.3 Astra
+  to choose. Cost estimates know the newest models.
+- Checked without signing in: Codex App Server 0.180.0, Claude Code 2.1.357,
+  Kimi Code 2.11.0, Pi 1.12.0 and OpenCode 2.6.7.
+
+### Dependencies
+
+- Electron 45.8.2, Claude Agent SDK 0.3.357, Anthropic SDK 1.25.0, Cursor SDK
+  1.7.0 and Agent Client Protocol SDK 2.16.0.
+- TanStack Virtual 3.15.4, highlight.js 11.13.0, Lucide 1.96.0, ws 8.23.4,
+  xa11y 0.16.4 and Inter 5.3.2.
+- hono 4.13.28 and parse5 8.1.1, which fix security advisories in the
+  production dependency audit.
+- Development tools: TypeScript 7.1.2, oxlint 1.99.0, oxlint-tsgolint 7.1.2000
+  and Babel parser 7.29.21.
+
 ## 0.0.96 — 2026-12-17
 
 A fix for messages sent to an agent twice when you send them while it is still

@@ -13,10 +13,14 @@ function block(selector: string, source = css): string {
 }
 
 describe("workspace panel launcher", () => {
-  it("hovers on --fill, highlights on --fill-strong and dims unavailable rows to the shared opacity", () => {
+  it("hovers on --fill, highlights on --fill-strong and has no heading or dimmed rows", () => {
     expect(block(".workspace-panel-launcher-list > button:hover")).toContain("background: var(--fill);");
     expect(block(".workspace-panel-launcher-list > button.is-highlighted")).toContain("background: var(--fill-strong);");
-    expect(block(".workspace-panel-launcher-list > .is-unavailable")).toContain("opacity: var(--disabled-opacity);");
+    expect(block(".workspace-panel-launcher-list > button")).toContain("min-height: var(--ui-control-height);");
+    expect(block(".workspace-panel-launcher-list > button")).toContain("color: var(--text);");
+    expect(css).not.toContain(".workspace-panel-launcher-list > h3");
+    expect(css).not.toContain(".workspace-panel-launcher-list > .is-unavailable");
+    expect(block(".workspace-panel-launcher-notes")).toContain("color: var(--text-faint);");
   });
 
   it("keeps menu hints and loading lines in muted text, not the warning colour", () => {
@@ -364,6 +368,13 @@ describe("sidebar", () => {
     expect(block(".activity-thread", workIndex)).toContain("--thread-actions-width: 96px;");
     const inset = /^:is\(\n(?<list>[\s\S]*?)\n\):focus-visible \{\n  outline-offset: -2px;\n\}/mu.exec(css)?.groups?.list ?? "";
     expect(inset).toContain(".activity-show-more");
+  });
+
+  it("shortens the New chat shortcut before the label and hides no header button when narrow", () => {
+    const label = block(".sidebar-primary-action > span", navigation);
+    for (const declaration of ["flex: 0 0 auto;", "white-space: nowrap;"]) expect(label).toContain(declaration);
+    expect(block(".sidebar-primary-action > kbd", navigation)).toContain("text-overflow: ellipsis;");
+    expect(navigation).not.toMatch(/\.sidebar\.is-narrow[^{}]*\{[^}]*display: none;/u);
   });
 
   it("renames a project inline without a framed card", () => {

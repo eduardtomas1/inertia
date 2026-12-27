@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { HARNESS_STEERING_CAPABILITIES } from "../../shared/follow-up-steer";
 import type { KnownHarnessId } from "../../shared/model-routing";
 import type { ProviderId } from "./contracts";
+import { CURSOR_SDK_VERSION } from "../../shared/cursor-sdk-auth";
 
 export const PROVIDER_CAPABILITY_IDS = [
   "text-streaming",
@@ -317,7 +318,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     harnessId: "claude-agent-sdk",
     implementationRevision: 1,
     protocolRevision: "claude-agent-sdk/messages-v1",
-    bundledSdkVersion: "0.3.346",
+    bundledSdkVersion: "0.3.357",
     requiresConfiguration: ["custom-backend", "endpoint-selection"],
     support: {
       ...CORE_NATIVE,
@@ -338,8 +339,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "cursor",
     harnessId: "cursor-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.15.0/cursor",
-    bundledSdkVersion: "2.15.0",
+    protocolRevision: "acp-v1/sdk-2.16.0/cursor",
+    bundledSdkVersion: "2.16.0",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -353,7 +354,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
   },
   {
     providerId: "cursor", harnessId: "cursor-sdk", implementationRevision: 1,
-    protocolRevision: "cursor-sdk/1.5.7/owned-worker-v1", bundledSdkVersion: "1.5.7",
+    protocolRevision: `cursor-sdk/${CURSOR_SDK_VERSION}/owned-worker-v1`, bundledSdkVersion: CURSOR_SDK_VERSION,
     support: { "text-streaming": "native", reasoning: "native", "tool-activity": "native",
       "session-resume": "native", "native-session-id": "native", cancellation: "native",
       "follow-up-steer": "native", "provider-native-tools": "native", "host-tool-bridge": "host-exact-turn",
@@ -363,8 +364,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "kimi",
     harnessId: "kimi-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.15.0/kimi",
-    bundledSdkVersion: "2.15.0",
+    protocolRevision: "acp-v1/sdk-2.16.0/kimi",
+    bundledSdkVersion: "2.16.0",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -378,7 +379,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "opencode",
     harnessId: "opencode-sdk",
     implementationRevision: 3,
-    protocolRevision: "opencode-owned-server/sdk-1.19.6+http-2.0.28",
+    protocolRevision: "opencode-owned-server/sdk-1.19.6+http-2.6.7",
     bundledSdkVersion: "1.19.6",
     support: {
       ...CORE_NATIVE,
@@ -392,8 +393,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "antigravity",
     harnessId: "antigravity-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.15.0/antigravity",
-    bundledSdkVersion: "2.15.0",
+    protocolRevision: "acp-v1/sdk-2.16.0/antigravity",
+    bundledSdkVersion: "2.16.0",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -408,8 +409,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "grok",
     harnessId: "grok-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.15.0/grok",
-    bundledSdkVersion: "2.15.0",
+    protocolRevision: "acp-v1/sdk-2.16.0/grok",
+    bundledSdkVersion: "2.16.0",
     support: {
       ...CORE_NATIVE,
       images: "negotiated",

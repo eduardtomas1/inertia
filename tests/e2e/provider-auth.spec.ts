@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 const AUTH_URL = "https://claude.com/cai/oauth/authorize?client_id=fixture&response_type=code&state=fixture-state&code_challenge=fixture-challenge";
 
@@ -58,7 +59,7 @@ test.afterAll(async () => {
 
 test("hands Claude's PTY OAuth URL to the desktop browser exactly once", async () => {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
   const claude = page.getByRole("button", { name: "Configure Claude" });
   await expect(claude).toContainText("Sign in required", { timeout: 20_000 });
   await claude.click();

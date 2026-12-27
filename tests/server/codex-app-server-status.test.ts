@@ -44,7 +44,7 @@ describe("Codex App Server generated lifecycle surfaces", () => {
     expect(codexHookActivityPhase("hook/completed", "future-status")).toBe("failed");
   });
 
-  it("keeps an explicit disposition for every reviewed 0.175.0 notification", () => {
+  it("keeps an explicit disposition for every reviewed 0.180.0 notification", () => {
     expect(Object.keys(CODEX_APP_SERVER_NOTIFICATION_DISPOSITIONS)).toHaveLength(90);
     expect(CODEX_APP_SERVER_NOTIFICATION_DISPOSITIONS).toMatchObject({
       "account/gatewayOAuth/changed": "ignored",
@@ -77,7 +77,7 @@ describe("Codex App Server generated lifecycle surfaces", () => {
     });
   });
 
-  it("keeps an explicit disposition for every reviewed 0.175.0 server request", () => {
+  it("keeps an explicit disposition for every reviewed 0.180.0 server request", () => {
     expect(Object.keys(CODEX_APP_SERVER_REQUEST_DISPOSITIONS)).toHaveLength(10);
     expect(CODEX_APP_SERVER_REQUEST_DISPOSITIONS).toMatchObject({
       "item/commandExecution/requestApproval": "handled",

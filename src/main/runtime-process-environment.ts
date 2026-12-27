@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { GIT_LAUNCH_ENVIRONMENT_KEYS } from "../node/git-environment";
 import {
+  decodedUrlRepresentations,
   isCredentialFreeProviderHttpEndpoint,
   isClaudeCloudRoutingEnvironmentKey,
   isValidClaudeCloudRoutingEnvironmentValue,
@@ -142,30 +143,8 @@ const PROVIDER_HTTP_ENDPOINT_ROUTING_ENVIRONMENT_KEY_SET = new Set<string>(
 
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/u;
 const URL_DOT_SEGMENT = /(?:^|[\\/])\.{1,2}(?=[\\/?#]|$)/u;
-const MAXIMUM_URL_DECODE_PASSES = 4;
 const MAXIMUM_NO_PROXY_ENTRIES = 256;
 const MAXIMUM_NO_PROXY_ENTRY_LENGTH = 512;
-
-function decodedUrlRepresentations(value: string): string[] | null {
-  const representations = [value];
-  let current = value;
-  for (let pass = 0; pass < MAXIMUM_URL_DECODE_PASSES; pass += 1) {
-    let decoded: string;
-    try {
-      decoded = decodeURIComponent(current);
-    } catch {
-      return null;
-    }
-    if (decoded === current) return representations;
-    representations.push(decoded);
-    current = decoded;
-  }
-  try {
-    return decodeURIComponent(current) === current ? representations : null;
-  } catch {
-    return null;
-  }
-}
 
 function credentialFreeUrl(
   value: string,

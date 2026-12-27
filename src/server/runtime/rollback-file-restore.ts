@@ -8,10 +8,11 @@ import { CheckpointError, createCheckpoint, deleteCheckpoint } from "../checkpoi
 import type { RuntimeStore } from "../database";
 import { captureGitArtifactState, compareGitSnapshots, listIndexedGitPaths } from "../git/artifacts";
 import { MAX_DIFF_FILES } from "../git/constants";
-import { canonicalDirectoryPath, isContained, repositoryRoot, validatedEntryPaths } from "../git/paths";
+import { canonicalDirectoryPath, repositoryRoot, validatedEntryPaths } from "../git/paths";
 import { GitError } from "../git/types";
 import { restoreConversationCheckpoint } from "./checkpoint-restoration";
 import { claimCheckoutForRestore, type CheckoutRestoreActivity } from "./checkout-restore-fence";
+import { isInsideOrEqual, isStrictlyInside } from "../../node/path-containment";
 
 export type RestoreConversationCheckpoint = typeof restoreConversationCheckpoint;
 
@@ -251,9 +252,9 @@ async function removeCreated(repositoryPath: string, paths: readonly string[], d
     try {
       const [entry] = await validatedEntryPaths(workspace, [path], options);
       const target = resolve(workspace, entry!);
-      if (!isContained(root, target) || !isContained(workspace, target) || target === workspace) continue;
+      if (!isInsideOrEqual(root, target) || !isStrictlyInside(workspace, target)) continue;
       const canonicalParent = await realpath(dirname(target));
-      if (!isContained(root, canonicalParent) || !isContained(workspace, canonicalParent)) continue;
+      if (!isInsideOrEqual(root, canonicalParent) || !isInsideOrEqual(workspace, canonicalParent)) continue;
       if (!(await lstat(target)).isFile()) continue;
       await unlink(target);
       removed.push(path);

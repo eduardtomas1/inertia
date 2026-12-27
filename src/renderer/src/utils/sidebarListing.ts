@@ -52,22 +52,47 @@ export function sidebarHighlightedConversationId(
   return liveListedAncestor(activeConversationId, lineageById(conversations, archived));
 }
 
-export function delegatedAttentionByConversation(
+function eachDelegatedAttention(
   conversations: readonly ListingShell[],
-  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
-): ReadonlyMap<string, DelegatedAttention> {
+  archived: readonly ArchivedLineageShell[],
+  visit: (targetId: string, child: ListingShell, attention: DelegatedAttention) => void,
+): void {
   let byId: ReadonlyMap<string, LineageShell> | undefined;
-  let flagged: Map<string, DelegatedAttention> | undefined;
   for (const conversation of conversations) {
     const attention = childAttention(conversation);
     if (attention === null) continue;
     byId ??= lineageById(conversations, archived);
     const target = liveListedAncestor(conversation.id, byId);
-    if (target === null) continue;
+    if (target !== null) visit(target, conversation, attention);
+  }
+}
+
+export function delegatedAttentionByConversation(
+  conversations: readonly ListingShell[],
+  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+): ReadonlyMap<string, DelegatedAttention> {
+  let flagged: Map<string, DelegatedAttention> | undefined;
+  eachDelegatedAttention(conversations, archived, (target, _child, attention) => {
     flagged ??= new Map();
     if (flagged.get(target) !== "approval") flagged.set(target, attention);
-  }
+  });
   return flagged ?? EMPTY_ATTENTION;
+}
+
+const NO_DELEGATED_REQUESTS: ReadonlyMap<string, readonly string[]> = new Map();
+
+export function delegatedRequestsByConversation(
+  conversations: readonly ListingShell[],
+  archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+): ReadonlyMap<string, readonly string[]> {
+  let sources: Map<string, string[]> | undefined;
+  eachDelegatedAttention(conversations, archived, (target, child) => {
+    sources ??= new Map();
+    const children = sources.get(target);
+    if (children) children.push(child.id);
+    else sources.set(target, [child.id]);
+  });
+  return sources ?? NO_DELEGATED_REQUESTS;
 }
 
 const NO_RUNNING_SUBAGENTS: ReadonlyMap<string, number> = new Map();
@@ -108,9 +133,21 @@ function sameItems<Item>(left: readonly Item[], right: readonly Item[]): boolean
   return left.length === right.length && left.every((item, index) => item === right[index]);
 }
 
+function reuseLists(
+  previous: ReadonlyMap<string, readonly string[]>,
+  next: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const reused = new Map([...next].map(([id, items]) => {
+    const before = previous.get(id);
+    return [id, before && sameItems(before, items) ? before : items] as const;
+  }));
+  return sameEntries(previous, reused) ? previous : reused;
+}
+
 export function createSidebarListingSelectors<Shell extends ListingShell & Pick<ConversationShell, "status">>() {
   let listed: readonly Shell[] = [];
   let attention = EMPTY_ATTENTION;
+  let requests = NO_DELEGATED_REQUESTS;
   let pending = NO_RUNNING_SUBAGENTS;
   let working = NO_RUNNING_SUBAGENTS;
   return {
@@ -136,6 +173,13 @@ export function createSidebarListingSelectors<Shell extends ListingShell & Pick<
       const next = delegatedAttentionByConversation(conversations, archived);
       if (!sameEntries(attention, next)) attention = next;
       return attention;
+    },
+    requests(
+      conversations: readonly Shell[],
+      archived: readonly ArchivedLineageShell[] = NO_ARCHIVED_LINEAGE,
+    ): ReadonlyMap<string, readonly string[]> {
+      requests = reuseLists(requests, delegatedRequestsByConversation(conversations, archived));
+      return requests;
     },
   };
 }

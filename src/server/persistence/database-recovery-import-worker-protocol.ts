@@ -2,6 +2,7 @@ import { isAbsolute } from "node:path";
 
 import { z } from "zod";
 
+import { MAX_PROJECT_PROFILES } from "../../shared/project-profiles";
 import {
   DATABASE_RECOVERY_BUNDLE_MAX_ATTACHMENTS,
   DATABASE_RECOVERY_EXPORT_MAX_CONVERSATIONS,
@@ -39,6 +40,7 @@ const receipt = z.object({
   alreadyImported: z.boolean(),
   attachments: z.number().int().min(0).max(DATABASE_RECOVERY_BUNDLE_MAX_ATTACHMENTS).optional(),
   missingAttachments: z.number().int().min(0).max(DATABASE_RECOVERY_BUNDLE_MAX_ATTACHMENTS).optional(),
+  skippedProfiles: z.number().int().min(0).max(MAX_PROJECT_PROFILES).optional(),
 }).strict();
 const result = z.discriminatedUnion("ok", [
   z.object({

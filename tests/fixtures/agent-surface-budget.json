@@ -184,6 +184,10 @@
       "claude": 484,
       "codex": 416
     },
+    "inertia_group_conversation": {
+      "claude": 915,
+      "codex": 848
+    },
     "inertia_wait_for_task": {
       "claude": 492,
       "codex": 426

@@ -21,6 +21,7 @@ import { useDetachedShortcuts } from "./components/detached/useDetachedShortcuts
 import { useDocumentPresence } from "./hooks/useDocumentPresence";
 import { EditorPreferenceContext, useAvailableEditors } from "./hooks/useAvailableEditors";
 import { useInertiaConnection } from "./hooks/useInertiaConnection";
+import { connectionToastError, RuntimeConnectionFallback, RuntimeConnectionProvider } from "./components/RuntimeConnectionStatus";
 import { useStableController } from "./hooks/useStableController";
 import { useTheme } from "./hooks/useTheme";
 import { withRequestId, type CommandWithoutId } from "./lib/runtimeCommands";
@@ -221,7 +222,7 @@ export default function DetachedChatApp({
     createConversation: () => {
       if (projectId) openInMain(newChatTarget(projectId));
     },
-    openSettings: () => openInMain({ kind: "settings", page: "appearance" }),
+    openSettings: () => openInMain({ kind: "settings" }),
     closeWindow,
   });
   const setTerminalToggle = useCallback((toggle: (() => void) | null) => {
@@ -294,8 +295,10 @@ export default function DetachedChatApp({
     detectedEditors,
   }), [detectedEditors, settings.preferredEditor]);
   const platform = window.inertia?.getPlatform?.() ?? "unknown";
+  const visibleError = actionError ?? connectionToastError(connection);
   return (
     <EditorPreferenceContext.Provider value={editorPreference}>
+    <RuntimeConnectionProvider connection={connection}>
     <WorkingIndicatorProvider settings={settings.workingIndicator}>
     <TimelineRuntimeProviders status={connection.status} request={request}>
     <WatcherContext.Provider value={watchers.surface}>
@@ -322,9 +325,10 @@ export default function DetachedChatApp({
         onTerminalToggleChange={setTerminalToggle}
       />
 
-      {(actionError || connection.error) && (
+      <RuntimeConnectionFallback />
+      {visibleError && (
         <div className="detached-chat-error" role="alert">
-          <span>{actionError ?? connection.error}</span>
+          <span>{visibleError}</span>
           <button type="button" onClick={() => {
             setActionError(null);
             connection.clearError();
@@ -338,6 +342,7 @@ export default function DetachedChatApp({
     </WatcherContext.Provider>
     </TimelineRuntimeProviders>
     </WorkingIndicatorProvider>
+    </RuntimeConnectionProvider>
     </EditorPreferenceContext.Provider>
   );
 }

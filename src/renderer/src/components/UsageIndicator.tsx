@@ -1,5 +1,5 @@
 import { useUsageLimitsContext } from "./usage-limits-state";
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, EyeOff, X } from "lucide-react";
 
 import type {
@@ -20,13 +20,19 @@ import {
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { TooltipButton } from "./TooltipButton";
 import { outsidePointerShouldRestoreFocus } from "../utils/dismissibleMenu";
+import { followComposerPopover } from "../utils/followComposerPopover";
 import { INTERFACE_LOCALE } from "../lib/locale";
 import { promptCacheStatus } from "../utils/compactOnReturn";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
 import { formatUpdatedAge } from "../utils/quotaAge";
+import { clampRemainingPercent } from "../utils/headerUsageMeter";
+import { selectUsageWindows } from "../utils/usageWindowSelection";
+import { CONTEXT_NEAR_LIMIT_REMAINING_PERCENT, ContextRing, contextRingState } from "./usage/ContextRing";
 import { LimitRows } from "./usage/LimitBar";
+import { lazySurface } from "./lazySurface";
+import { failedQuietly } from "./surfaceFailure";
 
-const UsageAccountsHint = lazy(async () => ({ default: (await import("./usage/UsageAccountsHint")).UsageAccountsHint }));
+const UsageAccountsHint = lazySurface(async () => ({ default: (await import("./usage/UsageAccountsHint")).UsageAccountsHint }), failedQuietly);
 
 type UsageIndicatorProps = {
   providerId?: string;
@@ -39,6 +45,7 @@ type UsageIndicatorProps = {
    * native account limits in memory.
    */
   quotaSource: UsageQuotaSource;
+  modelNames?: readonly string[];
   mode: UsageDisplayMode;
   providerLabel: string;
   contextQuality?: ContextUsageDataQuality;
@@ -47,19 +54,13 @@ type UsageIndicatorProps = {
 };
 
 const PROMPT_CACHE_REFRESH_MS = 30_000;
+const NO_MODEL_NAMES: readonly string[] = [];
 
 const processedScopes = new Set<NonNullable<ThreadUsageSnapshot["totalProcessedScope"]>>([
   "thread",
   "session",
   "run",
 ]);
-
-export const CONTEXT_NEAR_LIMIT_REMAINING_PERCENT = 20;
-export type ContextRingState = "current" | "stale" | "near-limit" | "unavailable";
-
-export function displayPercent(value: number): number | null {
-  return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null;
-}
 
 function dateLabel(
   value: string | null,
@@ -157,12 +158,6 @@ function contextDetail(usage: ThreadUsageSnapshot | null): string | null {
   return validMax ? `${compactTokenCount(maxTokens)} window · occupancy unavailable` : null;
 }
 
-export function contextRingState(context: ContextUsageDisplayValue): ContextRingState {
-  if (context.quality === "unavailable" || context.remainingPercent === null) return "unavailable";
-  if (context.remainingPercent <= CONTEXT_NEAR_LIMIT_REMAINING_PERCENT) return "near-limit";
-  return context.quality === "stale" ? "stale" : "current";
-}
-
 export function contextTriggerSummary(
   context: ContextUsageDisplayValue,
   quotaRefreshing: boolean,
@@ -177,46 +172,13 @@ export function contextTriggerSummary(
   return `Context window ${context.remainingPercent}% remaining${qualifiers.length > 0 ? `, ${qualifiers.join(" and ")}` : ""}.${quotaRefreshing ? " Provider quota refreshing." : ""}`;
 }
 
-function ContextRing({
-  context,
-  quotaRefreshing,
-}: {
-  context: ContextUsageDisplayValue;
-  quotaRefreshing: boolean;
-}): React.JSX.Element {
-  const state = contextRingState(context);
-  const value = context.remainingPercent;
-  return (
-    <span
-      className={`usage-context-ring is-${state}${context.quality === "stale" ? " has-stale-value" : ""}`}
-      data-context-ring-state={state}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 24 24" focusable="false">
-        <circle className="usage-context-ring-track" cx="12" cy="12" r="9.5" pathLength="100" />
-        {value !== null && (
-          <circle
-            className="usage-context-ring-value"
-            cx="12"
-            cy="12"
-            r="9.5"
-            pathLength="100"
-            strokeDasharray={`${value} ${100 - value}`}
-          />
-        )}
-      </svg>
-      {value !== null && <span className="usage-context-ring-label">{value}</span>}
-      {quotaRefreshing && <span className="usage-quota-refresh-indicator" />}
-    </span>
-  );
-}
-
 export function UsageIndicator({
   providerId,
   usage,
   rateLimits,
   rateLimitState,
   quotaSource,
+  modelNames = NO_MODEL_NAMES,
   mode,
   providerLabel,
   contextQuality = usage ? "current" : "unavailable",
@@ -250,10 +212,7 @@ export function UsageIndicator({
         lastAttemptedAt: null,
         refreshing: false,
       };
-  const tightestQuota = scopedRateLimits.reduce<number | null>((lowest, limit) => {
-    const remaining = displayPercent(limit.remainingPercent);
-    return remaining !== null && (lowest === null || remaining < lowest) ? remaining : lowest;
-  }, null);
+  const { tightest } = selectUsageWindows(scopedRateLimits, modelNames, now);
 
   const closePopover = useCallback((restoreFocus: boolean, unlessFocusMoved = false): void => {
     setOpen(false);
@@ -282,11 +241,7 @@ export function UsageIndicator({
   useLayoutEffect(() => {
     if (!open) return;
     const popover = document.getElementById(detailsId)!;
-    let active = true;
-    let stop: (() => void) | undefined;
-    void import("../utils/composerPopoverPlacement").then(({ observeComposerPopover }) => {
-      if (active) stop = observeComposerPopover(triggerRef.current!, popover, () => undefined);
-    });
+    const stopFollowing = followComposerPopover(triggerRef.current!, popover);
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;
       if (target instanceof Node && !anchorRef.current?.contains(target)) {
@@ -302,8 +257,7 @@ export function UsageIndicator({
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
-      active = false;
-      stop?.();
+      stopFollowing();
       popover.removeAttribute("data-composer-popover-positioned");
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
@@ -441,9 +395,9 @@ export function UsageIndicator({
                     : quotaStateDetail(scopedRateLimitState)}
                 </p>
               )}
-              {open && providerId && tightestQuota !== null && limitsContext && (
+              {open && providerId && tightest && limitsContext && (
                 <Suspense fallback={null}>
-                  <UsageAccountsHint providerId={providerId} remaining={tightestQuota} />
+                  <UsageAccountsHint providerId={providerId} remaining={clampRemainingPercent(tightest.remainingPercent)} />
                 </Suspense>
               )}
               {hasQuota && (

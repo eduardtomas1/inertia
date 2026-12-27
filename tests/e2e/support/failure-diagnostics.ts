@@ -1,5 +1,11 @@
 import { expect, type ElectronApplication, type Locator } from "@playwright/test";
 
+export async function expectFailureSummary(summary: Locator, title: string, reason: string): Promise<void> {
+  await expect(summary.locator(".turn-failure-heading > strong")).toHaveText(title);
+  await expect(summary.locator(".turn-failure-reason")).toHaveText(reason);
+  await expect(summary).toHaveCSS("border-bottom-width", "0px");
+}
+
 export async function verifyFailureDiagnostics(
   diagnostics: Locator,
   capture: (name: string, target: Locator) => Promise<void>,

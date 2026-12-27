@@ -1,6 +1,6 @@
 import { isMaximumReasoning } from "../../utils/maxReasoning";
 import "./ComposerSurface.css";
-import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { ChatAttachment, PromptPreset } from "@shared/contracts";
 import { chatAttachmentKind } from "@shared/attachments";
@@ -44,7 +44,6 @@ import { useRuntimeQueueSummary } from "./runtimeQueueEvents";
 import { resumeRuntimeQueue } from "./runtimeQueueClient";
 import { useQueuedMessageEdit } from "./useQueuedMessageEdit";
 import { useComposerMenus } from "./useComposerMenus";
-import { useTextareaAutosize } from "./useTextareaAutosize";
 import { parseCompactComposerCommand } from "../../utils/composerCommands";
 import { useComposerSnapshots } from "./useComposerSnapshots";
 import { useComposerPreviewAnnotations } from "./useComposerPreviewAnnotations";
@@ -66,23 +65,24 @@ import { useComposerAgentCall } from "./useComposerAgentCall";
 import { harnessImageInputUnavailableReason } from "../../../../shared/provider";
 import { clearPersistedComposerDraft, persistComposerDraft, readComposerDraft } from "../../utils/composerDraftPersistence";
 import { keepComposerDraftAttachments, takeComposerDraftAttachments } from "../../utils/composerDraftAttachments";
-import { ComposerRouteBanners } from "./ComposerRouteBanners";
+import { ComposerRouteStatus } from "./ComposerRouteStatus";
 import { ComposerBannerDock } from "./ComposerBannerDock";
-import { ComposerAboveSlot } from "./ComposerAboveSlot";
-import { ComposerQuestionDrawer } from "./ComposerQuestionDrawer";
-import { useComposerQuestion } from "./useComposerQuestion";
+import { AttachmentImportStatus, CompactionStatus, ComposerErrorStatus, RouteCheckStatus } from "./ComposerStatusItems";
+import { StatusSurface, StatusSurfaceBoundary } from "../status-surface/StatusSurface";
 import { DEFAULT_COMPACT_ON_RETURN } from "@shared/compact-on-return";
 import { useCompactOnReturn } from "./useCompactOnReturn";
 import { CompactOnReturnFailure } from "./CompactOnReturnFailure";
 import { composeComposerCitations } from "../../utils/composerCitations";
 import { useComposerCitations } from "./useComposerCitations";
+import { lazySurface } from "../lazySurface";
+import { failedComposerSurface } from "./composerSurfaceFailure";
 /*
  * The resume surface only matters once /resume runs, and the composer sits in
  * the entry chunk. Loading it on demand keeps the picker and its list rendering
  * out of first paint.
  */
-const ChatResumeControl = lazy(async () => ({ default: (await import("../ChatResumeControl")).ChatResumeControl }));
-const ChatGoalControl = lazy(async () => ({ default: (await import("../ChatGoalControl")).ChatGoalControl }));
+const ChatResumeControl = lazySurface(async () => ({ default: (await import("../ChatResumeControl")).ChatResumeControl }), failedComposerSurface("The chat list"));
+const ChatGoalControl = lazySurface(async () => ({ default: (await import("../ChatGoalControl")).ChatGoalControl }), failedComposerSurface("The goal panel", ({ open }) => open));
 export const DRAFT_PERSISTENCE_DELAY_MS = 275;
 // The first non-empty edit is synchronous. During uninterrupted typing, a
 // force-terminated renderer can lose at most this much newer draft history;
@@ -156,8 +156,8 @@ export const Composer = memo(function Composer({
   onStop,
   onClearPromptContext,
   hasPendingQuestionOrApproval = false,
-  question: pendingQuestion = null,
-}: ComposerProps & { hasPendingQuestionOrApproval?: boolean }): React.JSX.Element {
+  questionWaiting = false,
+}: ComposerProps & { hasPendingQuestionOrApproval?: boolean; questionWaiting?: boolean }): React.JSX.Element {
   const latestKnownTurn = latestTurnSummary ?? latestTurn;
   const [message, setMessage] = useState(
     () => readComposerDraft(conversation.id),
@@ -443,8 +443,6 @@ export const Composer = memo(function Composer({
     };
   }, []);
 
-  useTextareaAutosize(textareaRef, messageText);
-
   const applyMessage = (next: string): void => {
     const previous = draftValueRef.current;
     if (next === previous) return;
@@ -463,7 +461,6 @@ export const Composer = memo(function Composer({
     draft: () => ({ text: draftValueRef.current.trim().length > 0, extras: draftHasExtras() }) });
   const updateMessage = promptHistoryController.replaceMessage;
   const updateMessageText = citations.updateMessageText;
-  const question = useComposerQuestion({ question: pendingQuestion, textareaRef, composerRef, disabled: disabled || conversationUpdatePending });
   const agentCall = useComposerAgentCall({ conversationId: conversation.id, providerId: conversation.providerId, message: messageText, customAgents, replaceMessage: updateMessageText, textareaRef, onOpenSettings: onOpenCustomAgentSettings });
 
   const addFileReference = (path: string): void => {
@@ -492,7 +489,6 @@ export const Composer = memo(function Composer({
   };
 
   const submit = (): Promise<void> => submitWith(undefined);
-  const submitOrAnswer = question ? question.submit : submit;
   const submitWith = async (historyOverride: "compact" | "full" | undefined): Promise<void> => {
     if (attachmentImportingRef.current || conversationContext.isReferencing()) return;
     const compactCommand = parseCompactComposerCommand(message);
@@ -1033,7 +1029,7 @@ export const Composer = memo(function Composer({
       updatePromptStash((current) => setPromptStashRecurrence(current, entryId, recurrence)),
     chooseModelRoute, updateReasoningEffort, updateFastMode, updateConversation,
     sendQueued: (content: string, queuedAttachments: ChatAttachment[]) => onSend(content, queuedAttachments, undefined),
-    submit: submitOrAnswer, stopAndKeepFocus, resumeAndKeepFocus,
+    submit, stopAndKeepFocus, resumeAndKeepFocus,
   });
   const canStashPrompt = Boolean(message.trim()) && attachments.length === 0;
   const promptStashBlockedReason = attachments.length > 0
@@ -1043,9 +1039,24 @@ export const Composer = memo(function Composer({
     const chip = composerRef.current?.querySelector<HTMLButtonElement>(".selected-model-chip");
     if (chip?.getAttribute("aria-expanded") !== "true") chip?.click();
   };
+  const compactionNotice = compactOnReturn.notice(compactNotice);
   return (
+    <StatusSurfaceBoundary scope={conversation.id}>
     <div className="composer-shell">
-      <ComposerAboveSlot />
+      <ComposerRouteStatus conversation={conversation} latestTurn={latestTurn} latestTurnSummary={latestTurnSummary}
+        selectedBackendProfile={selectedBackendProfile} conversationProvider={conversationProvider}
+        providerHandoffPending={providerHandoffPending} disabled={disabled} running={running}
+        onOpenBackendSetup={onOpenBackendSetup} onLimitResetCommand={onLimitResetCommand} onContinueElsewhere={openModelChooser} />
+      {compactOnReturn.failure && <CompactOnReturnFailure message={compactOnReturn.failure} disabled={submissionPending || running}
+        onSendWithoutCompacting={() => void submitWith("full")} onTryAgain={() => void submitWith("compact")} />}
+      {attachmentError && <ComposerErrorStatus id="composer-message" title="Check your message" message={attachmentError}
+        onDismiss={() => setAttachmentError(null)} />}
+      {conversationUpdateError && <ComposerErrorStatus id="composer-setting" title="Setting not changed" message={conversationUpdateError}
+        onDismiss={() => setConversationUpdateError(null)} />}
+      {attachmentImporting && <AttachmentImportStatus />}
+      {!routeReadiness.ready && routeReadiness.transient && !disabled && <RouteCheckStatus title={routeReadiness.title} />}
+      {compactionNotice && <CompactionStatus notice={compactionNotice} onDismiss={clearCompactNotice} />}
+      <StatusSurface onReturnFocus={focusInput} />
       <section
         ref={composerRef}
         className={clsx(
@@ -1060,17 +1071,11 @@ export const Composer = memo(function Composer({
         onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
         onDrop={(event) => { if (!event.dataTransfer.files.length) return; event.preventDefault(); void importAttachments([...event.dataTransfer.files]); }}
       >
-        <ComposerBannerDock>
-          <ComposerRouteBanners conversation={conversation} latestTurn={latestTurn} latestTurnSummary={latestTurnSummary}
-            selectedBackendProfile={selectedBackendProfile} conversationProvider={conversationProvider}
-            providerHandoffPending={providerHandoffPending} disabled={disabled} running={running}
-            onOpenBackendSetup={onOpenBackendSetup} onLimitResetCommand={onLimitResetCommand} onContinueElsewhere={openModelChooser} />
-          {compactOnReturn.failure && <CompactOnReturnFailure message={compactOnReturn.failure} disabled={submissionPending || running}
-            onSendWithoutCompacting={() => void submitWith("full")} onTryAgain={() => void submitWith("compact")} />}
-          {attachmentError && <p className="composer-limit-warning" role="alert">{attachmentError}</p>}
-          {goal && <Suspense fallback={null}><ChatGoalControl {...goal} open={commandSurface === "goal"} onDismiss={dismissCommandSurface} /></Suspense>}
-          {question && <ComposerQuestionDrawer controller={question} onReturnToEditor={focusInput} />}
-        </ComposerBannerDock>
+        {goal && (
+          <ComposerBannerDock>
+            <Suspense fallback={null}><ChatGoalControl {...goal} open={commandSurface === "goal"} onDismiss={dismissCommandSurface} /></Suspense>
+          </ComposerBannerDock>
+        )}
         <div className="composer-queue-slot" ref={setQueueHost} />
         <span className="composer-surface" aria-hidden="true" />
         <span className="composer-ultra-glow" aria-hidden="true" />
@@ -1104,16 +1109,16 @@ export const Composer = memo(function Composer({
           onTogglePreviewContext={togglePreviewContext} onDismissPreviewContext={dismissPreviewContext}
           attachments={attachments} attachmentsDisabled={attachmentImporting || submitting || queuedEdit.saving}
           pendingAttachmentIds={pendingAttachmentIds} onRemoveAttachment={handleRemoveAttachment}
-          textareaRef={textareaRef} message={question ? question.customAnswer : messageText}
-          reservedCharacters={question ? 0 : message.length - messageText.length}
-          citationChips={question ? null : citations.renderChips(queuedEdit.isEditing)}
-          onMessageChange={question ? question.setCustomAnswer : (text) => promptHistoryController.onMessageChange(citations.textChanged(text))} onNavigatePromptHistory={question ? () => false : promptHistoryController.navigate}
-          onImportAttachments={importAttachments} onSubmit={submitOrAnswer} canQueue={canQueue && !question}
+          textareaRef={textareaRef} message={messageText}
+          reservedCharacters={message.length - messageText.length}
+          citationChips={citations.renderChips(queuedEdit.isEditing)}
+          onMessageChange={(text) => promptHistoryController.onMessageChange(citations.textChanged(text))} onNavigatePromptHistory={promptHistoryController.navigate}
+          onImportAttachments={importAttachments} onSubmit={submit} canQueue={canQueue}
           onQueue={() => void queueCurrentMessage()}
           editingQueued={queuedEdit.isEditing} onSaveEdit={queuedEdit.save} onCancelEdit={queuedEdit.cancel}
           canResume={primaryAction === "resume-ready"} onResume={resumeAndKeepFocus}
           running={running}
-          placeholder={question?.placeholder ?? composerPlaceholder({ disabled, running, queueBlocked, hasHistory: hasVisibleHistory || latestKnownTurn !== null, skillsAvailable: Boolean(skillsCapability?.available),
+          placeholder={composerPlaceholder({ disabled, running, queueBlocked, questionWaiting, hasHistory: hasVisibleHistory || latestKnownTurn !== null, skillsAvailable: Boolean(skillsCapability?.available),
             stopsBeforeSending: running && Boolean(onQueueCommand) && !steerCapabilities.canSteer && steerCapabilities.canInterrupt })}
           submissionPending={submissionPending}
           followUpPending={followUpPending}
@@ -1125,13 +1130,12 @@ export const Composer = memo(function Composer({
           chatSuggestions={conversationContext.chatSuggestions} thisChatTitle={conversationContext.thisChatTitle}
           onAddFileReference={addFileReference}
           onReferenceChat={conversationContext.referenceChat} onReferenceThisChat={conversationContext.referenceThisChat}
-          {...skillCompletion} skillOpen={!question && skillCompletion.skillOpen}
+          {...skillCompletion}
           acceptSkill={insertSkill}
           dismissSkills={() => dismissMenu("context-change")}
-          slashMatch={question ? null : slashMatch} agentCall={question ? undefined : agentCall} providerCommandSource={{ load: onListProviderCommands, conversation }}
+          slashMatch={slashMatch} agentCall={agentCall} providerCommandSource={{ load: onListProviderCommands, conversation }}
           onCompactCommand={() => void compact({ kind: "compact" })}
           compactUnavailableReason={compactUnavailableReason}
-          compactNotice={compactOnReturn.notice(compactNotice)}
           handoffNotice={handoffNotice}
           goalAvailable={Boolean(goal)}
           onOpenGoal={() => {
@@ -1151,7 +1155,7 @@ export const Composer = memo(function Composer({
         <ComposerToolbar
           actions={actions} disabled={disabled} running={running}
           attachmentCount={attachments.length} attachmentDisabled={disabled || sending || submitting || attachmentImporting}
-          attachmentImporting={attachmentImporting} onChooseAttachments={toolbarActions.chooseAttachments}
+          onChooseAttachments={toolbarActions.chooseAttachments}
           imageInputUnavailableReason={imageInputUnavailableReason} onRunAction={onRunAction}
           skills={skills} skillsCapability={skillsCapability} skillsLoading={skillsLoading} skillsError={skillsError}
           skillQuery={skillCompletion.skillQuery} skillListboxId={skillCompletion.skillListboxId}
@@ -1169,11 +1173,11 @@ export const Composer = memo(function Composer({
           onUpdateFastMode={toolbarActions.updateFastMode} conversation={conversation}
           checkoutBranch={checkoutBranch} showCheckoutContext={showCheckoutContext} scratchWorkspace={scratchWorkspace}
           newChatProjectPicker={newChatProjectPicker} newChatCheckout={newChatCheckout} onUpdateConversation={toolbarActions.updateConversation}
-          conversationUpdatePending={conversationUpdatePending} conversationUpdateError={conversationUpdateError}
+          conversationUpdatePending={conversationUpdatePending}
           menuController={menuController} selectedProvider={selectedProvider} selectedBackendProfile={selectedBackendProfile}
           selectedIdentityLabel={selectedIdentityLabel} usage={usage} usageDisplayMode={usageDisplayMode}
           latestTurn={latestTurn} onUsageDisplayModeChange={onUsageDisplayModeChange}
-          primaryAction={visiblePrimaryAction} questionAction={question?.action ?? null} compactOnReturn={compactOnReturn.action}
+          primaryAction={visiblePrimaryAction} compactOnReturn={compactOnReturn.action}
           compacting={compactOnReturn.compactingOnReturn} promptCache={compactOnReturn.promptCache}
           canSendQueuedNow={!disabled && !sending && !shellCompacting && !attachmentImporting
             && (!running || (!stopping && !submitting && steerCapabilities.canSteer))}
@@ -1190,5 +1194,6 @@ export const Composer = memo(function Composer({
         />
       </section>
     </div>
+    </StatusSurfaceBoundary>
   );
 });

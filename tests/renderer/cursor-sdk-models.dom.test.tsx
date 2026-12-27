@@ -6,12 +6,13 @@ import { ModelChooser } from "../../src/renderer/src/components/ModelChooser";
 import { cursorSdkModelRoute } from "../../src/renderer/src/components/cursor-sdk/cursorSdkModelRoute";
 import { CursorSdkModels } from "../../src/renderer/src/components/cursor-sdk/CursorSdkModels";
 import { createRoot } from "react-dom/client";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
 
 function setup(available = true, hasCredential = true) {
   const sendCommand = vi.fn(async (command: ClientCommand): Promise<ServerEvent> => {
     if (command.type === "provider.cursor-sdk.status") return {
       type: "request.result", requestId: command.requestId,
-      result: { kind: "provider.cursor-sdk.status", available, hasCredential, sdkVersion: "1.5.7" },
+      result: { kind: "provider.cursor-sdk.status", available, hasCredential, sdkVersion: CURSOR_SDK_VERSION },
     };
     if (command.type === "provider.cursor-sdk.models") return {
       type: "request.result", requestId: command.requestId,
@@ -72,7 +73,7 @@ describe("Cursor SDK models before the mount effect runs", () => {
     try {
       const sendCommand = vi.fn(async (command: ClientCommand): Promise<ServerEvent> => command.type === "provider.cursor-sdk.status"
         ? { type: "request.result", requestId: command.requestId,
-          result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: "1.5.7" } }
+          result: { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION } }
         : { type: "request.result", requestId: command.requestId,
           result: { kind: "provider.cursor-sdk.models", models: [{ id: "synthetic-concrete", displayName: "Synthetic concrete" }] } });
       const transport: CursorSdkTransport = { status: "online", sendCommand, subscribe: () => () => undefined };

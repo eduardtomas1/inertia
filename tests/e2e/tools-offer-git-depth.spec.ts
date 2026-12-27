@@ -117,7 +117,7 @@ async function openChanges(): Promise<{ panel: Locator; files: Locator; diff: Lo
 async function openGitMenu(): Promise<Locator> {
   const page = app.page;
   const menu = page.getByRole("menu", { name: "Git actions" });
-  if (!await menu.isVisible()) await page.getByRole("button", { name: "More Git actions" }).click();
+  if (!await menu.isVisible()) await page.getByRole("group", { name: "Git actions" }).getByRole("button", { name: "More Git actions" }).click();
   await expect(menu).toBeVisible();
   return menu;
 }

@@ -7,6 +7,7 @@ import { executableProcessExists } from "../helpers/executable-process";
 import { writeNodeClaudeExecutable, writeNodeFlagExecutable } from "../helpers/portable-provider-fixture";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { filesContaining, isChromiumLockFile } from "./support/files-containing";
+import { openSettingsCategory } from "./support/settings-navigation";
 
 type ProviderKey = "claude" | "codex" | "cursor" | "kimi" | "opencode" | "antigravity";
 
@@ -551,7 +552,7 @@ test.beforeAll(async () => {
     };
   });
   await app.page.getByRole("button", { name: "Settings", exact: true }).click();
-  await app.page.getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(app.page, "Agents");
 });
 
 test.afterAll(async () => {
@@ -595,7 +596,7 @@ test("keeps a code pasted into Claude's sign-in out of diagnostics, issue report
   expect(diagnostics).not.toBe("diagnostics-not-copied");
   expect(diagnostics).not.toContain(PASTE_SENTINEL);
 
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Help", exact: true }).click();
+  await openSettingsCategory(page, "Help");
   await page.getByRole("textbox", { name: "What happened", exact: true })
     .fill("Signing in to Claude kept asking for the code after I pasted it into the terminal.");
   await expect(page.getByRole("checkbox", { name: /^Attach diagnostics/u })).toBeChecked();
@@ -610,7 +611,7 @@ test("keeps a code pasted into Claude's sign-in out of diagnostics, issue report
   expect(scans.flatMap((scan) => scan.matches)).toEqual([]);
   const unreadable = scans.flatMap((scan) => scan.unreadable);
   expect(process.platform === "win32" ? unreadable.filter((path) => !isChromiumLockFile(path)) : unreadable).toEqual([]);
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Agents", exact: true }).click();
+  await openSettingsCategory(page, "Agents");
   expect(app.rendererErrors).toEqual([]);
 });
 

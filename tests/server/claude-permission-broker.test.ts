@@ -546,6 +546,22 @@ describe("Claude permission broker approval display", () => {
     expect(result).toEqual({ behavior: "deny", message: "User declined tool execution." });
   });
 
+  it.each([
+    ["a variable", "echo \"$HOME\""],
+    ["brackets", "ls src/[a-c]*.ts"],
+    ["a comment", "git status # before the change"],
+    ["an assignment", "LANG=C sort names.txt"],
+    ["a line break", "git log --oneline \\\n  --max-count=5"],
+    ["a non-ASCII letter", "grep -n \"señal\" notas.txt"],
+  ] as const)("asks about a read-only command with %s, which Claude Code 2.1.347 no longer runs by itself, and shows it exactly", async (_label, command) => {
+    for (const access of ["supervised", "auto-edit"] as const) {
+      const input = { command, description: "Look at the project" };
+      const { request, result } = await answeredApproval(access, "build", "Bash", input, {}, "approve");
+      expect(request).toMatchObject({ kind: "command", command });
+      expect(result).toEqual({ behavior: "allow", updatedInput: input });
+    }
+  });
+
   it.each(MODES)("still refuses approval text that could hide what runs, in %s", async (_label, access, interactionMode) => {
     // The same reason field accepts Claude Code's colour codes but no other control character.
     const coloured = await answeredApproval(access, interactionMode, "Bash", { command: "rm -rf build" }, {

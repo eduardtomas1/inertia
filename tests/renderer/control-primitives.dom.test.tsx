@@ -137,7 +137,7 @@ describe("field primitives", () => {
     expect(composerCss).toMatch(/\.composer-shell \.composer:focus-within > \.composer-surface \{\n  border-color: var\(--line-strong\);\n\}/u);
     expect(composerCss).toMatch(/\.composer-shell \.composer > \.composer-surface \{[^}]*border: 1px solid var\(--composer-edge\);[^}]*border-radius: var\(--composer-radius\);[^}]*background: var\(--surface-raised\);[^}]*box-shadow: var\(--composer-shadow\);/u);
     expect(`${css}\n${composerCss}`).not.toMatch(/^\.composer(?:-shell \.composer)?:focus-within[^{,]*\{[^}]*(?:--focus-ring|--accent|gradient|box-shadow:(?! none))/mu);
-    expect(composerCss).toMatch(/\.composer-shell \.composer textarea \{[^}]*max-height: 200px;/u);
+    expect(css).toMatch(/^\.composer textarea \{[^}]*max-height: 200px;/mu);
   });
 });
 
@@ -380,7 +380,7 @@ describe("icon primitives", () => {
       "TerminalSquare", "SquareTerminal",
     ]);
     const offenders = lucideImports.flatMap(({ path, names }) => names
-      .filter((name) => (retired.has(name) && !(name === "Brain" && path.replaceAll("\\", "/").endsWith("response-timeline/activity.tsx")))
+      .filter((name) => (retired.has(name) && !(name === "Brain" && path.replaceAll("\\", "/").endsWith("response-timeline/WorkLog.tsx")))
         || (name === "Sparkles" && !path.endsWith("ProjectIcon.tsx")))
       .map((name) => `${path}: ${name}`));
     expect(offenders).toEqual([]);
@@ -403,7 +403,7 @@ describe("icon primitives", () => {
       if (stroked.test(source)) offSize.push(`${path}: strokeWidth`);
     }
     expect(offSize).toEqual([]);
-    expect(chipChevrons).toEqual([expect.stringMatching(/ComposerSettings\.tsx$/u)]);
+    expect(chipChevrons).toEqual([expect.stringMatching(/SettingChevron\.tsx$/u)]);
     expect(css).toMatch(/svg\.lucide \{\n  stroke-width: 1\.75;\n\}/u);
   });
 });

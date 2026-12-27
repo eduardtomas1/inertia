@@ -64,6 +64,18 @@ describe("help search words", () => {
   });
 });
 
+describe("help search apostrophes", () => {
+  it("keeps a word with an apostrophe whole, however the apostrophe is typed", () => {
+    expect(helpSearchWords("What’s new in the chat's panel")).toEqual(["whats", "new", "in", "the", "chats", "panel"]);
+    expect(helpSearchWords("what's")).toEqual(helpSearchWords("whats"));
+    expect(highlightHelpText("See what’s new", ["whats"])).toEqual([
+      { text: "See ", match: false },
+      { text: "what’s", match: true },
+      { text: " new", match: false },
+    ]);
+  });
+});
+
 describe("help search", () => {
   it("returns nothing for an empty or punctuation-only query", () => {
     expect(searchHelp("", macLabel, INDEX)).toEqual({ words: [], hits: [], total: 0 });
@@ -128,6 +140,26 @@ describe("help search", () => {
       .toEqual(["Organize chats", "Resume at reset"]);
     expect(searchHelp("no project", macLabel).hits.map(({ entry }) => entry.name))
       .toEqual(["Chats without a project"]);
+  });
+
+  it.each([
+    ["group", "work", "Chat groups"],
+    ["groups", "work", "Chat groups"],
+    ["profile", "work", "Profiles"],
+    ["select", "work", "Select several chats"],
+    ["select chats", "work", "Select several chats"],
+  ])("finds %s first in the page about following work", (query, topic, name) => {
+    const [first] = searchHelp(query, macLabel).hits;
+    expect([first?.topic.id, first?.entry.name]).toEqual([topic, name]);
+  });
+
+  it("finds the keys for selecting, grouping and profiles", () => {
+    const keys = (query: string): string[] => searchHelp(query, macLabel).hits
+      .filter(({ topic }) => topic.id === "keys")
+      .map(({ entry }) => entry.name);
+    expect(keys("selects")).toEqual(["Chats and transcript"]);
+    expect(keys("group")).toEqual(["Chats and transcript"]);
+    expect(keys("profile")).toEqual(["Profiles"]);
   });
 });
 

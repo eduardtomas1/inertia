@@ -430,6 +430,7 @@ describe("server hot paths benchmarks", () => {
           snapshot: () => store.shellSnapshot(),
           approvals: [],
           inputs: [],
+          secretRequests: [],
           plans: [],
         },
       );

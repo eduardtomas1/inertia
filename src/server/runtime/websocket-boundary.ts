@@ -7,6 +7,7 @@ import type {
   AgentInputRequest,
   AgentPlan,
   AppSnapshot,
+  ChatMessage,
   ClientCommand,
 } from "../../shared/contracts";
 import { RUNTIME_WEBSOCKET_MAX_PAYLOAD_BYTES } from "../../shared/runtime-websocket";
@@ -83,12 +84,13 @@ export interface RuntimeWebSocketBoundaryOptions {
   beforeFreshSnapshot?(): void;
   approvals(): Iterable<AgentApprovalRequest>;
   inputs(): Iterable<AgentInputRequest>;
+  secretRequests(): Iterable<ChatMessage>;
   plans(): Iterable<AgentPlan>;
   onConnect?(): void;
   onDisconnect?(socket: WebSocket): void;
 }
 
-interface RuntimeWebSocketBoundary {
+export interface RuntimeWebSocketBoundary {
   close(): Promise<void>;
 }
 
@@ -229,6 +231,7 @@ export function attachRuntimeWebSocketBoundary(
         snapshot: options.currentSnapshot,
         approvals: options.approvals(),
         inputs: options.inputs(),
+        secretRequests: options.secretRequests(),
         plans: options.plans(),
       }, authority);
       options.onConnect?.();

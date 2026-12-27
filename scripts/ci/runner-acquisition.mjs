@@ -3,6 +3,7 @@ export const MERGE_READY_JOB = "merge-ready";
 
 const LOOKUP_TIMEOUT_MS = 15_000;
 const MAX_ATTEMPTS = 4;
+const MISSING_REF_STATUSES = Object.freeze([404, 422]);
 const RECOVERABLE_WORKFLOWS = Object.freeze(["CI", "Release"]);
 const NOT_ACQUIRED = /\bnot acquired by Runner of type hosted\b/u;
 
@@ -39,12 +40,17 @@ async function stillCurrent(github, repo, run) {
   }
   if (run.event !== "push") return false;
   const namespace = run.name === "Release" ? "tags" : "heads";
-  const { data } = await github.rest.repos.getCommit({
-    ...repo,
-    ref: `${namespace}/${run.head_branch}`,
-    request: timeout(),
-  });
-  return data.sha === run.head_sha;
+  try {
+    const { data } = await github.rest.repos.getCommit({
+      ...repo,
+      ref: `${namespace}/${run.head_branch}`,
+      request: timeout(),
+    });
+    return data.sha === run.head_sha;
+  } catch (error) {
+    if (MISSING_REF_STATUSES.includes(error?.status)) return false;
+    throw error;
+  }
 }
 
 export async function rerunUnacquiredJobs({ github, context, core }) {
@@ -59,8 +65,10 @@ export async function rerunUnacquiredJobs({ github, context, core }) {
     github.rest.actions.listJobsForWorkflowRun,
     { ...repo, run_id: run.id, filter: "latest", per_page: 100 },
   );
-  const failed = jobs.filter(({ name, conclusion }) =>
-    name !== MERGE_READY_JOB && FAILED_CONCLUSIONS.includes(conclusion));
+  const unfinished = jobs.filter(({ conclusion }) => FAILED_CONCLUSIONS.includes(conclusion));
+  const failed = unfinished.length === 1
+    ? unfinished
+    : unfinished.filter(({ name }) => name !== MERGE_READY_JOB);
   if (failed.length === 0 || !failed.every(jobNeverGotRunner)) return "real-result";
 
   const declared = await Promise.all(failed.map((job) => githubDeclaredUnacquired(github, repo, job)));

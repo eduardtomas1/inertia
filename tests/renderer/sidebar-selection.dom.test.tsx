@@ -179,6 +179,14 @@ describe("selecting chats with the pointer", () => {
     expect(selected()).toEqual(["c"]);
   });
 
+  it("extends from the chat still selected once the last one touched has left the list", () => {
+    const { show } = renderSelection(LOOSE);
+    pick("a", "b", "b");
+    show(LOOSE.filter(({ id }) => id !== "b"));
+    fireEvent.click(row("d"), { shiftKey: true });
+    expect(selected()).toEqual(["a", "c", "d"]);
+  });
+
   it("clears when the profile changes and when a search widens to all projects", () => {
     const elsewhere: Project = { ...project, id: "project-docs", name: "Docs", path: "/workspace/docs" };
     renderSelection([...LOOSE, chat("far", 6, { projectId: elsewhere.id })], {

@@ -34,7 +34,7 @@ function parseOutputs(raw: string): Record<string, string> {
 }
 
 describe("platforms configuration", () => {
-  it("keeps all six platforms and sets macOS arm64 timeout to 60 minutes", () => {
+  it("keeps all six platforms and leaves macOS arm64 time for its unit suite and its package", () => {
     expect(PLATFORMS.map(({ artifact }) => artifact)).toEqual([
       "linux-x64",
       "linux-arm64",
@@ -44,7 +44,7 @@ describe("platforms configuration", () => {
       "macos-x64",
     ]);
     const macArm = PLATFORMS.find(({ artifact }) => artifact === "macos-arm64");
-    expect(macArm?.timeout_minutes).toBe(60);
+    expect(macArm?.timeout_minutes).toBe(75);
   });
 });
 

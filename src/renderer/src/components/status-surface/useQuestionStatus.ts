@@ -139,7 +139,8 @@ export function useQuestionStatus({
     }
   };
   const confirm = (optionId: string): boolean => {
-    if (!selected.includes(optionId) || (customActive && !question?.allowMultiple)) return false;
+    const answered = question?.allowMultiple ? activeComplete : selected.includes(optionId) && !customActive;
+    if (!answered) return false;
     void submit();
     return true;
   };

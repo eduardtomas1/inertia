@@ -721,6 +721,11 @@
     outline-color: Highlight;
   }
 
+  .status-panel-field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
   .status-question-option[aria-checked="true"] {
     outline: 1px solid Highlight;
     outline-offset: -1px;

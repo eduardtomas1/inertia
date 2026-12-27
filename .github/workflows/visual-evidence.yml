@@ -95,7 +95,7 @@ jobs:
   capture:
     name: Capture ${{ matrix.side }} (${{ matrix.part }})
     needs: build
-    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

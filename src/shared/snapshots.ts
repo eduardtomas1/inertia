@@ -42,6 +42,12 @@ function isSnapshotNode(value: unknown): boolean {
     && (node.redacted === undefined || typeof node.redacted === "boolean");
 }
 
+function isInstant(value: unknown): boolean {
+  if (typeof value !== "string" || !ISO_INSTANT.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19);
+}
+
 export function isSnapshotSource(value: unknown): value is SnapshotSource {
   const source = plainObjectOrNull(value);
   const accessibility = plainObjectOrNull(source?.accessibility);
@@ -51,9 +57,7 @@ export function isSnapshotSource(value: unknown): value is SnapshotSource {
     && Object.keys(accessibility).length === 4
     && isText(source.appName, 200)
     && isText(source.windowTitle, 500)
-    && typeof source.capturedAt === "string"
-    && ISO_INSTANT.test(source.capturedAt)
-    && Number.isFinite(Date.parse(source.capturedAt))
+    && isInstant(source.capturedAt)
     && Number.isInteger(source.width)
     && isWithin(source.width, 1, 2_048)
     && Number.isInteger(source.height)

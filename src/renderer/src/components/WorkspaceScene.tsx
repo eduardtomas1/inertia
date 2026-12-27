@@ -66,10 +66,10 @@ import { failedDialog, failedNotice, SurfaceFailureNotice, type SurfaceFailure }
 // Loaded here, not in lazySurfaceLoaders: the panel imports those loaders.
 const loadWorkspacePanel = createSurfaceLoader(() => import("./WorkspacePanel"));
 
-const WorkspacePanel = lazySurface(async () => ({ default: (await loadWorkspacePanel()).WorkspacePanel }), ({ presentation = "inline", visible = true }, retry) => (
-  <aside className={`workspace-panel is-${presentation}`} aria-label="Workspace tools" hidden={!visible}>
+const WorkspacePanel = lazySurface(async () => ({ default: (await loadWorkspacePanel()).WorkspacePanel }), (props, retry) => (
+  <WorkspacePanelFrame {...props}>
     <SurfaceFailureNotice name="The side panel" onRetry={retry} />
-  </aside>
+  </WorkspacePanelFrame>
 ));
 const UsageSurface = lazySurface(async () => ({ default: (await loadUsageSurface()).UsageSurface }), failedNotice("Usage"));
 const AttachmentsSurface = lazySurface(async () => ({ default: (await loadAttachmentsSurface()).AttachmentsSurface }), failedNotice("Attachments"));
@@ -170,17 +170,25 @@ export interface WorkspaceSceneProps {
   chatDetails?: ChatDetailsSource | null;
 }
 
-function WorkspacePanelFallback({
+function WorkspacePanelFrame({
   presentation = "inline",
   visible = true,
-}: Omit<WorkspacePanelProps, "children">): JSX.Element {
+  maximized = false,
+  busy,
+  children,
+}: Pick<WorkspacePanelProps, "presentation" | "visible" | "maximized"> & {
+  busy?: boolean;
+  children?: ReactNode;
+}): JSX.Element {
   return (
     <aside
-      className={`workspace-panel is-${presentation}`}
+      className={`workspace-panel is-${presentation}${maximized ? " is-maximized" : ""}`}
       aria-label="Workspace tools"
-      aria-busy="true"
+      aria-busy={busy}
       hidden={!visible}
-    />
+    >
+      {children}
+    </aside>
   );
 }
 
@@ -203,7 +211,7 @@ function WorkspaceToolSurface({
     <>
       {resizeHandle && <PaneResizeHandle {...resizeHandle} />}
       {tools && (
-        <Suspense fallback={<WorkspacePanelFallback {...tools.panel} />}>
+        <Suspense fallback={<WorkspacePanelFrame {...tools.panel} busy />}>
           <WorkspacePanel {...tools.panel} navigationKey={navigationKey}>
             <Suspense fallback={<WorkspaceToolFallback />}>
               {tools.activeTool === "terminal" && <div ref={terminalTarget} className="terminal-surface-slot" />}

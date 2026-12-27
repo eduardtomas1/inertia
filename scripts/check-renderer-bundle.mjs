@@ -280,6 +280,7 @@ const transcriptJavaScriptClosure = await javaScriptClosure(
   transcriptJavaScript,
 );
 for (const name of new Set([
+  ...entryJavaScriptClosure,
   ...mainWorkbenchJavaScriptClosure,
   ...detachedChatJavaScriptClosure,
   ...transcriptJavaScriptClosure,

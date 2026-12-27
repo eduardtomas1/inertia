@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isPersistedDraftPayload } from "../../src/renderer/src/utils/draftConversationPersistence";
+import { parsePersistedDraftPayload } from "../../src/renderer/src/utils/draftConversationPersistence";
 import { conversationCreatePayloadSchema } from "../../src/shared/contracts/client-command/conversation-create";
 import {
   isModelSelection,
@@ -80,6 +80,9 @@ const REPLACEMENTS: readonly unknown[] = [
   "2026-12-27",
   "2026-12-27T10:00Z",
   "2026-13-40T10:00:00Z",
+  "2026-02-29T10:00:00Z",
+  "2028-02-29T10:00:00Z",
+  "2026-12-27T24:00:00Z",
   "2026-12-27T10:00:00+02:00",
   "x".repeat(41),
   "x".repeat(81),
@@ -118,7 +121,7 @@ function* variants(value: unknown, rebuild: (next: unknown) => unknown): Generat
 
 describe.each([
   ["model selection", modelSelection, isModelSelection, modelSelectionSchema],
-  ["draft payload", draftPayload, isPersistedDraftPayload, conversationCreatePayloadSchema],
+  ["draft payload", draftPayload, (value: unknown) => parsePersistedDraftPayload(value) !== null, conversationCreatePayloadSchema],
   ["snapshot source", snapshot, isSnapshotSource, snapshotSourceSchema],
 ] as const)("stored %s", (_label, valid, guard, schema) => {
   it("accepts what the runtime accepts", () => {
@@ -132,4 +135,11 @@ describe.each([
       .map((candidate) => JSON.stringify(candidate).slice(0, 400));
     expect(disagreements).toEqual([]);
   });
+});
+
+it("reads a stored draft with the same values the runtime would send", () => {
+  for (const candidate of variants(draftPayload, (next) => next)) {
+    const accepted = conversationCreatePayloadSchema.safeParse(candidate);
+    if (accepted.success) expect(parsePersistedDraftPayload(candidate)).toEqual(accepted.data);
+  }
 });

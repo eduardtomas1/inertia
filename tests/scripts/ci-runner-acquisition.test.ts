@@ -86,6 +86,19 @@ describe("asking again for machines GitHub never supplied", () => {
     expect(rest.actions.reRunWorkflowFailedJobs).not.toHaveBeenCalled();
   });
 
+  it("reruns merge-ready when it is the only job without a machine", async () => {
+    expect(await setup({ jobs: [unacquired({ name: "merge-ready" })] }).outcome()).toBe("rerun");
+  });
+
+  it("stops quietly when the branch or tag is gone, and still reports any other lookup failure", async () => {
+    const deleted = setup({ run: { event: "push" } });
+    deleted.rest.repos.getCommit.mockRejectedValueOnce(Object.assign(new Error("No commit found"), { status: 422 }));
+    expect(await deleted.outcome()).toBe("superseded");
+    const unavailable = setup({ run: { event: "push" } });
+    unavailable.rest.repos.getCommit.mockRejectedValueOnce(Object.assign(new Error("Unavailable"), { status: 503 }));
+    await expect(unavailable.outcome()).rejects.toThrow("Unavailable");
+  });
+
   it("does not rerun a pull request that has moved on or closed", async () => {
     expect(await setup({ pulls: [{ state: "open", head: { sha: "b".repeat(40) } }] }).outcome()).toBe("superseded");
     expect(await setup({ pulls: [{ state: "closed", head: { sha: HEAD } }] }).outcome()).toBe("superseded");

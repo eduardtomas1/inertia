@@ -82,12 +82,25 @@ const PAYLOAD_FIELDS: Readonly<Record<keyof ConversationCreatePayload, FieldGuar
   group: isConversationGroup,
 };
 
-export function isPersistedDraftPayload(value: unknown): value is ConversationCreatePayload {
+function isPersistedDraftPayload(value: unknown): value is ConversationCreatePayload {
   return plainObject(value)
     && REQUIRED_PAYLOAD_FIELDS.every((field) => Object.hasOwn(value, field))
     && Object.entries(value).every(([field, content]) =>
       Object.hasOwn(PAYLOAD_FIELDS, field)
       && PAYLOAD_FIELDS[field as keyof ConversationCreatePayload](content));
+}
+
+export function parsePersistedDraftPayload(value: unknown): ConversationCreatePayload | null {
+  if (!isPersistedDraftPayload(value)) return null;
+  const { title, model, reasoningEffort, branch, group } = value;
+  return {
+    ...value,
+    title: title.trim(),
+    ...(model !== undefined && { model: model.trim() }),
+    ...(reasoningEffort !== undefined && { reasoningEffort: reasoningEffort.trim() }),
+    ...(typeof branch === "string" && { branch: branch.trim() }),
+    ...(group !== undefined && { group: { ...group, name: group.name.trim() } }),
+  };
 }
 
 function withRetiredProviderFallback(payload: unknown): unknown {
@@ -137,8 +150,8 @@ function readPersistedDraftRecord(): PersistedDraftConversation | null {
     window.localStorage.removeItem(STORAGE_KEY);
     return null;
   }
-  const payload = withRetiredProviderFallback(candidate.payload);
-  if (!isPersistedDraftPayload(payload)) {
+  const payload = parsePersistedDraftPayload(withRetiredProviderFallback(candidate.payload));
+  if (payload === null) {
     window.localStorage.removeItem(STORAGE_KEY);
     return null;
   }
@@ -218,11 +231,8 @@ export function readPersistedMaterializedDraftConversation():
       window.localStorage.removeItem(MATERIALIZED_STORAGE_KEY);
       return null;
     }
-    const payload = withRetiredProviderFallback(candidate.payload);
-    if (
-      !isPersistedDraftPayload(payload)
-      || payload.projectId !== candidate.projectId
-    ) {
+    const payload = parsePersistedDraftPayload(withRetiredProviderFallback(candidate.payload));
+    if (payload?.projectId !== candidate.projectId) {
       window.localStorage.removeItem(MATERIALIZED_STORAGE_KEY);
       return null;
     }

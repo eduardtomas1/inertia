@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ComposerErrorStatus, CompactionStatus } from "../../src/renderer/src/components/composer/ComposerStatusItems";
+import { CompactOnReturnFailure } from "../../src/renderer/src/components/composer/CompactOnReturnFailure";
 import { DuoJudgeNotice } from "../../src/renderer/src/components/DuoJudgeNotice";
 import { DelegationSurfaceProvider } from "../../src/renderer/src/components/orchestration/delegation-surface";
 import { ProviderMaintenanceNotice, type ProviderMaintenanceNoticeProps } from "../../src/renderer/src/components/ProviderMaintenanceNotice";
@@ -173,6 +174,14 @@ describe("a request beside an error", () => {
     expect(statusItem()).toHaveTextContent("The file is too large.");
     view.rerender(chat({ questions: [question] }));
     expect(statusItem()).toHaveAccessibleName("Question waiting");
+  });
+
+  it("shows a message held back by a failed compaction over a request that waits", () => {
+    const view = render(chat({ questions: [question] }));
+    const held = <CompactOnReturnFailure message="The provider refused." disabled={false} onSendWithoutCompacting={() => undefined} onTryAgain={() => undefined} />;
+    view.rerender(chat({ questions: [question], children: held }));
+    expect(statusItem()).toHaveAccessibleName("Could not compact");
+    expect(count()).toBe("Item 2 of 2");
   });
 
   it("leaves the request in front while the person is answering it", () => {

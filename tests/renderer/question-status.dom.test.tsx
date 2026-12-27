@@ -169,6 +169,19 @@ describe("question status", () => {
     expect(onRespond).toHaveBeenCalledExactlyOnceWith(single, { scope: ["narrow"] });
   });
 
+  it("submits several choices with Enter from any option, and chooses with Enter only while there are none", async () => {
+    const several = inputRequest([scopeQuestion({ allowMultiple: true })]);
+    const { onRespond } = renderQuestion(several);
+    const boxes = () => within(statusPanel()).getAllByRole("checkbox");
+    boxes()[0]!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(boxes()[0]).toHaveAttribute("aria-checked", "true");
+    expect(onRespond).not.toHaveBeenCalled();
+    boxes()[1]!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onRespond).toHaveBeenCalledExactlyOnceWith(several, { scope: ["wide"] });
+  });
+
   it("answers one question for a double-click, never the next one under the pointer", async () => {
     const options = [{ id: "yes", label: "Yes", description: "" }, { id: "no", label: "No", description: "" }];
     renderQuestion(inputRequest([

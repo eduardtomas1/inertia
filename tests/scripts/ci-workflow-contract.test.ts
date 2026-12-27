@@ -408,7 +408,7 @@ describe("Visual evidence workflow contract", () => {
     expect(evidenceWorkflow.on).toEqual({ pull_request: { types: ["labeled"], branches: ["main"] } });
     expect(evidenceWorkflow.jobs.build?.if).toBe("github.event.label.name == 'visual evidence'");
     expect(evidenceWorkflow.jobs.capture?.needs).toBe("build");
-    expect(evidenceWorkflow.jobs.capture?.if).toBe("${{ !cancelled() && needs.build.result != 'skipped' }}");
+    expect(evidenceWorkflow.jobs.capture?.if).toBe("${{ needs.build.result == 'success' }}");
     const harness = [...source("scripts/visual-evidence.mjs").matchAll(/"((?:tests|scripts)\/[\w./-]+)"/gu)].map((match) => match[1]!);
     expect(harness.length).toBeGreaterThan(0);
     for (const file of harness) expect(existsSync(file), file).toBe(true);

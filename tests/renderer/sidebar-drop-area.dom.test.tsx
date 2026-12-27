@@ -236,7 +236,7 @@ describe("the drop area of a chat group", () => {
     expect(hold(rest.end - 1, rowHeight)).toBe(LAUNCH.id);
 
     await release(rest.end - 1);
-    expect(sent).toMatchObject([{ payload: { conversationIds: drag, change: { kind: "group", group: LAUNCH, beforeConversationId: null } } }]);
+    expect(sent).toMatchObject([{ payload: { conversationIds: drag, change: { kind: "group", group: LAUNCH, anchor: null } } }]);
   });
 
   it("follows the same rule for one chat", async () => {
@@ -273,7 +273,7 @@ describe("the drop area of a chat group", () => {
     expect(folded.start).toBe(rest.end - 2 * rowHeight);
     expect(hold(folded.start + 6, rowHeight)).toBe(AUTH.id);
     await release(folded.start + 6);
-    expect(sent).toMatchObject([{ payload: { conversationIds: ["l1", "l2"], change: { kind: "group", group: AUTH, beforeConversationId: null } } }]);
+    expect(sent).toMatchObject([{ payload: { conversationIds: ["l1", "l2"], change: { kind: "group", group: AUTH, anchor: null } } }]);
   });
 
   it("matches the drawn rows in a long, scrolled list", () => {

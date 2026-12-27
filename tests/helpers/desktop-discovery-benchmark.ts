@@ -5,6 +5,7 @@ import { performance } from "node:perf_hooks";
 
 import { expect, type Page } from "@playwright/test";
 
+import { openSettingsCategory } from "../e2e/support/settings-navigation";
 import { writeNodeFlagExecutable } from "./portable-provider-fixture";
 
 interface DiscoveryRun {
@@ -100,7 +101,7 @@ export async function measureDesktopDiscovery<Run extends DiscoveryRun>(
     });
     try {
       await run.page.getByRole("button", { name: "Settings", exact: true }).click();
-      await run.page.getByRole("button", { name: "Agents", exact: true }).click();
+      await openSettingsCategory(run.page, "Agents");
       const status = run.page.getByRole("button", { name: "Configure Codex", exact: true })
         .locator(".provider-state");
       await expect(status).not.toHaveClass(/is-checking/u, { timeout: SETTLED_DISCOVERY_TIMEOUT_MS });

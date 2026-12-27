@@ -25,12 +25,10 @@ import { INTERFACE_LOCALE } from "../lib/locale";
 import { promptCacheStatus } from "../utils/compactOnReturn";
 import type { PromptCacheFacts } from "@shared/compact-on-return";
 import { formatUpdatedAge } from "../utils/quotaAge";
-import { clampRemainingPercent, HEADER_METER_LOW_REMAINING_PERCENT } from "../utils/headerUsageMeter";
-import { selectUsageWindows, type UsageWindowLimit } from "../utils/usageWindowSelection";
-import { usageLimitName } from "@shared/usage-window-title";
+import { clampRemainingPercent } from "../utils/headerUsageMeter";
+import { selectUsageWindows } from "../utils/usageWindowSelection";
 import { CONTEXT_NEAR_LIMIT_REMAINING_PERCENT, ContextRing, contextRingState } from "./usage/ContextRing";
 import { LimitRows } from "./usage/LimitBar";
-import { LimitMeter } from "./usage/LimitMeter";
 import { lazySurface } from "./lazySurface";
 import { failedQuietly } from "./surfaceFailure";
 
@@ -174,10 +172,6 @@ export function contextTriggerSummary(
   return `Context window ${context.remainingPercent}% remaining${qualifiers.length > 0 ? `, ${qualifiers.join(" and ")}` : ""}.${quotaRefreshing ? " Provider quota refreshing." : ""}`;
 }
 
-function quotaTriggerSummary(limit: UsageWindowLimit, state: ProviderMetadataFieldState): string {
-  return `${usageLimitName(limit)}: ${clampRemainingPercent(limit.remainingPercent)}% left${state.freshness === "stale" ? ", may be out of date" : ""}. `;
-}
-
 export function UsageIndicator({
   providerId,
   usage,
@@ -219,7 +213,6 @@ export function UsageIndicator({
         refreshing: false,
       };
   const { tightest } = selectUsageWindows(scopedRateLimits, modelNames, now);
-  const quotaKnown = scopedRateLimits.some(({ remainingPercent }) => Number.isFinite(remainingPercent));
 
   const closePopover = useCallback((restoreFocus: boolean, unlessFocusMoved = false): void => {
     setOpen(false);
@@ -271,17 +264,11 @@ export function UsageIndicator({
     };
   }, [closePopover, detailsId, open]);
 
-  const knownTokens = [usage?.usedTokens, processed?.value].find(validTokenCount);
-  const contextLabel = context.remainingPercent !== null
-    ? `${context.remainingPercent}%`
-    : knownTokens !== undefined ? `${compactTokenCount(knownTokens)} tokens` : null;
-  const shownLimit = contextLabel === null ? tightest : null;
-  const limitRemaining = shownLimit && clampRemainingPercent(shownLimit.remainingPercent);
-  if (behavior.surface === "hidden" || (contextLabel === null && !quotaKnown && !open)) return null;
+  if (behavior.surface === "hidden") return null;
 
   const hasQuota = scopedRateLimits.length > 0;
   const quotaRefreshing = scopedRateLimitState.refreshing;
-  const triggerSummary = `${shownLimit ? quotaTriggerSummary(shownLimit, scopedRateLimitState) : ""}${contextTriggerSummary(context, quotaRefreshing)}`;
+  const triggerSummary = contextTriggerSummary(context, quotaRefreshing);
   const triggerLabel = `${open ? "Close" : "Open"} usage and context. ${triggerSummary}`;
   const ringState = contextRingState(context);
   const cacheStatus = promptCache ? promptCacheStatus(promptCache, now) : null;
@@ -293,7 +280,6 @@ export function UsageIndicator({
       data-mode={mode}
       data-context-quality={context.quality}
       data-context-state={ringState}
-      data-quota-low={(shownLimit && shownLimit.remainingPercent < HEADER_METER_LOW_REMAINING_PERCENT) || undefined}
       data-quota-refreshing={quotaRefreshing ? "true" : undefined}
       data-quota-source={quotaSource}
       data-composer-control="usage"
@@ -301,7 +287,7 @@ export function UsageIndicator({
       <div ref={anchorRef} className="usage-popover-anchor">
         <TooltipButton
           ref={triggerRef}
-          className={`composer-pill composer-chip usage-popover-trigger${open ? " is-open" : ""}`}
+          className={`usage-popover-trigger${open ? " is-open" : ""}`}
           aria-label={triggerLabel}
           aria-haspopup="dialog"
           aria-controls={detailsId}
@@ -313,11 +299,7 @@ export function UsageIndicator({
             setOpen((current) => !current);
           }}
         >
-          {context.remainingPercent !== null && <ContextRing context={context} quotaRefreshing={quotaRefreshing} />}
-          {contextLabel === null && <LimitMeter remaining={limitRemaining} />}
-          <span className="usage-popover-trigger-value" aria-hidden="true">
-            {contextLabel ?? (limitRemaining === null ? "Usage" : `${limitRemaining}%`)}
-          </span>
+          <ContextRing context={context} quotaRefreshing={quotaRefreshing} />
         </TooltipButton>
 
         <div

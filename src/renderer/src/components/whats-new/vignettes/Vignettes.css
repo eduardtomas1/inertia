@@ -38,11 +38,11 @@
   transition: transform var(--vg-move) var(--vg-ease);
 }
 
-.vg-composer {
+.vg-status {
   align-content: end;
 }
 
-.vg-composer .composer-shell {
+.vg-status .composer-shell {
   padding: 12px;
 }
 

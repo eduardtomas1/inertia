@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ComposerMessageActions, type ComposerMessageActionsProps } from "../../src/renderer/src/components/composer/ComposerEntryActions";
+import { ComposerAttachActions, ComposerMessageActions, type ComposerMessageActionsProps } from "../../src/renderer/src/components/composer/ComposerEntryActions";
 import { failedComposerSurface } from "../../src/renderer/src/components/composer/composerSurfaceFailure";
 import { lazySurface } from "../../src/renderer/src/components/lazySurface";
 import { StatusSurface, StatusSurfaceBoundary } from "../../src/renderer/src/components/status-surface/StatusSurface";
@@ -19,9 +19,6 @@ vi.mock("../../src/renderer/src/components/composer/SnapshotControl", () => {
 
 const actions: ComposerMessageActionsProps = {
   conversationId: "conversation-1",
-  attachmentCount: 0,
-  attachmentDisabled: false,
-  imageInputUnavailableReason: null,
   primaryAction: "send-ready",
   canSendQueuedNow: false,
   running: false,
@@ -55,7 +52,6 @@ describe("composer parts that fail to load", () => {
 
     expect((await screen.findAllByText("The message queue could not be loaded")).length).toBeGreaterThan(0);
     const messageActions = within(screen.getByRole("group", { name: "Message actions" }));
-    expect(messageActions.getByRole("button", { name: "Snapshots could not be loaded. Retry" })).toBeInTheDocument();
     fireEvent.click(messageActions.getByRole("button", { name: "Send message" }));
     expect(onSubmit).toHaveBeenCalledOnce();
 
@@ -67,6 +63,27 @@ describe("composer parts that fail to load", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })));
     expect(messageActions.getByRole("button", { name: "Stop agent" })).toBeInTheDocument();
     expect(chunk.loads).toBeGreaterThan(before);
+  });
+
+  it("keeps Attach working beside a camera that fails to load and offers Retry in its place", async () => {
+    const onChooseAttachments = vi.fn(async () => undefined);
+    render(composer(
+      <ComposerAttachActions
+        conversationId="conversation-1"
+        running={false}
+        queues={false}
+        canSteer={undefined}
+        latestHarnessId={null}
+        imageInputUnavailableReason={null}
+        attachmentCount={0}
+        attachmentDisabled={false}
+        onChooseAttachments={onChooseAttachments}
+      />,
+    ));
+    const attach = within(screen.getByRole("group", { name: "Attach" }));
+    expect(await attach.findByRole("button", { name: "Snapshots could not be loaded. Retry" })).toBeInTheDocument();
+    fireEvent.click(attach.getByRole("button", { name: "Attach images, documents, or spreadsheets" }));
+    expect(onChooseAttachments).toHaveBeenCalledOnce();
   });
 
   it("stays silent about a part nobody asked for", async () => {

@@ -249,7 +249,7 @@ describe("composer Resume primary action, shared Stop/Resume latch, and unlocked
     const queueSlot = composer.querySelector(":scope > .composer-queue-slot")!;
     expect(queueSlot).toBe(composer.firstElementChild);
     expect(queueSlot).toContainElement(queued);
-    expect(queueSlot.compareDocumentPosition(composer.querySelector(":scope > .composer-entry")!) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(queueSlot.compareDocumentPosition(composer.querySelector(":scope > .composer-input-zone")!) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
 
     // Controls are unlocked while running (Decision 4.8).

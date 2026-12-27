@@ -11,19 +11,13 @@
 .checkout-branch-portal {
   position: fixed;
   z-index: 70;
-  top: 0;
-  left: 0;
-  display: flex;
-  width: min(360px, calc(100vw - 24px));
-  overflow: visible !important;
-}
-
-.checkout-branch-portal:not([data-composer-popover-positioned]) {
-  visibility: hidden;
+  width: min(380px, calc(100vw - 24px));
+  height: 0;
 }
 
 .checkout-branch-portal > .header-popover {
-  position: static;
-  width: 100%;
-  transform-origin: inherit;
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: 0;
 }

@@ -8,7 +8,7 @@ import { composerProps, conversation, routedProvider } from "./composer-fixtures
 import { ComposerResponseSpeedOptions } from "../../src/renderer/src/components/composer/ComposerResponseSpeedOptions";
 import { declarationsFor, parseCssRules } from "./css-rules";
 import { readSourceText } from "../helpers/source-text";
-import { compactSteps, simulateComposerLayout, type SimulatedComposerLayout } from "./composer-label-layout";
+import { simulateComposerLayout, type SimulatedComposerLayout } from "./composer-fold-layout";
 
 const reasoningProvider: ProviderInfo = {
   ...routedProvider,
@@ -43,6 +43,8 @@ const longestLabelProvider: ProviderInfo = {
     fastMode: { providerValue: "priority", label: "Fast", description: "Faster replies", isDefault: false },
   }],
 };
+
+const FOLD = "@container (max-width: 640px) or ((max-width: 720px) and style(--interface-scale: large))";
 
 let layout: SimulatedComposerLayout | null = null;
 
@@ -105,27 +107,30 @@ describe("composer setting menus", () => {
     expect(plan.querySelector("small")).toHaveTextContent("Inspect and propose steps first");
   });
 
-  it("draws each setting as one chip of an icon and its current value, with no chevron", () => {
+  it("draws reasoning as icon, label and chevron and the other settings as label and chevron", () => {
     renderComposer();
     const family = screen.getByRole("group", { name: "Composer settings" });
     const run = screen.getByRole("group", { name: "Run settings" });
-    const mode = screen.getByRole("group", { name: "Work mode settings" });
     expect(family.contains(run)).toBe(false);
-    expect(mode.parentElement).toHaveClass("composer-context-rail");
-    const chips = [mode, family, run].flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
-    expect(chips.map((chip) => chip.dataset.composerSetting)).toEqual(["mode", "reasoning", "access"]);
-    const glyphs = { reasoning: "lucide-gauge", access: "lucide-shield", mode: "lucide-code-xml" } as const;
+    const chips = [family, run].flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
+    expect(chips.map((chip) => chip.dataset.composerSetting)).toEqual(["reasoning", "access", "mode"]);
     for (const chip of chips) {
-      const setting = chip.dataset.composerSetting as keyof typeof glyphs;
+      const reasoning = chip.dataset.composerSetting === "reasoning";
       const parts = [...chip.children].map((child) => child.getAttribute("class") ?? "");
-      expect(parts, setting).toEqual([expect.stringContaining("composer-setting-icon"), "composer-setting-value"]);
-      expect(chip.firstElementChild, setting).toHaveClass(glyphs[setting]);
-      expect(chip.firstElementChild).toHaveAttribute("aria-hidden", "true");
-      expect(chip.querySelectorAll("svg")).toHaveLength(1);
+      expect(parts, chip.dataset.composerSetting).toEqual([
+        ...(reasoning ? [expect.stringContaining("composer-setting-icon")] : []),
+        "composer-setting-value",
+        expect.stringContaining("composer-setting-chevron"),
+      ]);
+      if (reasoning) {
+        expect(chip.firstElementChild).toHaveClass("lucide-gauge");
+        expect(chip.firstElementChild).toHaveAttribute("aria-hidden", "true");
+      }
+      expect(chip.lastElementChild).toHaveAttribute("aria-hidden", "true");
       expect(chip).toHaveAttribute("aria-haspopup", "menu");
       expect(chip).toHaveAttribute("aria-expanded", "false");
     }
-    expect(chips.map((chip) => chip.textContent)).toEqual(["Build", "High", "Supervised"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["High", "Supervised", "Build"]);
     expect(family.textContent).not.toContain("·");
     expect(run.textContent).not.toContain("·");
   });
@@ -160,30 +165,41 @@ describe("composer setting menus", () => {
       modelSelection: providerNativeModelSelection({ providerId: "codex", modelId: "agent", reasoningEffort: "xhigh" }),
       reasoningEffort: "xhigh",
     }, { providers: [longestLabelProvider] })} />);
-    const groups = ["Work mode settings", "Composer settings", "Run settings"].map((name) => screen.getByRole("group", { name }));
+    const groups = [screen.getByRole("group", { name: "Composer settings" }), screen.getByRole("group", { name: "Run settings" })];
     const chips = groups.flatMap((group) => [...group.querySelectorAll<HTMLButtonElement>("button[data-composer-setting]")]);
     expect(chips.map((chip) => [chip.dataset.composerSetting, chip.textContent])).toEqual([
-      ["mode", "Build"],
       ["reasoning", "Extra high"],
       ["speed", "Standard"],
       ["access", "Auto-accept edits"],
+      ["mode", "Build"],
     ]);
     for (const chip of chips) {
-      expect(chip.querySelector(".composer-setting-icon")).toHaveAttribute("width", "14");
+      expect(chip.querySelector(".composer-setting-chevron")).toHaveAttribute("width", "12");
       expect(chip.querySelector(".composer-setting-value")?.childNodes).toHaveLength(1);
     }
 
-    expect(compactSteps()).toEqual([]);
+    expect(document.querySelectorAll('[data-folded="true"]')).toHaveLength(0);
+    expect((await screen.findByRole("button", { name: "More composer options", hidden: true })).parentElement)
+      .not.toHaveAttribute("data-overflow");
 
     layout.setAvailableWidth(200);
-    expect(compactSteps()).toContain("effort");
-    expect(chips.map((chip) => chip.isConnected && chip.textContent)).toEqual(["Build", "Extra high", "Standard", "Auto-accept edits"]);
+    fireEvent.click(await screen.findByRole("button", { name: "More composer options" }));
+    const more = screen.getByRole("menu", { name: "More composer options" });
+    expect(within(more).getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
+      "ReasoningExtra high",
+      "Response speedStandard",
+    ]);
+    expect(screen.getByRole("button", { name: /^Choose project access/u })).toHaveTextContent("Auto-accept edits");
+    expect(screen.getByRole("button", { name: /^Choose work mode/u })).toHaveTextContent("Build");
 
     const css = parseCssRules([
       readSourceText("src/renderer/src/styles.css"),
       readSourceText("src/renderer/src/components/composer/ComposerSurface.css"),
     ].join("\n"));
     expect(declarationsFor(css, ':root[data-interface-scale="large"]').get("--interface-scale")).toBe("large");
+    expect(declarationsFor(css, ".composer-setting-family", FOLD).has("display")).toBe(false);
+    expect(declarationsFor(css, '.composer-options > .composer-more-control[data-actions="true"]', FOLD).get("display")).toBe("block");
+    expect(declarationsFor(css, '.composer-more-control[data-overflow="true"]').get("display")).toBe("block");
     expect(css.some(({ context }) => context === "@container (max-width: 820px)")).toBe(false);
     const chip = declarationsFor(css, ".composer-shell .composer-chip");
     expect([chip.get("max-width"), chip.get("padding")]).toEqual(["none", "0 var(--composer-chip-inset)"]);
@@ -191,16 +207,16 @@ describe("composer setting menus", () => {
     expect(declarationsFor(css, ".composer-setting-value").get("max-width")).toBe("12em !important");
   });
 
-  it("shows the access chip as the shield and its label, in every access mode", () => {
+  it("shows the access chip as its label and chevron, in every access mode", () => {
     for (const accessMode of ["supervised", "auto-edit", "full"] as const) {
       const current = conversation(`access-${accessMode}`);
       const { unmount } = render(<Composer {...composerProps({ ...current, accessMode })} />);
       const label = { supervised: "Supervised", "auto-edit": "Auto-accept edits", full: "Full access" }[accessMode];
       const trigger = screen.getByRole("button", { name: `Choose project access. Current access: ${label}.` });
       expect(trigger).toHaveTextContent(label);
-      expect(trigger.lastElementChild).toHaveClass("composer-setting-value");
+      expect(trigger.firstElementChild).toHaveClass("composer-setting-value");
       expect([...trigger.querySelectorAll("svg")].map((svg) => svg.getAttribute("class"))).toEqual([
-        expect.stringContaining("lucide-shield"),
+        expect.stringContaining("composer-setting-chevron"),
       ]);
       fireEvent.click(trigger);
       expect(within(screen.getByRole("menu", { name: "Project access" })).getByRole("menuitemradio", { name: new RegExp(label, "u") }))
@@ -245,6 +261,20 @@ describe("composer setting menus", () => {
     expect(standard.querySelector("small")).toBeNull();
     expect(screen.getByRole("menuitemradio", { name: /Fast/u })).toHaveTextContent("Faster replies");
     expectCheckOnChosenRowOnly(container);
+  });
+
+  it("keeps the More menu to rows and a back header, with a check on the chosen row", async () => {
+    layout = simulateComposerLayout(150);
+    renderComposer();
+    fireEvent.click(await screen.findByRole("button", { name: "More composer options" }));
+    const root = screen.getByRole("menu", { name: "More composer options" });
+    expectQuietMenu(root);
+    expect(within(root).queryByRole("menuitem", { name: /^(Mode|Access)/u })).toBeNull();
+    fireEvent.click(within(root).getByRole("menuitem", { name: /^Reasoning/u }));
+    const reasoning = screen.getByRole("menu", { name: "Reasoning options" });
+    expectQuietMenu(reasoning);
+    expect(reasoning).not.toHaveTextContent("Composer options");
+    expectCheckOnChosenRowOnly(reasoning);
   });
 
   it("opens the More tools tray to its options only, without a Chat tools label", async () => {

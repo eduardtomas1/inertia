@@ -6,12 +6,12 @@ import {
 } from "@shared/release-highlights";
 
 import type { WhatsNewActionId } from "./actions";
-import { ComposerVignette } from "./vignettes/ComposerVignette";
 import { EnvironmentVignette } from "./vignettes/EnvironmentVignette";
 import { GroupsVignette } from "./vignettes/GroupsVignette";
 import { ProfilesVignette } from "./vignettes/ProfilesVignette";
 import { SettingsVignette } from "./vignettes/SettingsVignette";
 import { SidebarVignette } from "./vignettes/SidebarVignette";
+import { StatusVignette } from "./vignettes/StatusVignette";
 import type { Vignette } from "./vignettes/vignetteProps";
 import "./vignettes/Vignettes.css";
 
@@ -80,17 +80,17 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         action: "new-profile",
       },
       {
-        id: "composer",
+        id: "status",
         icon: MessageSquareText,
-        title: "A calmer composer",
-        body: "The message box keeps branch, mode, model, reasoning, access and context in one quiet row along its lower edge. A status pill above it shows what the chat does and needs.",
+        title: "What a chat needs, in one place",
+        body: "A pill above the message box shows what the chat is doing and what it needs from you. It opens into a panel when there is something to answer.",
         points: [
           "While an agent works, the pill shows a timer and the send button becomes Stop.",
           "Approvals open in the pill. Their buttons wait a moment before they respond, and focus starts on Decline.",
           "Answer a question with the keys 1 to 9.",
           "Secrets, usage limits, connection trouble and notices use the same pill.",
         ],
-        visual: ComposerVignette,
+        visual: StatusVignette,
       },
       {
         id: "environment",

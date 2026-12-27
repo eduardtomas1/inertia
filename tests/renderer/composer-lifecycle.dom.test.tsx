@@ -470,14 +470,17 @@ describe("composer asynchronous ownership", () => {
     const usage = within(toolbar).getByRole("group", { name: "Usage" });
     const precedes = (first: Element, second: Element): boolean =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(precedes(attach, input)).toBe(true);
-    expect(precedes(input, send)).toBe(true);
-    expect(precedes(send, toolbar)).toBe(true);
+    expect(precedes(input, toolbar)).toBe(true);
+    expect(toolbar).toContainElement(attach);
+    expect(toolbar).toContainElement(send);
     expect(precedes(model, usage)).toBe(true);
     expect(precedes(usage, presets)).toBe(true);
+    expect(precedes(presets, attach)).toBe(true);
+    expect(precedes(attach, send)).toBe(true);
     attach.focus();
     await userEvent.setup().tab();
-    expect(input).toHaveFocus();
+    expect(attach).not.toHaveFocus();
+    expect(toolbar.contains(document.activeElement)).toBe(true);
     expect(presets).not.toHaveAttribute("tabindex", "-1");
     expect(attach).not.toHaveAttribute("tabindex", "-1");
     expect(send).not.toHaveAttribute("tabindex", "-1");

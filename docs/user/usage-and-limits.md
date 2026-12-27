@@ -41,7 +41,7 @@ A chat that stopped at a usage limit is listed under **Needs you** in the sideba
 
 Inertia shows a short notice when a Session or Weekly limit, including a model's weekly limit such as Weekly · Fable, drops below 25%, 15% and 5% remaining. In **Settings → Notifications**, turn off **Quota warnings**, or set **Warn when below** to 15% or 5% to be warned later.
 
-The composer's usage indicator shows how much of the context window is left. In a chat that has used none yet, a small bar shows what is left of the account's most used-up limit instead. Its popover adds the selected account's quota with the same bars as Limits, says when another account of the same provider has more room, using the last Limits reading, and offers **All provider limits**, which opens the Usage popup on Limits without sending a message.
+The composer's usage indicator shows the context window. Its popover adds the selected account's quota with the same bars as Limits, says when another account of the same provider has more room, using the last Limits reading, and offers **All provider limits**, which opens the Usage popup on Limits without sending a message.
 
 The **Usage** surface in the right panel shows the selected account's quota with the same bars and this chat's context window, with **All accounts** to open the Usage popup on Limits and **Usage history** to open it on Tokens. Open it from the usage meter beside the panel controls, or press U in the surface chooser (⌘G, Ctrl+G elsewhere). Each chat remembers whether it is open.
 

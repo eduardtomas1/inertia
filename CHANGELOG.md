@@ -4,8 +4,9 @@ The useful changes in each Inertia release, in plain language.
 
 ## 0.0.97 — 2026-12-27
 
-A sidebar sorted by what needs you, chat groups, profiles, a calmer message box
-and Settings, a one-time tour of what changed, and current provider support.
+A sidebar sorted by what needs you, chat groups, profiles, one place for
+what a chat needs, a calmer Settings, a one-time tour of what changed, and
+current provider support.
 
 ### Sidebar
 
@@ -62,25 +63,18 @@ and Settings, a one-time tour of what changed, and current provider support.
 
 ### Composer
 
-- The message box keeps branch, mode, model, reasoning, access and context in
-  one quiet row along its lower edge. When space is short, labels become icons
-  in a fixed order, the model name stays longest, and no control disappears.
-- Prompt presets, scratch prompts and project actions sit behind "…".
-- Menus open from their button and stay inside their chat, also in narrow split
-  panes and with Reduce Motion on.
 - A status pill above the message box shows what the chat is doing and what it
   needs: approvals, questions, secrets, usage limits, connection trouble and
   notices. It grows into a panel when you have something to answer. Requests
   always come first, and their buttons wait a moment, so a double click cannot
   answer the next one by accident.
-- A new chat shows what is left of your most used-up limit until it has context
-  of its own.
 - A command approval shows the request's title when it says more than the
   command and its reason.
 - With a goal showing, the ring for maximum reasoning follows the message box
   only.
 - A pending question no longer takes the Enter key from the message you are
   writing. Answer it in the status pill, with the keys 1 to 9 if you like.
+- The message box's menus open from their button with Reduce Motion on.
 
 ### Chats
 

@@ -359,7 +359,7 @@ const surfaces: Surface[] = [
     name: "composer-branch-menu",
     run: async (theme, size) => {
       await openChat("finished");
-      await page.locator(".composer-checkout-branch").click();
+      await page.locator("button.composer-checkout-branch").click();
       const menu = page.getByRole("menu", { name: "Branches" });
       await expect(menu.getByRole("menuitem").first()).toBeVisible();
       await capture("composer-branch-menu", theme, size, { keepFocus: true });

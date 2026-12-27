@@ -2,7 +2,7 @@
   position: absolute;
   z-index: -2;
   right: 0;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 4px);
   left: 0;
   display: flex;
   min-width: 0;
@@ -15,11 +15,11 @@
 
 .composer-queue {
   min-width: 0;
-  border: 1px solid var(--composer-edge);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-sm) var(--radius-sm);
   color: var(--text-muted);
   background: var(--surface-raised);
-  box-shadow: var(--composer-shadow);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 
@@ -33,7 +33,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 6px 2px calc(var(--composer-inline-edge) - 1px);
+  padding: 2px 6px 2px 12px;
   border-bottom: 1px solid var(--line-soft);
   color: var(--text);
   font-size: var(--text-xs);
@@ -58,16 +58,8 @@
   min-width: 0;
   min-height: 36px;
   align-items: center;
-  gap: 6px;
-  padding: 2px calc(var(--composer-inline-edge) - 7px) 2px calc(var(--composer-inline-edge) - 1px);
-}
-
-.composer-queue-slot .composer-queue-item > .composer-queue-count {
-  order: 1;
-}
-
-.composer-queue-slot .composer-queue-item > .composer-queue-remove {
-  order: 2;
+  gap: 8px;
+  padding: 2px 6px 2px 12px;
 }
 
 .composer-queue-item + .composer-queue-item {
@@ -228,7 +220,7 @@
   align-items: center;
   gap: 8px;
   min-height: 34px;
-  padding: 2px 8px 2px var(--composer-inline-edge);
+  padding: 2px 8px 2px var(--composer-input-padding-inline);
   border-bottom: 1px solid var(--line-soft);
   border-radius: calc(var(--composer-radius) - 1px) calc(var(--composer-radius) - 1px) 0 0;
   color: var(--text-muted);

@@ -97,7 +97,7 @@ When an agent needs a credential, such as an API token for a test environment, i
 
 ## Etendo and Openbravo builds
 
-In a project that is an Etendo or Openbravo environment, the run settings at the lower edge of the message box show who runs the ERP's database update, compile, build and deploy actions (`update.database`, `smartbuild`, `compile.complete.deploy`, `export.database`, `install` and similar, through `./gradlew`, `gradlew.bat` or `ant`):
+In a project that is an Etendo or Openbravo environment, the run settings under the message box show who runs the ERP's database update, compile, build and deploy actions (`update.database`, `smartbuild`, `compile.complete.deploy`, `export.database`, `install` and similar, through `./gradlew`, `gradlew.bat` or `ant`):
 
 - **Tell me what to run** (the default): the agent leaves these actions to you. When its changes need one, it finishes the rest of the work and tells you which command to run, from which folder, and why.
 - **Agent runs ERP builds**: the agent runs them itself when its changes need them and reports the result.

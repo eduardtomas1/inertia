@@ -11,10 +11,9 @@ import { attachRuntimeConnectionEvidence, createRuntimeConnectionEvidence } from
 import {
   createComposerResponsiveHelpers,
   exerciseComposerQueue,
-  expectEveryComposerControl,
   expectGlassLayer,
   expectHoverBackground,
-  expectLongestLabelsShortenAtLarge,
+  expectLongestChipsFoldAtLarge,
   expectRoundSendHover,
   expectSettingChips,
   expectRestingComposerAnatomy,
@@ -249,9 +248,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
         readinessOutside: document.querySelectorAll(
           ".composer-shell > .provider-readiness",
         ).length,
-        permanentFooter: document.querySelectorAll(
-          ".composer-footer, .composer-note",
-        ).length,
+        permanentFooter: document.querySelectorAll(".composer-note").length,
         detachedUsage: document.querySelectorAll(
           ".composer-shell > [data-composer-control='usage']",
         ).length,
@@ -260,18 +257,18 @@ test("keeps the composer as one cohesive dock across themes and responsive split
           ? toolbarElement.scrollWidth <= toolbarElement.clientWidth + 1
           : false,
         zoneOrder: [...element.children].flatMap((child) =>
-          child.classList.contains("composer-entry")
-            ? ["entry"]
-            : child.classList.contains("composer-toolbar") ? ["footer"] : []),
+          child.classList.contains("composer-input-zone")
+            ? ["input"]
+            : child.classList.contains("composer-toolbar") ? ["controls"] : []),
         inputPaddingInline: inputStyle?.paddingInline,
         inputPaddingBlock: inputStyle?.paddingBlock,
         toolbarBorderTop: toolbarStyle?.borderTopWidth,
         toolbarBackground: toolbarStyle?.backgroundColor,
         toolbarGroups: [...(toolbarElement?.querySelectorAll<HTMLElement>(
-          ":scope > .composer-context-rail, :scope > .composer-primary-rail > .composer-options, :scope > .composer-primary-rail > .composer-actions",
+          ":scope > .composer-primary-rail > .composer-options, :scope > .composer-primary-rail > .composer-tools, :scope > .composer-primary-rail > .composer-actions",
         ) ?? [])].map((group) => group.className.replace("composer-", "")),
         checkoutText: toolbarElement
-          ?.querySelector<HTMLElement>(":scope > .composer-context-rail > .composer-checkout-context")
+          ?.querySelector<HTMLElement>(".composer-context-strip > .composer-checkout-context")
           ?.innerText ?? "",
         checkoutStrips: element.querySelectorAll(".composer-checkout-strip").length,
         textareaBorder: textareaStyle?.borderTopWidth,
@@ -296,12 +293,12 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     expect(wideGeometry.detachedUsage).toBe(0);
     expect(wideGeometry.dockFits).toBe(true);
     expect(wideGeometry.toolbarFits).toBe(true);
-    expect(wideGeometry.zoneOrder).toEqual(["entry", "footer"]);
-    expect(wideGeometry.inputPaddingInline).toBe("0px");
-    expect(wideGeometry.inputPaddingBlock).toBe("0px");
-    expect(wideGeometry.toolbarBorderTop).toBe("1px");
-    expect(wideGeometry.toolbarBackground).not.toBe("rgba(0, 0, 0, 0)");
-    expect(wideGeometry.toolbarGroups).toEqual(["context-rail", "options", "actions"]);
+    expect(wideGeometry.zoneOrder).toEqual(["input", "controls"]);
+    expect(wideGeometry.inputPaddingInline).toBe("16px");
+    expect(wideGeometry.inputPaddingBlock).toBe("16px 8px");
+    expect(wideGeometry.toolbarBorderTop).toBe("0px");
+    expect(wideGeometry.toolbarBackground).toBe("rgba(0, 0, 0, 0)");
+    expect(wideGeometry.toolbarGroups).toEqual(["options", "actions"]);
     expect(wideGeometry.checkoutText.includes("Current checkout")).toBe(false);
     expect(wideGeometry.checkoutText).toContain(expectedCheckoutLabel);
     expect(wideGeometry.checkoutStrips).toBe(0);
@@ -310,14 +307,14 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     expect(wideGeometry.controlHeightDelta).toBeLessThanOrEqual(1);
     expect(wideGeometry.optionMarkers.filter((marker) => marker !== "reasoning"))
       .toEqual([
-      "branch",
-      "mode",
       "model",
-      "access",
       "usage",
+      "access",
+      "mode",
+      "branch",
     ]);
     if (wideGeometry.optionMarkers.includes("reasoning")) {
-      expect(wideGeometry.optionMarkers.indexOf("reasoning")).toBe(3);
+      expect(wideGeometry.optionMarkers.indexOf("reasoning")).toBe(1);
     }
     await expectRestingComposerAnatomy(dock, expectedCheckoutLabel);
     await expectHoverBackground(page, model);
@@ -334,16 +331,15 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     const settingFamily = dock.getByRole("group", {
       name: "Composer settings",
     });
-    const runSettings = dock.getByRole("group", { name: "Composer controls" }).getByRole("group", { name: "Run settings", exact: true });
+    const runSettings = dock.getByRole("group", { name: "Run context" }).getByRole("group", { name: "Run settings", exact: true });
     const accessTrigger = dock.locator('[data-composer-setting="access"]');
     const modeTrigger = dock.locator('[data-composer-setting="mode"]');
     const reasoningTrigger = dock.locator(
       '[data-composer-setting="reasoning"]',
     );
     await expect(runSettings).toBeVisible();
-    expect(await runSettings.locator("button[data-composer-setting]").evaluateAll((controls) => controls.map((control) => control.getAttribute("data-composer-setting")))).toEqual(["access"]);
-    await expectSettingChips(runSettings);
-    await expectSettingChips(dock.getByRole("group", { name: "Work mode settings" }));
+    expect(await runSettings.locator("button[data-composer-setting]").evaluateAll((controls) => controls.map((control) => control.getAttribute("data-composer-setting")))).toEqual(["access", "mode"]);
+    await expectSettingChips(runSettings, { gap: "2px", ink: "var(--text-muted)" });
     if (await settingFamily.locator("button[data-composer-setting]").count() > 0) await expectSettingChips(settingFamily);
     else await expect(settingFamily).toBeHidden();
     const accessIdleBackground = await expectHoverBackground(page, accessTrigger);
@@ -555,8 +551,9 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     await expect(splitDock.getByRole("region", { name: "Usage and context" })).toBeVisible();
     await expect(splitDock.getByRole("button", { name: "Send message" }))
       .toBeVisible();
-    await expect(splitDock.getByRole("group", { name: "Composer controls" })).toBeVisible();
+    await expect(splitDock.getByRole("group", { name: "Run context" })).toBeVisible();
     await expect(splitDock.getByRole("button", { name: /^Choose work mode/u })).toBeVisible();
+    await expect(splitDock.locator(".composer-context-strip [data-composer-fold]")).toHaveCount(0);
     const splitFits = await splitDock.evaluate((element) => {
       const toolbarElement = element.querySelector<HTMLElement>(".composer-toolbar");
       return element.scrollWidth <= element.clientWidth + 1
@@ -567,10 +564,11 @@ test("keeps the composer as one cohesive dock across themes and responsive split
     });
     expect(splitFits).toBe(true);
     await splitDock.evaluate((element) => { element.style.maxWidth = "280px"; });
-    await expectEveryComposerControl(splitDock, { reasoningLevels: false });
-    expect(await splitDock.getByRole("textbox", { name: "Message" }).evaluate(
-      (element) => getComputedStyle(element).overflowY,
-    )).toBe("hidden");
+    await expect(splitDock.getByRole("button", { name: "More composer options" })).toBeHidden();
+    await expect(splitDock.getByRole("group", { name: "Composer settings" })).toBeHidden();
+    await expect.poll(() => splitDock.getByRole("textbox", { name: "Message" }).evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    )).toBeLessThanOrEqual(1);
     const splitAccess = splitDock.getByRole("group", { name: "Run settings", exact: true })
       .getByRole("button", { name: /^Choose project access/u });
     await splitAccess.focus();
@@ -733,7 +731,19 @@ test("keeps the composer as one cohesive dock across themes and responsive split
       .toBeVisible();
     await expect(narrowDock.getByRole("button", { name: "Send message" }))
       .toBeVisible();
-    await expectEveryComposerControl(narrowDock, { reasoningLevels: false });
+    const narrowMore = narrowDock.locator(".composer-more-control");
+    if (await narrowMore.isVisible()) {
+      await expect(narrowMore.getByRole("button", {
+        name: "More composer options",
+      })).toBeVisible();
+    } else {
+      await expect(narrowDock.getByRole("button", {
+        name: "Choose project access",
+      })).toBeVisible();
+      await expect(narrowDock.getByRole("button", {
+        name: "Choose work mode",
+      })).toBeVisible();
+    }
     await expectNoViewportOverflow();
     expect(await narrowDock.evaluate((element) =>
       element.scrollWidth <= element.clientWidth + 1)).toBe(true);
@@ -754,7 +764,7 @@ test("keeps the composer as one cohesive dock across themes and responsive split
   expect(rendererErrors).toEqual([]);
 });
 
-test("gives up the longest labels in order at Large scale and never hides, clips or wraps a control", async ({ browserName: _browserName }, testInfo) => {
+test("folds the longest chips into More in order at Large scale and never clips or wraps them", async ({ browserName: _browserName }, testInfo) => {
   const databasePath = join(testDirectory, "data", "inertia.sqlite");
   const { originalProject, restore } = loadComposerResponsiveFixture(databasePath, workspaceDirectory);
   const helpers = createComposerResponsiveHelpers({ databasePath, workspaceDirectory, projectId: originalProject.id, page, testInfo });
@@ -764,7 +774,7 @@ test("gives up the longest labels in order at Large scale and never hides, clips
     await recycleRuntimeAndWait(app);
     await resizeWindow(1440, 920);
     await closeChatDetails(page);
-    await expectLongestLabelsShortenAtLarge(page, resizeWindow, helpers);
+    await expectLongestChipsFoldAtLarge(page, resizeWindow, helpers);
   } finally {
     restoreLabels();
     restore();

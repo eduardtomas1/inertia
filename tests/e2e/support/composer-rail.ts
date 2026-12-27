@@ -38,7 +38,7 @@ export const measureComposerRail = async (composer: Locator): Promise<{
     ),
     groupsContained: Boolean(
       toolbarBounds
-      && groups.length >= 2
+      && groups.length === 3
       && groups.every((bounds) =>
         bounds.left >= toolbarBounds.left - 1
         && bounds.right <= toolbarBounds.right + 1),

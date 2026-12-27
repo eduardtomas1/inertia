@@ -94,7 +94,7 @@ describe("UsageIndicator", () => {
     expect(compact).toContain('aria-label="Open usage and context. Context window 50% remaining."');
     expect(compact).toContain('class="usage-context-ring-value"');
     expect(compact).toContain('stroke-dasharray="50 50"');
-    expect(compact).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">50%</span>');
+    expect(compact).not.toContain("usage-trigger-value");
     expect(compact).not.toContain("spinner");
     expect(controls).toBeTruthy();
     expect(compact).toContain(`id="${controls}"`);
@@ -103,7 +103,8 @@ describe("UsageIndicator", () => {
 
     expect(expanded).toContain('data-mode="expanded"');
     expect(expanded).toContain('class="usage-context-ring-value"');
-    expect(expanded).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">50%</span>');
+    expect(expanded).not.toContain("usage-trigger-value");
+    expect(expanded).not.toContain(">50%</span>");
     expect(render(usage(), [], freshState, "hidden")).toBe("");
   });
 
@@ -153,7 +154,7 @@ describe("UsageIndicator", () => {
 
   it("keeps provider quota refresh separate from unavailable context", () => {
     const html = render(
-      usage({ usedTokens: null, maxTokens: null }),
+      null,
       [],
       {
         ...freshState,
@@ -167,50 +168,37 @@ describe("UsageIndicator", () => {
 
     expect(html).toContain('data-context-state="unavailable"');
     expect(html).toContain('data-quota-refreshing="true"');
+    expect(html).toContain("usage-quota-refresh-indicator");
     expect(html).not.toContain('title="Context window');
     expect(html).toContain('aria-label="Open usage and context. Context window unavailable. Provider quota refreshing."');
     expect(html).not.toContain('data-context-ring-state="refreshing"');
   });
 
-  const windows = (weekly: number): ProviderRateLimit[] => [
-    { id: "codex:primary", label: "Codex", usedPercent: 38, remainingPercent: 62, windowMinutes: 300, resetsAt: null },
-    { id: "codex:secondary", label: "Codex · secondary", usedPercent: 100 - weekly, remainingPercent: weekly, windowMinutes: 10_080, resetsAt: null },
-  ];
-  const triggerOf = (html: string): string => html.slice(html.indexOf("<button"), html.indexOf("</button>"));
+  it("draws the trigger without context data as a plain 16px ring in the icon stroke instead of a dashed placeholder", () => {
+    const html = render(null, [], freshState, "compact");
+    expect(html).toContain('data-context-ring-state="unavailable"');
+    expect(html).not.toContain("usage-context-ring-label");
+    expect(html).not.toContain("—");
+    expect(render(null, [], freshState, "expanded")).not.toContain("usage-trigger-value");
 
-  it("shows the most used-up limit in a chat without context, named as the limit, and gives way to the context", () => {
-    const fresh = triggerOf(render(null, windows(41), freshState, "compact"));
-    expect(fresh).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">41%</span>');
-    expect(fresh).toContain('aria-label="Open usage and context. Weekly limit: 41% left. Context window unavailable."');
-    expect(fresh).not.toContain("usage-context-ring");
-
-    const withContext = triggerOf(render(usage(), windows(41), freshState, "compact"));
-    expect(withContext).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">50%</span>');
-    expect(withContext).not.toContain("limit");
-  });
-
-  it("marks a nearly used-up or outdated limit, and keeps a custom route's chip away from the account's quota", () => {
-    expect(render(null, windows(19), freshState, "compact")).toContain('data-quota-low="true"');
-    expect(render(null, windows(20), freshState, "compact")).not.toContain("data-quota-low");
-    expect(render(null, windows(41), { ...freshState, freshness: "stale" }, "compact")).toContain("Weekly limit: 41% left, may be out of date.");
-    expect(render(null, windows(41), freshState, "compact", { quotaSource: "isolated" })).toBe("");
-    expect(render(null, windows(41), freshState, "hidden")).toBe("");
-  });
-
-  it("keeps the button without a figure while every known window waits for its reset", () => {
-    const due = windows(41).map((limit) => ({ ...limit, resetsAt: "2026-07-22T10:00:00.000Z" }));
-    const trigger = triggerOf(render(null, due, freshState, "compact"));
-    expect(trigger).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">Usage</span>');
-    expect(trigger).toContain('aria-label="Open usage and context. Context window unavailable."');
-  });
-
-  it("leaves the footer without a chip until something is known, then shows the figure it has", () => {
-    expect(render(null, [], freshState, "compact")).toBe("");
-    expect(render(null, [], freshState, "expanded")).toBe("");
-    const tokens = render(usage({ maxTokens: null }), [], freshState, "compact");
-    const trigger = tokens.slice(tokens.indexOf("<button"), tokens.indexOf("</button>"));
-    expect(trigger).toContain('<span class="usage-popover-trigger-value" aria-hidden="true">50 tokens</span>');
-    expect(trigger).not.toContain("usage-context-ring");
+    const css = readFileSync(
+      new URL("../../src/renderer/src/styles.css", import.meta.url),
+      "utf8",
+    ).replace(/\r\n?/gu, "\n");
+    expect(css).toContain([
+      ".usage-popover-trigger .usage-context-ring.is-unavailable {",
+      "  width: 16px;",
+      "  height: 16px;",
+      "}",
+    ].join("\n"));
+    expect(css).toContain([
+      ".usage-popover-trigger .usage-context-ring.is-unavailable .usage-context-ring-track {",
+      "  stroke: currentcolor;",
+      "  stroke-width: 1.75;",
+      "  vector-effect: none;",
+      "}",
+    ].join("\n"));
+    expect(css).not.toMatch(/\.usage-context-ring\.is-unavailable \.usage-context-ring-track \{[^}]*stroke-dasharray/u);
   });
 
   it("removes the context ring transition for reduced motion", () => {
@@ -464,7 +452,7 @@ describe("UsageIndicator", () => {
 
   it("preserves the selected route identity as text without exposing unavailable fields", () => {
     const html = render(
-      usage({ usedTokens: null, maxTokens: null }),
+      null,
       [],
       {
         freshness: "unavailable",

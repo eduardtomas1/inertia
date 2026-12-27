@@ -3,7 +3,6 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 
-import { COMPOSER_LABEL_STEPS } from "../../../src/renderer/src/components/composer/useComposerLabelRoom";
 import { RuntimeStore } from "../../../src/server/database";
 import { providerNativeMetadataScope } from "../../../src/server/provider/metadata";
 import { providerNativeModelSelection } from "../../../src/shared/model-routing";
@@ -104,18 +103,26 @@ export async function expectRoundSendHover(page: Page, send: Locator): Promise<v
   expect(await face()).toEqual({ width: 32, height: 32, radius: "50%", transform: "none", field: "none", icon: 16, accent: true });
   await send.hover();
   await expect.poll(async () => (await face()).transform).toBe("matrix(1, 0, 0, 1, 0, -1)");
+  await expect.poll(async () => {
+    const field = (await face()).field;
+    const match = /^matrix\((?<a>[-\d.e]+), (?<b>[-\d.e]+)/u.exec(field);
+    return match ? Math.round(Math.atan2(Number(match.groups!.b), Number(match.groups!.a)) * 180 / Math.PI) : null;
+  }).toBe(14);
   expect((await face()).accent).toBe(true);
   await page.mouse.move(4, 4);
   await expect.poll(async () => (await face()).transform).toBe("none");
   await expect.poll(async () => (await face()).field).toBe("none");
 }
 
-export async function expectSettingChips(settingFamily: Locator): Promise<void> {
-  const settingGeometry = await settingFamily.evaluate((element) => {
-    const mutedInk = (): string => {
+export async function expectSettingChips(
+  settingFamily: Locator,
+  { gap = "4px", ink = "color-mix(in srgb, var(--text) 80%, transparent)" }: { gap?: string; ink?: string } = {},
+): Promise<void> {
+  const settingGeometry = await settingFamily.evaluate((element, labelInk) => {
+    const textColor = (scope: Element): string => {
       const probe = document.createElement("span");
-      probe.style.color = "var(--text-muted)";
-      element.append(probe);
+      probe.style.color = labelInk;
+      scope.append(probe);
       const color = getComputedStyle(probe).color;
       probe.remove();
       return color;
@@ -124,7 +131,6 @@ export async function expectSettingChips(settingFamily: Locator): Promise<void> 
     const controls = [...element.querySelectorAll<HTMLButtonElement>(
       "button[data-composer-setting]",
     )];
-    const muted = mutedInk();
     return {
       borderLeft: style.borderLeftWidth,
       borderRight: style.borderRightWidth,
@@ -133,30 +139,44 @@ export async function expectSettingChips(settingFamily: Locator): Promise<void> 
       anatomy: controls.map((control) => [...control.children].map((child) =>
         child.classList.contains("composer-setting-icon")
           ? `icon ${Math.round(child.getBoundingClientRect().width)}`
-          : child.tagName.toLowerCase() === "svg" ? "other icon" : "label").join(" + ")),
+          : child.classList.contains("composer-setting-chevron")
+            ? `chevron ${Math.round(child.getBoundingClientRect().width)} at ${getComputedStyle(child).opacity}`
+            : "label").join(" + ")),
       fontWeights: controls.map((control) => getComputedStyle(control).fontWeight),
-      mutedInk: controls.map((control) => getComputedStyle(control).color === muted),
+      labelInk: controls.map((control) => getComputedStyle(control.querySelector(".composer-setting-value")!).color === textColor(element)),
       separators: [...element.querySelectorAll(".composer-setting-control")].map((control) =>
         getComputedStyle(control, "::before").content),
       heights: controls.map((control) =>
         control.getBoundingClientRect().height),
-      footerHeight: Number.parseFloat(style.getPropertyValue("--composer-footer-height")),
       borders: controls.map((control) =>
         getComputedStyle(control).borderTopWidth),
       fontSizes: controls.map((control) =>
         getComputedStyle(control).fontSize),
+      accessSvgs: element.querySelectorAll(
+        '[data-composer-setting="access"] svg:not(.composer-setting-chevron)',
+      ).length,
+      shownIcons: controls.flatMap((control) => {
+        const icon = control.querySelector<SVGElement>(".composer-setting-icon");
+        return icon && getComputedStyle(icon).display !== "none"
+          ? [control.dataset.composerSetting]
+          : [];
+      }),
     };
-  });
+  }, ink);
   expect(settingGeometry.borderLeft).toBe("0px");
   expect(settingGeometry.borderRight).toBe("0px");
-  expect(new Set(settingGeometry.heights)).toEqual(new Set([settingGeometry.footerHeight]));
+  expect(Math.max(...settingGeometry.heights)
+    - Math.min(...settingGeometry.heights)).toBeLessThanOrEqual(1);
   expect(new Set(settingGeometry.borders)).toEqual(new Set(["0px"]));
   expect(new Set(settingGeometry.fontSizes).size).toBe(1);
-  expect(settingGeometry.gap).toBe("4px");
-  expect(settingGeometry.anatomy).toEqual(settingGeometry.settings.map(() => "icon 14 + label"));
-  expect(new Set(settingGeometry.fontWeights)).toEqual(new Set(["400"]));
-  expect(new Set(settingGeometry.mutedInk)).toEqual(new Set([true]));
+  expect(settingGeometry.gap).toBe(gap);
+  expect(settingGeometry.anatomy).toEqual(settingGeometry.settings.map((setting) =>
+    setting === "reasoning" ? "icon 16 + label + chevron 12 at 0.7" : "label + chevron 12 at 0.7"));
+  expect(new Set(settingGeometry.fontWeights)).toEqual(new Set(["500"]));
+  expect(new Set(settingGeometry.labelInk)).toEqual(new Set([true]));
   expect(new Set(settingGeometry.separators)).toEqual(new Set(["none"]));
+  expect(settingGeometry.accessSvgs).toBe(0);
+  expect(settingGeometry.shownIcons).toEqual(settingGeometry.settings.filter((setting) => setting === "reasoning"));
 }
 
 export async function fixtureCheckoutLabel(
@@ -464,83 +484,60 @@ async function resizeToComposerWidth(
   return measured;
 }
 
-const FOOTER_CONTROLS = [
-  /^(?:Branch|Checkout context differs|Detached HEAD)/u,
-  /^Choose work mode/u,
-  /^Choose model/u,
-  /^Choose project access/u,
-] as const;
+const FOLD_ORDER = ["speed", "reasoning"] as const;
 
-export async function expectEveryComposerControl(dock: Locator, { reasoningLevels }: { reasoningLevels: boolean }): Promise<void> {
-  const footer = dock.getByRole("group", { name: "Composer controls" });
-  await expect(footer.getByRole("button", { name: /^Choose reasoning level/u }).filter({ visible: true })).toHaveCount(reasoningLevels ? 1 : 0);
-  for (const name of FOOTER_CONTROLS) await expect(footer.getByRole("button", { name })).toBeVisible();
-  await expect(footer.locator(".usage-popover-trigger")).toBeVisible();
-  await expect(footer.getByRole("button", { name: "More tools", exact: true })).toBeVisible();
-  const row = await inspectComposerFooter(dock);
-  expect(row.steps).toEqual(COMPOSER_LABEL_STEPS.slice(0, row.steps.length));
-  expect(row, `footer with ${row.steps.join(", ") || "every label"}`).toMatchObject({ outside: [], overlapping: [], wrapped: [], lowerRowIsTools: true });
-}
-
-interface ComposerFooterRow {
-  steps: string[];
-  rows: number;
+async function inspectComposerChipRow(dock: Locator): Promise<{
+  folded: string[];
+  overflow: boolean;
   labels: string[];
-  outside: string[];
-  overlapping: string[];
+  branch: boolean;
+  clipped: string[];
   wrapped: string[];
-  lowerRowIsTools: boolean;
-}
-
-async function inspectComposerFooter(dock: Locator): Promise<ComposerFooterRow> {
-  return await dock.evaluate((element) => {
-    const footer = element.querySelector<HTMLElement>(".composer-toolbar")!;
-    const bounds = footer.getBoundingClientRect();
-    const shown = (node: Element): boolean => node.getClientRects().length > 0;
+  railFits: boolean;
+  controlsInsideRail: boolean;
+}> {
+  return await dock.evaluate((element, order) => {
+    const shown = (node: Element | null): node is HTMLElement => node instanceof HTMLElement
+      && getComputedStyle(node).display !== "none" && node.getBoundingClientRect().width > 0;
+    const rail = element.querySelector<HTMLElement>(".composer-primary-rail")!;
+    const railBounds = rail.getBoundingClientRect();
+    const controls = [...rail.querySelectorAll<HTMLElement>("button")].filter(shown);
     const describe = (node: HTMLElement): string => node.getAttribute("aria-label") ?? node.className;
-    const controls = [...footer.querySelectorAll<HTMLElement>("button")]
-      .filter((node) => shown(node) && !node.closest(".composer-popover, .usage-popover, [role='menu'], [role='dialog']"));
-    const boxes = controls.map((control) => ({ name: describe(control), box: control.getBoundingClientRect() }));
-    const rows = new Set(boxes.map(({ box }) => Math.round((box.top + box.bottom) / 2)));
-    const lowest = Math.max(...rows);
-    const inTools = (control: HTMLElement): boolean => control.closest(".composer-tools-rail") !== null;
     return {
-      steps: (footer.dataset.compact ?? "").split(" ").filter(Boolean),
-      rows: rows.size,
-      lowerRowIsTools: rows.size === 1 || controls.every((control, index) => {
-        const { box } = boxes[index]!;
-        return inTools(control) === (Math.round((box.top + box.bottom) / 2) === lowest);
-      }),
-      labels: [...footer.querySelectorAll<HTMLElement>(".composer-setting-value, .selected-model-chip-label")]
-        .filter((label) => shown(label) && label.getBoundingClientRect().width > 1)
-        .map((label) => label.textContent ?? ""),
-      outside: boxes.filter(({ box }) => box.left < bounds.left - 1 || box.right > bounds.right + 1 || box.bottom > bounds.bottom + 1)
-        .map(({ name }) => name),
-      overlapping: boxes.filter(({ box }, index) => boxes.some(({ box: other }, position) => position > index
-        && Math.min(box.right, other.right) - Math.max(box.left, other.left) > 1
-        && Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) > 1))
-        .map(({ name }) => name),
-      wrapped: controls.filter((control) => [...control.querySelectorAll("span, code")].some((label) => label.getClientRects().length > 1))
+      folded: [...element.querySelectorAll<HTMLElement>('[data-composer-fold][data-folded="true"]')]
+        .map((node) => node.dataset.composerFold ?? "")
+        .sort((first, second) => order.indexOf(first) - order.indexOf(second)),
+      overflow: shown(element.querySelector(".composer-more-control")),
+      labels: [...rail.querySelectorAll<HTMLElement>(".composer-setting-value")].filter(shown).map((label) => label.textContent ?? ""),
+      branch: shown(element.querySelector(".composer-context-strip .composer-branch-control")),
+      clipped: [...rail.querySelectorAll<HTMLElement>("*")]
+        .filter((node) => shown(node) && getComputedStyle(node).overflowX !== "visible" && node.scrollWidth > node.clientWidth + 1)
         .map(describe),
+      wrapped: controls
+        .filter((control) => control.getBoundingClientRect().height > rail.clientHeight + 1
+          || [...control.querySelectorAll<HTMLElement>("span")].some((span) =>
+            span.getClientRects().length > 1))
+        .map(describe),
+      railFits: rail.scrollWidth <= rail.clientWidth + 1,
+      controlsInsideRail: controls.every((control) => {
+        const bounds = control.getBoundingClientRect();
+        return bounds.left >= railBounds.left - 1 && bounds.right <= railBounds.right + 1;
+      }),
     };
-  });
+  }, [...FOLD_ORDER] as string[]);
 }
 
 async function inspectComposerAnatomy(dock: Locator): Promise<{
-  rows: string[];
-  entry: string[];
-  entryPadding: string;
-  entryCentersAligned: boolean;
-  footerHeight: number;
-  footer: string[];
-  controls: string[];
-  overflowSize: number;
-  footerCentersAligned: boolean;
-  attachSize: number;
+  rows: number;
+  toolbarRowHeight: number;
+  toolbarPaddingBottom: string;
+  textareaMinHeight: number;
+  rightCluster: string[];
+  rightGaps: number[];
+  iconButtons: number[];
   sendSize: number;
-  insideOneBox: boolean;
-  edgeOffsets: number[];
-  sendAtRest: { ariaDisabled: string | null; disabled: boolean; emptyFill: boolean; mutedArrow: boolean };
+  centersAligned: boolean;
+  sendAtRest: { ariaDisabled: string | null; disabled: boolean; emptyFill: boolean; mutedArrow: boolean; fieldHidden: boolean };
 }> {
   return await dock.evaluate((element) => {
     const shown = (node: Element | null): node is HTMLElement => node instanceof HTMLElement
@@ -553,65 +550,44 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
       probe.remove();
       return value;
     };
-    const centre = (node: Element): number => {
-      const bounds = node.getBoundingClientRect();
-      return bounds.top + bounds.height / 2;
-    };
-    const aligned = (nodes: Element[]): boolean => {
-      const centres = nodes.map(centre);
-      return Math.max(...centres) - Math.min(...centres) <= 1;
-    };
-    const entry = element.querySelector<HTMLElement>(":scope > .composer-entry")!;
-    const toolbar = element.querySelector<HTMLElement>(":scope > .composer-toolbar")!;
+    const toolbar = element.querySelector<HTMLElement>(".composer-toolbar")!;
     const rail = toolbar.querySelector<HTMLElement>(".composer-primary-rail")!;
-    const attach = entry.querySelector<HTMLElement>(".composer-attach-actions .icon-button")!;
-    const send = entry.querySelector<HTMLButtonElement>(".composer-input-actions .send-button")!;
-    const textarea = entry.querySelector<HTMLTextAreaElement>("textarea")!;
-    const tools = toolbar.querySelector<HTMLElement>(".composer-tools-rail > .composer-tools-toggle")!;
-    const surface = element.querySelector(":scope > .composer-surface")!.getBoundingClientRect();
-    const textStart = textarea.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(textarea).paddingLeft);
-    const branch = toolbar.querySelector<HTMLElement>(".composer-branch-control button")!;
-    const ink = (icon: Element): { left: number; right: number } => {
-      const parts = [...icon.querySelectorAll("path, line, circle")].map((part) => part.getBoundingClientRect());
-      return { left: Math.min(...parts.map(({ left }) => left)), right: Math.max(...parts.map(({ right }) => right)) };
-    };
-    const branchLabel = document.createRange();
-    branchLabel.selectNodeContents(branch.querySelector(":scope > :is(span, code):last-child")!);
+    const send = toolbar.querySelector<HTMLButtonElement>(".composer-input-actions .send-button")!;
+    const textarea = element.querySelector<HTMLTextAreaElement>("textarea")!;
+    const cluster = [...rail.children].filter((child) => shown(child) && !child.matches(".composer-options"));
+    const usage = rail.querySelector<HTMLElement>(".usage-popover-trigger")!;
+    const tools = rail.querySelector<HTMLElement>(".composer-tools-toggle")!;
+    const attach = rail.querySelector<HTMLElement>(".composer-attach-actions .icon-button")!;
+    const attachGroup = rail.querySelector<HTMLElement>(".composer-attach-actions")!;
+    const edges = [usage, tools, attachGroup, send].map((node) => node.getBoundingClientRect());
+    const centers = [...toolbar.querySelectorAll<HTMLElement>("button")].filter((button) => shown(button) && !button.closest(".composer-context-strip")).map((button) => {
+      const bounds = button.getBoundingClientRect();
+      return bounds.top + bounds.height / 2;
+    });
     const sendStyle = getComputedStyle(send);
     return {
-      rows: [...element.children]
-        .filter((child) => shown(child) && child.getBoundingClientRect().height > 0 && !child.matches(".composer-surface, .composer-ultra-glow"))
-        .map((child) => child.matches(".composer-entry") ? "entry" : child.matches(".composer-toolbar") ? "footer" : child.className),
-      entry: [...entry.children].filter(shown).map((child) => child.matches(".composer-attach-actions")
-        ? "attach"
-        : child.matches(".composer-input-zone") ? "input" : child.matches(".composer-input-actions") ? "actions" : child.className),
-      entryPadding: getComputedStyle(entry).padding,
-      entryCentersAligned: aligned([attach, textarea, send]),
-      footerHeight: toolbar.getBoundingClientRect().height,
-      footer: [...toolbar.children].filter(shown).map((child) => child.matches(".composer-context-rail")
-        ? "context"
-        : child.matches(".composer-primary-rail") ? "controls" : child === tools.parentElement ? "tools" : child.className),
-      controls: [...rail.children].filter(shown).map((child) => child.matches(".composer-options")
-        ? "options"
-        : child.matches(".composer-actions") ? "usage" : child.className),
-      overflowSize: Math.round(tools.getBoundingClientRect().width),
-      footerCentersAligned: aligned([...toolbar.querySelectorAll<HTMLElement>("button")].filter(shown)),
-      attachSize: attach.offsetWidth,
-      sendSize: send.offsetWidth,
-      insideOneBox: [entry, toolbar].every((row) => {
-        const bounds = row.getBoundingClientRect();
-        return bounds.left >= surface.left && bounds.right <= surface.right && bounds.top >= surface.top && bounds.bottom <= surface.bottom;
-      }),
-      edgeOffsets: [
-        ink(attach.querySelector("svg")!).left - ink(branch.querySelector(".composer-setting-icon")!).left,
-        textStart - branchLabel.getBoundingClientRect().left,
-        send.getBoundingClientRect().right - ink(tools.querySelector("svg")!).right,
+      rows: [...element.children].filter((child) => shown(child) && child.getBoundingClientRect().height > 0 && !child.matches(".composer-surface, .composer-ultra-glow")).length,
+      toolbarRowHeight: Number.parseFloat(getComputedStyle(toolbar).gridTemplateRows),
+      toolbarPaddingBottom: getComputedStyle(toolbar).paddingBottom,
+      textareaMinHeight: Math.round(Number.parseFloat(getComputedStyle(textarea).minHeight) * 10) / 10,
+      rightCluster: [
+        ...cluster.map((child) => child.matches(".composer-actions")
+          ? "usage"
+          : child.matches(".composer-tools-toggle")
+            ? "tools"
+            : child.matches(".composer-attach-actions") ? "attach" : child.className),
+        "send",
       ],
+      rightGaps: edges.slice(1).map((bounds, index) => Math.round(bounds.left - edges[index]!.right)),
+      iconButtons: [usage, tools, attach].map((node) => Math.round(node.getBoundingClientRect().width)),
+      sendSize: send.offsetWidth,
+      centersAligned: Math.max(...centers) - Math.min(...centers) <= 1,
       sendAtRest: {
         ariaDisabled: send.getAttribute("aria-disabled"),
         disabled: send.disabled,
         emptyFill: sendStyle.backgroundColor === paint("background-color", "--send-empty"),
         mutedArrow: sendStyle.color === paint("color", "--send-empty-glyph"),
+        fieldHidden: getComputedStyle(send, "::before").opacity === "0",
       },
     };
   });
@@ -623,20 +599,19 @@ async function expectBranchChip(dock: Locator, branch: string): Promise<void> {
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute("title", branch);
   expect(await chip.evaluate((button) => {
-    const context = button.closest(".composer-checkout-context")!;
-    const footer = context.closest(".composer-toolbar")!;
-    const chips = [...footer.querySelectorAll<HTMLElement>("button.composer-chip")]
+    const options = button.closest(".composer-context-strip")!;
+    const chips = [...options.querySelectorAll<HTMLElement>("button.composer-chip")]
       .filter((node) => getComputedStyle(node).display !== "none" && node.getBoundingClientRect().width > 0);
     const icon = button.querySelector(".composer-setting-icon")!.getBoundingClientRect();
+    const chevron = button.querySelector(".composer-setting-chevron")!;
     return {
-      first: footer.firstElementChild === context.parentElement && context.previousElementSibling === null,
-      leftOfControls: button.getBoundingClientRect().right <= footer.querySelector(".composer-primary-rail")!.getBoundingClientRect().left + 1,
+      last: chips.at(-1) === button,
       icon: Math.round(icon.width),
-      chevrons: button.querySelectorAll("svg").length - 1,
+      chevron: `${Math.round(chevron.getBoundingClientRect().width)} at ${getComputedStyle(chevron).opacity}`,
       weight: getComputedStyle(button).fontWeight,
       heights: new Set(chips.map((node) => Math.round(node.getBoundingClientRect().height))).size,
     };
-  })).toEqual({ first: true, leftOfControls: true, icon: 14, chevrons: 0, weight: "400", heights: 1 });
+  })).toEqual({ last: true, icon: 16, chevron: "12 at 0.7", weight: "500", heights: 1 });
   await chip.click();
   await expect(dock.page().getByRole("menu", { name: "Branches" })).toBeVisible();
   await dock.page().keyboard.press("Escape");
@@ -645,22 +620,17 @@ async function expectBranchChip(dock: Locator, branch: string): Promise<void> {
 
 export async function expectRestingComposerAnatomy(dock: Locator, branch: string): Promise<void> {
   await expect(dock.getByRole("button", { name: `Branch ${branch}`, exact: true })).toBeVisible();
-  const { edgeOffsets, ...anatomy } = await inspectComposerAnatomy(dock);
-  expect(Math.max(...edgeOffsets.map(Math.abs)), `edge offsets ${edgeOffsets.join(", ")}`).toBeLessThanOrEqual(1);
-  expect(anatomy).toEqual({
-    rows: ["entry", "footer"],
-    entry: ["attach", "input", "actions"],
-    entryPadding: "8px 14px",
-    entryCentersAligned: true,
-    footerHeight: 35,
-    footer: ["context", "controls", "tools"],
-    controls: ["options", "usage"],
-    overflowSize: 26,
-    footerCentersAligned: true,
-    attachSize: 28,
+  expect(await inspectComposerAnatomy(dock)).toEqual({
+    rows: 2,
+    toolbarRowHeight: 40,
+    toolbarPaddingBottom: "0px",
+    textareaMinHeight: 46.4,
+    rightCluster: ["usage", "tools", "attach", "send"],
+    rightGaps: [4, 4, 4],
+    iconButtons: [28, 28, 28],
     sendSize: 32,
-    insideOneBox: true,
-    sendAtRest: { ariaDisabled: "true", disabled: false, emptyFill: true, mutedArrow: true },
+    centersAligned: true,
+    sendAtRest: { ariaDisabled: "true", disabled: false, emptyFill: true, mutedArrow: true, fieldHidden: true },
   });
   await expectBranchChip(dock, branch);
   const page = dock.page();
@@ -675,7 +645,7 @@ export async function expectRestingComposerAnatomy(dock: Locator, branch: string
   await expect(textbox).toHaveValue("");
 }
 
-export async function expectLongestLabelsShortenAtLarge(
+export async function expectLongestChipsFoldAtLarge(
   page: Page,
   resizeWindow: AppFixture["resizeWindow"],
   { setWorkspaceTools, capture }: Pick<ReturnType<typeof createComposerResponsiveHelpers>, "setWorkspaceTools" | "capture">,
@@ -690,31 +660,45 @@ export async function expectLongestLabelsShortenAtLarge(
   const fullComposerWidth = await dock.evaluate((element) => element.getBoundingClientRect().width);
   expect(fullComposerWidth).toBeGreaterThanOrEqual(736);
   expect(fullComposerWidth).toBeLessThanOrEqual(742);
-  const labelOf: Readonly<Record<string, readonly string[]>> = {
-    mode: ["Build"],
-    access: ["Auto-accept edits"],
-    effort: ["Extra high", "Standard"],
-  };
-  const inspectLabels = async (width: number): Promise<number> => {
-    await expectEveryComposerControl(dock, { reasoningLevels: true });
-    await expect(dock.getByRole("button", { name: /^Choose response speed/u })).toBeVisible();
-    const row = await inspectComposerFooter(dock);
-    expect(row.rows, `composer at ${width}px keeps one footer row`).toBe(1);
-    for (const [step, labels] of Object.entries(labelOf)) {
-      for (const label of labels) expect(row.labels.includes(label), `${label} at ${width}px`).toBe(!row.steps.includes(step));
-    }
-    return row.steps.length;
-  };
-  const fullSteps = await inspectLabels(fullComposerWidth);
-  await capture("composer-longest-labels-dark-large-1440x920");
-  let widerSteps = fullSteps;
+  const longest = ["Extra high", "Standard"];
+  const settingsByFold: Record<string, string> = { speed: "Standard", reasoning: "Extra high" };
+  const strip = dock.getByRole("group", { name: "Run context" });
+  await expect(strip.getByRole("button", { name: /^Choose project access/u })).toHaveText("Auto-accept edits");
+  await expect(strip.getByRole("button", { name: /^Choose work mode/u })).toHaveText("Build");
+  await expect(dock.locator(".composer-checkout-context .composer-branch-control > button.composer-checkout-branch")).toBeVisible();
+  await expect.poll(async () => (await inspectComposerChipRow(dock)).branch).toBe(true);
+  const fullWidth = await inspectComposerChipRow(dock);
+  expect(fullWidth.folded, "full-width composer folds in order").toEqual(FOLD_ORDER.slice(0, fullWidth.folded.length));
+  expect(fullWidth.folded.length, "full-width composer keeps the reasoning chip").toBeLessThan(FOLD_ORDER.length);
+  expect(fullWidth).toEqual({
+    folded: fullWidth.folded,
+    overflow: fullWidth.folded.length > 0,
+    labels: longest.filter((label) => !fullWidth.folded.some((key) => settingsByFold[key] === label)),
+    branch: true,
+    clipped: [],
+    wrapped: [],
+    railFits: true,
+    controlsInsideRail: true,
+  });
+  await capture("composer-longest-chips-dark-large-1440x920");
+  let widerFolds = fullWidth.folded.length;
   for (const target of [720, 680, 640]) {
     const width = await resizeToComposerWidth(page, resizeWindow, dock, target);
     expect(Math.abs(width - target), `composer width for ${target}`).toBeLessThanOrEqual(4);
-    const steps = await inspectLabels(width);
-    expect(steps, `composer at ${width}px gives up at least as many labels as wider`).toBeGreaterThanOrEqual(widerSteps);
-    widerSteps = steps;
+    const row = await inspectComposerChipRow(dock);
+    expect(row.folded.length, `composer at ${width}px folds at least as much as wider`).toBeGreaterThanOrEqual(widerFolds);
+    widerFolds = row.folded.length;
+    expect(row.folded, `composer at ${width}px folds in order`).toEqual(FOLD_ORDER.slice(0, row.folded.length));
+    expect(row, `composer at ${width}px`).toEqual({
+      folded: row.folded,
+      overflow: row.folded.length > 0,
+      labels: longest.filter((label) => !row.folded.some((key) => settingsByFold[key] === label)),
+      branch: true,
+      clipped: [],
+      wrapped: [],
+      railFits: true,
+      controlsInsideRail: true,
+    });
   }
-  expect(widerSteps).toBeGreaterThan(0);
-  await capture("composer-longest-labels-shortened-dark-large");
+  await capture("composer-longest-chips-folded-dark-large");
 }

@@ -46,7 +46,7 @@ function StaticCheckoutBranch({ branch, worktree }: { branch: string; worktree: 
   const Icon = worktree ? FolderGit2 : GitBranch;
   return (
     <span className="composer-checkout-branch composer-chip" title={chip.title}>
-      <Icon className="composer-setting-icon" size={14} aria-hidden="true" />
+      <Icon className="composer-setting-icon" size={16} aria-hidden="true" />
       <code translate="no">{chip.text}</code>
       {worktree && <span className="visually-hidden">{`, ${ISOLATED_WORKTREE}`}</span>}
     </span>
@@ -57,10 +57,12 @@ export function CheckoutBranchSlot({
   branch,
   worktree = false,
   menuRef,
+  fallbackAnchor,
 }: {
   branch: string;
   worktree?: boolean;
   menuRef?: RefObject<CheckoutBranchMenuOpener | null>;
+  fallbackAnchor?: () => HTMLButtonElement | null;
 }): React.JSX.Element {
   const model = useContext(CheckoutBranchControlContext);
   const gitStatus = model?.gitStatus ?? null;
@@ -73,6 +75,7 @@ export function CheckoutBranchSlot({
         gitStatus={gitStatus}
         worktree={worktree}
         menuRef={menuRef}
+        fallbackAnchor={fallbackAnchor}
       />
     </Suspense>
   );

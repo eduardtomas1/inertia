@@ -47,7 +47,7 @@ function fakeClient(initial: ErpBuildControlState, setResult?: (policy: ErpBuild
 
 function Harness({ chat }: { chat: ControlConversation }): React.JSX.Element {
   const menuController = useComposerMenus();
-  return <ComposerErpBuildControl conversation={chat} disabled={false} compact={false} menuController={menuController} />;
+  return <ComposerErpBuildControl conversation={chat} disabled={false} chevron={null} menuController={menuController} />;
 }
 
 function renderControl(client: ErpBuildControlClient | null, chat = conversation()) {

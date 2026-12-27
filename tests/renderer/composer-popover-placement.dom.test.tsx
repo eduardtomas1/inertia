@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  useComposerMenus,
+} from "../../src/renderer/src/components/composer/useComposerMenus";
 import {
   focusComposerPopoverEdge,
   observeComposerPopover,
@@ -119,7 +123,28 @@ describe("composer popover DOM placement", () => {
     expect(document.activeElement).toBe(document.querySelectorAll("#menu button")[edge === "first" ? 0 : 1]);
   });
 
-  it("keeps a composer popover hidden until placement completes", () => {
+  it("preserves focus already moved into a sibling submenu", () => {
+    document.body.innerHTML = `<div class="composer">
+      <button id="trigger">More options</button>
+      <div class="composer-more-layer" data-composer-popover-positioned="true">
+        <div id="menu"><button>Reasoning</button><button>Response speed</button></div>
+        <div data-more-submenu><button id="fast">Fast</button></div>
+      </div>
+    </div>`;
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    document.getElementById("trigger")!.focus();
+    focusComposerPopoverEdge("menu", "first");
+    const fast = document.getElementById("fast")!;
+    fast.focus();
+    frames.shift()!(0);
+    expect(document.activeElement).toBe(fast);
+  });
+
+  it("keeps only outer composer surfaces hidden until placement completes", () => {
     expect(visibilityRulesStart).toBeGreaterThanOrEqual(0);
     expect(visibilityRulesEnd).toBeGreaterThan(visibilityRulesStart);
     const style = document.createElement("style");
@@ -129,16 +154,34 @@ describe("composer popover DOM placement", () => {
       <div class="composer">
         <div class="popover-anchor">
           <div class="composer-popover prompt-stash-popover"></div>
+          <div class="composer-more-layer">
+            <div class="composer-popover composer-more-popover"></div>
+            <div class="composer-popover composer-more-submenu"></div>
+          </div>
         </div>
       </div>
     `;
     const topLevel = document.querySelector<HTMLElement>(
       ".prompt-stash-popover",
     )!;
+    const layer = document.querySelector<HTMLElement>(
+      ".composer-more-layer",
+    )!;
+    const moreRoot = document.querySelector<HTMLElement>(
+      ".composer-more-popover",
+    )!;
+    const submenu = document.querySelector<HTMLElement>(
+      ".composer-more-submenu",
+    )!;
 
     expect(getComputedStyle(topLevel).visibility).toBe("hidden");
+    expect(getComputedStyle(layer).visibility).toBe("hidden");
     topLevel.dataset.composerPopoverPositioned = "true";
+    layer.dataset.composerPopoverPositioned = "true";
     expect(getComputedStyle(topLevel).visibility).toBe("visible");
+    expect(getComputedStyle(layer).visibility).toBe("visible");
+    expect(getComputedStyle(moreRoot).visibility).toBe("visible");
+    expect(getComputedStyle(submenu).visibility).toBe("visible");
   });
 
   it("moves and narrows a scratch menu that would otherwise cross its pane", () => {
@@ -264,25 +307,6 @@ describe("composer popover DOM placement", () => {
     }
   });
 
-  it.each([
-    { side: "left", left: 56, vertical: "above", top: 480, origin: "13px 100%" },
-    { side: "right", left: 560, vertical: "above", top: 480, origin: "267px 100%" },
-    { side: "left", left: 56, vertical: "below", top: 20, origin: "13px 0%" },
-  ])("opens $vertical a trigger on the $side with its motion growing from that trigger", ({ left, top, vertical, origin }) => {
-    document.body.innerHTML = `<div class="chat-workspace"><button>Mode</button><div id="menu"></div></div>`;
-    const workspace = document.querySelector<HTMLElement>(".chat-workspace")!;
-    const trigger = document.querySelector<HTMLButtonElement>("button")!;
-    const popover = document.getElementById("menu")!;
-    vi.spyOn(window, "innerWidth", "get").mockReturnValue(720);
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(560);
-    vi.spyOn(workspace, "getBoundingClientRect").mockReturnValue(rect({ top: 0, left: 0, right: 720, bottom: 560 }));
-    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(rect({ top, left, right: left + 26, bottom: top + 26 }));
-    vi.spyOn(popover, "getBoundingClientRect").mockReturnValue(rect({ top: 0, left: 0, right: 280, bottom: 100 }));
-
-    expect(positionComposerPopover(trigger, popover).vertical).toBe(vertical);
-    expect(popover.style.transformOrigin).toBe(origin);
-  });
-
   it("places the popover again when its own entrance animation ends", () => {
     document.body.innerHTML = `<div class="chat-workspace"><button>Model</button><div class="composer-popover"><span></span></div></div>`;
     const workspace = document.querySelector<HTMLElement>(".chat-workspace")!;
@@ -302,7 +326,7 @@ describe("composer popover DOM placement", () => {
       scrollHeight: { configurable: true, value: 160 },
     });
 
-    const stop = observeComposerPopover(trigger, popover);
+    const stop = observeComposerPopover(trigger, popover, undefined);
     const placed = popover.style.translate;
     popover.style.translate = "0.5px 0.5px";
     popover.querySelector("span")!.dispatchEvent(new Event("animationend", { bubbles: true }));
@@ -311,4 +335,80 @@ describe("composer popover DOM placement", () => {
     expect(popover.style.translate).toBe(placed);
     stop();
   });
+
+  it("keeps an explicitly opened section through later hover and pointer leave", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useComposerMenus());
+    const layer = document.createElement("div");
+    const popover = document.createElement("div");
+    layer.dataset.composerSubmenuSide = "right";
+    layer.append(popover);
+    result.current.morePopoverRef.current = popover;
+
+    act(() => result.current.openMoreSection("speed"));
+    expect(result.current.moreSection).toBe("speed");
+
+    act(() => {
+      result.current.closeMorePreview();
+      vi.advanceTimersByTime(180);
+    });
+    expect(result.current.moreSection).toBe("speed");
+
+    act(() => result.current.previewMoreSection("reasoning"));
+    act(() => {
+      vi.advanceTimersByTime(140);
+    });
+    expect(result.current.moreSection).toBe("speed");
+
+    act(() => {
+      result.current.closeMorePreview();
+      vi.advanceTimersByTime(180);
+    });
+    expect(result.current.moreSection).toBe("speed");
+
+    act(() => result.current.returnToMoreRoot());
+    expect(result.current.moreSection).toBeNull();
+  });
+
+  it("does not let an admitted hover dismissal override a later explicit open", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useComposerMenus());
+    const layer = document.createElement("div");
+    const popover = document.createElement("div");
+    layer.dataset.composerSubmenuSide = "right";
+    layer.append(popover);
+    result.current.morePopoverRef.current = popover;
+
+    act(() => result.current.closeMorePreview());
+    vi.spyOn(window, "clearTimeout").mockImplementation(() => undefined);
+    act(() => result.current.openMoreSection("speed"));
+    act(() => {
+      vi.advanceTimersByTime(180);
+    });
+
+    expect(result.current.moreSection).toBe("speed");
+  });
+
+  it("dismisses a hover-only section after the pointer leaves", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useComposerMenus());
+    const layer = document.createElement("div");
+    const popover = document.createElement("div");
+    layer.dataset.composerSubmenuSide = "right";
+    layer.append(popover);
+    result.current.morePopoverRef.current = popover;
+
+    act(() => result.current.previewMoreSection("reasoning"));
+    act(() => {
+      vi.advanceTimersByTime(140);
+    });
+    expect(result.current.moreSection).toBe("reasoning");
+
+    act(() => {
+      result.current.closeMorePreview();
+      vi.advanceTimersByTime(180);
+    });
+    expect(result.current.moreSection).toBeNull();
+  });
+
 });

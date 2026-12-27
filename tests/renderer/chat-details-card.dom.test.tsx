@@ -24,7 +24,7 @@ import { PARENT, agentId, child, minutesAgo, parentShell, turn } from "./delegat
 type HeaderProps = ComponentProps<typeof WorkspaceHeader>;
 
 function rendererCss(path: string): string {
-  return readFileSync(join(process.cwd(), "src/renderer/src", path), "utf8");
+  return readFileSync(join(process.cwd(), "src/renderer/src", path), "utf8").replaceAll("\r\n", "\n");
 }
 
 const chat = { ...conversation(PARENT), title: "Release review" };
@@ -826,7 +826,7 @@ describe("ambient usage meters", () => {
       <WorkspaceHeader {...props({ onOpenUsage: vi.fn(), usage: usageSummary({ context: contextUsageDisplayValue(snapshot, "current") }) })} />
     </>);
     expect(screen.getByRole("button", { name: /^Open usage and context/u })).toHaveAccessibleName(new RegExp(`Context window ${left} remaining`, "u"));
-    expect(document.querySelector(".usage-popover-trigger .usage-popover-trigger-value")).toHaveTextContent(new RegExp(`^${left}$`, "u"));
+    expect(document.querySelector(".usage-popover-trigger .usage-context-ring-label")).toHaveTextContent(new RegExp(`^${left.slice(0, -1)}$`, "u"));
     await user.click(await toggleButton());
     const meters = await screen.findByRole("region", { name: "Usage · Codex" });
     const context = within(meters).getByRole("button", { name: `Context: ${left} left` });

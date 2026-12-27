@@ -28,7 +28,7 @@ describe("markup the tour vignettes write by hand", () => {
       sources("composer", /\.tsx$/u),
       sources(".", /^(?:Composer|SelectedModelChip|CheckoutBranchControl|ModelChooser|UsageIndicator).*\.tsx$/u),
     ].join("\n");
-    const classes = handWrittenClasses("ComposerVignette.tsx");
+    const classes = handWrittenClasses("StatusVignette.tsx");
 
     expect(classes).toContain("composer-toolbar");
     expect(missingFrom(product, classes)).toEqual([]);

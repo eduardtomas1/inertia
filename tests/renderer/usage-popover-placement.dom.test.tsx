@@ -25,7 +25,7 @@ it("observes the visible usage popover and cleans up placement on close and unmo
   fireEvent.click(trigger);
   await act(async () => { await vi.dynamicImportSettled(); });
   const dialog = screen.getByRole("dialog", { name: "Usage & context" });
-  expect(observe).toHaveBeenCalledExactlyOnceWith(trigger, dialog, undefined);
+  expect(observe).toHaveBeenCalledExactlyOnceWith(trigger, dialog, undefined, undefined);
   fireEvent.click(screen.getByRole("button", { name: "Close usage and context" }));
   expect(stop).toHaveBeenCalledOnce();
   expect(dialog).not.toHaveAttribute("data-composer-popover-positioned");

@@ -1,5 +1,5 @@
 import { memo, Suspense } from "react";
-import { Plus } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import type { ChatAttachment, ProviderInfo } from "@shared/contracts";
 import { MAX_ATTACHMENT_COUNT } from "@shared/attachments";
 import type { AgentTurnStatus } from "../../../../shared/turn-lifecycle";
@@ -50,7 +50,8 @@ function attachLabel({
     : "Attach images, documents, or spreadsheets";
 }
 
-export const ComposerAttachAction = memo(function ComposerAttachAction({
+export const ComposerAttachActions = memo(function ComposerAttachActions({
+  conversationId,
   running,
   queues,
   canSteer,
@@ -60,6 +61,7 @@ export const ComposerAttachAction = memo(function ComposerAttachAction({
   attachmentDisabled,
   onChooseAttachments,
 }: {
+  conversationId: string;
   running: boolean;
   queues: boolean;
   canSteer: boolean | undefined;
@@ -85,17 +87,20 @@ export const ComposerAttachAction = memo(function ComposerAttachAction({
           || (running && !queues && imageInputUnavailableReason !== null)
         }
       >
-        <Plus size={16} />
+        <Paperclip size={16} />
       </IconButton>
+      <Suspense fallback={null}>
+        <SnapshotControl
+          conversationId={conversationId}
+          disabled={attachmentDisabled || attachmentCount >= MAX_ATTACHMENT_COUNT || imageInputUnavailableReason !== null}
+        />
+      </Suspense>
     </div>
   );
 });
 
 export interface ComposerMessageActionsProps {
   conversationId: string;
-  attachmentCount: number;
-  attachmentDisabled: boolean;
-  imageInputUnavailableReason: string | null;
   primaryAction: ComposerPrimaryActionState;
   compactOnReturn?: ComposerCompactOnReturnAction | null;
   compacting?: boolean;
@@ -124,9 +129,6 @@ export interface ComposerMessageActionsProps {
 
 export const ComposerMessageActions = memo(function ComposerMessageActions({
   conversationId,
-  attachmentCount,
-  attachmentDisabled,
-  imageInputUnavailableReason,
   primaryAction,
   compactOnReturn = null,
   compacting = false,
@@ -141,12 +143,6 @@ export const ComposerMessageActions = memo(function ComposerMessageActions({
 }: ComposerMessageActionsProps): React.JSX.Element {
   return (
     <div className="composer-input-actions" role="group" aria-label="Message actions">
-      <Suspense fallback={null}>
-        <SnapshotControl
-          conversationId={conversationId}
-          disabled={attachmentDisabled || attachmentCount >= MAX_ATTACHMENT_COUNT || imageInputUnavailableReason !== null}
-        />
-      </Suspense>
       <Suspense
         fallback={(
           <ComposerSendActionsFallback

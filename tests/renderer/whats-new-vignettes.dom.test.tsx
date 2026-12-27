@@ -2,7 +2,7 @@ import { act, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { VignetteTimeline } from "../../src/renderer/src/components/whats-new/vignette/timeline";
-import { COMPOSER_TIMELINE, ComposerVignette } from "../../src/renderer/src/components/whats-new/vignettes/ComposerVignette";
+import { STATUS_TIMELINE, StatusVignette } from "../../src/renderer/src/components/whats-new/vignettes/StatusVignette";
 import { ENVIRONMENT_TIMELINE, EnvironmentVignette } from "../../src/renderer/src/components/whats-new/vignettes/EnvironmentVignette";
 import { GROUPS_TIMELINE, GroupsVignette } from "../../src/renderer/src/components/whats-new/vignettes/GroupsVignette";
 import { PROFILES_TIMELINE, ProfilesVignette } from "../../src/renderer/src/components/whats-new/vignettes/ProfilesVignette";
@@ -22,7 +22,7 @@ const VIGNETTES: ReadonlyArray<readonly [name: string, Vignette, VignetteTimelin
   ["sidebar", SidebarVignette, SIDEBAR_TIMELINE],
   ["groups", GroupsVignette, GROUPS_TIMELINE],
   ["profiles", ProfilesVignette, PROFILES_TIMELINE],
-  ["composer", ComposerVignette, COMPOSER_TIMELINE],
+  ["status", StatusVignette, STATUS_TIMELINE],
   ["environment", EnvironmentVignette, ENVIRONMENT_TIMELINE],
   ["settings", SettingsVignette, SETTINGS_TIMELINE],
 ];
@@ -245,29 +245,29 @@ describe("profiles vignette", () => {
   });
 });
 
-describe("composer vignette", () => {
+describe("status vignette", () => {
   it("grows the real status pill into an approval panel and back", () => {
-    const { container } = render(<ComposerVignette playing />);
+    const { container } = render(<StatusVignette playing />);
     const item = (): HTMLElement | null => container.querySelector(".status-item");
 
     expect(item()).toBeNull();
     expect(container.querySelector(".send-button")).not.toHaveClass("stop-button");
-    expect(texts(container, ".composer-setting-value")).toEqual(["Build", "High", "Supervised"]);
-    expect(texts(container, ".usage-popover-trigger-value")).toEqual(["66%"]);
+    expect(texts(container, ".composer-setting-value")).toEqual(["High", "Supervised", "Build"]);
+    expect(texts(container, ".usage-context-ring-label")).toEqual(["66"]);
     expect(container.querySelector(".composer-input-actions > .send-button .composer-send-motion-icon")).toBeInTheDocument();
 
-    advanceTo(COMPOSER_TIMELINE, "working");
+    advanceTo(STATUS_TIMELINE, "working");
     expect(item()).toHaveAttribute("data-status-kind", "working");
     expect(item()).toHaveAttribute("data-status-form", "pill");
     expect(container.querySelector(".send-button")).toHaveClass("stop-button");
 
-    act(() => { vi.advanceTimersByTime(COMPOSER_TIMELINE.scenes[1]![1]); });
+    act(() => { vi.advanceTimersByTime(STATUS_TIMELINE.scenes[1]![1]); });
     expect(item()).toHaveAttribute("data-status-kind", "approval");
     expect(item()).toHaveAttribute("data-status-form", "panel");
     expect(within(item()!).getByText("Approval needed")).toBeInTheDocument();
     expect(texts(container, ".status-panel-actions [data-agent-request-decision]")).toEqual(["Decline", "Approve once"]);
 
-    act(() => { vi.advanceTimersByTime(COMPOSER_TIMELINE.scenes[2]![1]); });
+    act(() => { vi.advanceTimersByTime(STATUS_TIMELINE.scenes[2]![1]); });
     expect(item()).toHaveAttribute("data-status-kind", "working");
   });
 });

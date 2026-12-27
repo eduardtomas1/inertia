@@ -56,7 +56,7 @@ function turn(id: string): Locator {
 }
 
 function runContext(): Locator {
-  return page.getByRole("group", { name: buildHas(STATUS_SINCE) ? "Composer controls" : "Run context" });
+  return page.getByRole("group", { name: "Run context" });
 }
 
 async function openNewChat(): Promise<Locator> {

@@ -37,6 +37,7 @@ export function ContextRing({
           />
         )}
       </svg>
+      {value !== null && <span className="usage-context-ring-label">{value}</span>}
       {quotaRefreshing && <span className="usage-quota-refresh-indicator" />}
     </span>
   );

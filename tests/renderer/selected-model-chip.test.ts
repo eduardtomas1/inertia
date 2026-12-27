@@ -11,8 +11,6 @@ import {
   selectedModelChipLabel,
 } from "../../src/renderer/src/utils/selectedModelChip";
 import type { ModelSearchRoute } from "../../src/renderer/src/utils/modelSearch";
-import { createCascade } from "./css-cascade";
-import { readRendererCss } from "./css-rules";
 
 function route(update: Partial<ModelSearchRoute> = {}): ModelSearchRoute {
   return {
@@ -200,17 +198,34 @@ describe("selected model chip", () => {
     expect(block).toContain(".selected-model-chip:focus-visible");
   });
 
-  it("hides the label visually beside its glyph only in the footer's model-icon step", async () => {
-    const cascadedValue = createCascade(readRendererCss("styles.css", "components/composer/ComposerSurface.css", "components/composer/ComposerFooter.css"));
+  it("drops the label for the glyph alone when the composer is too narrow for a readable name", async () => {
+    const styles = readFileSync(
+      new URL("../../src/renderer/src/styles.css", import.meta.url),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//gu, "");
+    const hidden: string[] = [];
+    for (const match of styles.matchAll(/@container \(max-width: 480px\) \{/gu)) {
+      const start = match.index! + match[0].length;
+      let depth = 1;
+      let end = start;
+      while (depth > 0) {
+        if (styles[end] === "{") depth += 1;
+        if (styles[end] === "}") depth -= 1;
+        end += 1;
+      }
+      for (const [, selectors, body] of styles.slice(start, end - 1).matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+        if (/display:\s*none/u.test(body!)) hidden.push(selectors!.trim());
+      }
+    }
+    expect(hidden.length).toBeGreaterThan(0);
     const window = new Window();
     try {
-      const clip = (compact: string, part: string) => {
-        window.document.body.innerHTML = `<div class="composer-shell"><div class="composer-toolbar" data-compact="${compact}"><div class="model-chooser-anchor">${render()}</div></div></div>`;
-        return cascadedValue(window.document.querySelector(part)! as unknown as Element, ["clip-path"], false);
+      const narrow = (html: string) => {
+        window.document.body.innerHTML = `<div class="model-chooser-anchor">${html}</div>`;
+        const label = window.document.querySelector(".selected-model-chip-label")!;
+        return hidden.some((selector) => [...window.document.querySelectorAll(selector)].includes(label));
       };
-      expect(clip("mode access effort model branch", ".selected-model-chip-label")).toBeUndefined();
-      expect(clip("mode access effort model branch model-icon", ".selected-model-chip-label")).toBe("inset(50%)");
-      expect(clip("mode access effort model branch model-icon", ".selected-model-chip-glyph")).toBeUndefined();
+      expect(narrow(render())).toBe(true);
     } finally {
       await window.happyDOM.close();
     }

@@ -5,14 +5,14 @@ type Counted = (props: object) => React.ReactNode;
 
 const renders = vi.hoisted(() => ({
   ComposerToolbar: 0,
-  ComposerAttachAction: 0,
+  ComposerAttachActions: 0,
   ComposerMessageActions: 0,
 }));
 
 const counted = vi.hoisted(() => (
   memo: (component: Counted) => unknown,
   component: unknown,
-  name: "ComposerToolbar" | "ComposerAttachAction" | "ComposerMessageActions",
+  name: "ComposerToolbar" | "ComposerAttachActions" | "ComposerMessageActions",
 ): unknown => {
   const target = component as { type?: Counted } | Counted;
   const inner = typeof target === "function" ? target : target.type!;
@@ -34,7 +34,7 @@ vi.mock("../../src/renderer/src/components/composer/ComposerEntryActions", async
   const { memo } = await import("react");
   return {
     ...actual,
-    ComposerAttachAction: counted(memo, actual.ComposerAttachAction, "ComposerAttachAction"),
+    ComposerAttachActions: counted(memo, actual.ComposerAttachActions, "ComposerAttachActions"),
     ComposerMessageActions: counted(memo, actual.ComposerMessageActions, "ComposerMessageActions"),
   };
 });
@@ -44,7 +44,7 @@ import { composerProps, conversation, routedProvider } from "./composer-fixtures
 
 function resetRenders(): void {
   renders.ComposerToolbar = 0;
-  renders.ComposerAttachAction = 0;
+  renders.ComposerAttachActions = 0;
   renders.ComposerMessageActions = 0;
 }
 
@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 describe("Composer keystroke isolation", () => {
-  it("does not re-render the footer, the attach button or the send capsule while typing or moving the caret", async () => {
+  it("does not re-render the toolbar, the attach buttons or the send while typing or moving the caret", async () => {
     const active = conversation("keystroke-isolation");
     render(
       <Composer
@@ -90,7 +90,7 @@ describe("Composer keystroke isolation", () => {
     // Only the empty -> non-empty transition changes canStashPrompt / awaitingInput / primaryAction.
     expect(renders.ComposerToolbar).toBeLessThanOrEqual(2);
     expect(renders.ComposerMessageActions).toBeLessThanOrEqual(2);
-    expect(renders.ComposerAttachAction).toBe(0);
+    expect(renders.ComposerAttachActions).toBe(0);
     expect(textarea.value).toBe(draft);
     await act(async () => {
       await vi.dynamicImportSettled();

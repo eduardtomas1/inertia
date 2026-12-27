@@ -5,21 +5,16 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { Composer } from "../../src/renderer/src/components/Composer";
 import { CheckoutBranchControlProvider } from "../../src/renderer/src/components/CheckoutBranchControl";
-import { TOOLTIP_DELAY_MS } from "../../src/renderer/src/components/Tooltip";
 import { composerCheckoutStrip } from "../../src/renderer/src/components/composer/ComposerToolbar";
-import { COMPOSER_LABEL_STEPS } from "../../src/renderer/src/components/composer/useComposerLabelRoom";
+import {
+  COMPOSER_FOLD_ORDER,
+  nextComposerFoldCount,
+} from "../../src/renderer/src/components/composer/useComposerChipFolding";
 import type { GitStatusSnapshot, Project, ProviderInfo } from "../../src/shared/contracts";
 import { MAX_CHAT_MESSAGE_CHARS } from "../../src/shared/diff-review";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { composerProps, conversation, routedProvider } from "./composer-fixtures";
-import {
-  compactSteps,
-  SIMULATED_FOOTER_WIDTH,
-  SIMULATED_LABEL_WIDTHS,
-  SIMULATED_TOOLS_WIDTH,
-  simulateComposerLayout,
-  type SimulatedComposerLayout,
-} from "./composer-label-layout";
+import { simulateComposerLayout, type SimulatedComposerLayout } from "./composer-fold-layout";
 
 const project: Project = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -86,6 +81,9 @@ function renderWithBranch(id: string, branch = "main"): ReturnType<typeof render
   );
 }
 
+const foldedChips = (): string[] => [...document.querySelectorAll<HTMLElement>('[data-folded="true"]')]
+  .map((element) => element.dataset.composerFold ?? "");
+
 let layout: SimulatedComposerLayout | null = null;
 
 afterEach(() => {
@@ -95,7 +93,7 @@ afterEach(() => {
 });
 
 describe("composer layout", () => {
-  it("shows the checkout at the start of the footer row, apart from the model chips, with everything it showed before", async () => {
+  it("shows the checkout in the context strip below the card, with everything the footer showed", async () => {
     const base = { showCheckoutContext: true, scratchWorkspace: false, newChatProjectPicker: false, worktreePath: null, repository: true };
     expect(composerCheckoutStrip(base)).toBe("branch");
     expect(composerCheckoutStrip({ ...base, repository: false })).toBe("hidden");
@@ -112,22 +110,22 @@ describe("composer layout", () => {
       </CheckoutBranchControlProvider>,
     );
     const options = screen.getByRole("group", { name: "Model and run settings" });
-    const footer = screen.getByRole("group", { name: "Composer controls" });
-    const checkout = within(footer).getByRole("group", { name: "Chat checkout context" });
+    const strip = screen.getByRole("group", { name: "Run context" });
+    const checkout = within(strip).getByRole("group", { name: "Chat checkout context" });
     expect(checkout).toHaveAttribute("data-checkout-context", "branch");
     expect(options.contains(checkout)).toBe(false);
-    expect([...footer.children].map((child) => child.className)).toEqual(["composer-context-rail", "composer-primary-rail", "composer-tools-rail"]);
-    expect(checkout.parentElement).toBe(footer.firstElementChild);
-    expect(footer.closest(".composer-entry")).toBeNull();
+    expect(strip.parentElement).toBe(screen.getByRole("group", { name: "Composer controls" }));
+    expect(strip.parentElement!.lastElementChild).toBe(strip);
     expect([...options.children].filter((child) => child.matches('[role="group"]')).map((group) => group.getAttribute("aria-label")))
-      .toEqual(["Composer settings", "Run settings"]);
+      .toEqual(["Composer settings"]);
+    expect([...strip.children].map((group) => group.getAttribute("aria-label"))).toEqual(["Run settings", "Chat checkout context"]);
     const branch = await within(checkout).findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
     expect(branch).toHaveTextContent(/^main$/u);
     expect(branch).toHaveAttribute("title", "main");
     expect(branch).toHaveClass("composer-chip");
-    expect(branch.querySelector(".composer-setting-icon")).toHaveAttribute("width", "14");
+    expect(branch.querySelector(".composer-setting-icon")).toHaveAttribute("width", "16");
     expect(branch.querySelector(".composer-setting-icon")).toHaveClass("lucide-git-branch");
-    expect(branch.querySelector(".composer-setting-chevron")).toBeNull();
+    expect(branch.querySelector(".composer-setting-chevron")).toHaveAttribute("width", "12");
     fireEvent.click(branch);
     expect(branch).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByRole("menu", { name: "Branches" }, { timeout: 5_000 })).toBeInTheDocument();
@@ -195,77 +193,60 @@ describe("composer layout", () => {
     const picker = within(checkout).getByRole("button", { name: "Project" });
     expect(picker).toHaveClass("composer-chip");
     expect(picker).toHaveTextContent("Studio");
-    expect(picker.querySelector(".composer-setting-chevron")).toBeNull();
+    expect(picker.querySelector(".composer-setting-chevron")).toHaveAttribute("width", "12");
     const branch = await within(checkout).findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
     expect(picker.compareDocumentPosition(branch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("puts Attach before the message and Send after it, with branch and mode at the left of the footer and the rest at its right", () => {
-    render(<Composer {...composerProps(settingsConversation("two-tiers"), { providers: [settingsProvider] })} />);
-    const composer = screen.getByRole("region", { name: "Message composer" });
-    const entry = composer.querySelector<HTMLElement>(".composer-entry")!;
-    const footer = screen.getByRole("group", { name: "Composer controls" });
-    expect(footer).toHaveClass("composer-toolbar");
-    expect(entry.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const attach = within(entry).getByRole("button", { name: "Attach images, documents, or spreadsheets" });
+  it("puts the ring, More tools, Attach and Send on the right after the model chips, with access and mode in the strip below", () => {
+    render(<Composer {...composerProps(settingsConversation("right-cluster"), { providers: [settingsProvider] })} />);
+    const toolbar = screen.getByRole("group", { name: "Composer controls" });
+    const options = within(toolbar).getByRole("group", { name: "Model and run settings" });
+    const attach = within(toolbar).getByRole("button", { name: "Attach images, documents, or spreadsheets" });
+    expect(options.contains(attach)).toBe(false);
     expect(attach.closest('[role="group"]')).toHaveAttribute("aria-label", "Attach");
-    expect(attach.querySelector("svg")).toHaveAttribute("width", "16");
-    expect(attach.querySelector("svg")).toHaveClass("lucide-plus");
-    const messageActions = within(entry).getByRole("group", { name: "Message actions" });
-    expect(messageActions.className).toBe("composer-input-actions");
-    const options = within(footer).getByRole("group", { name: "Model and run settings" });
+    const strip = within(toolbar).getByRole("group", { name: "Run context" });
+    expect(within(options).queryByRole("button", { name: /^Choose project access/u })).toBeNull();
+    expect(within(options).queryByRole("button", { name: /^Choose work mode/u })).toBeNull();
     const sequence = [
+      within(toolbar).getByRole("button", { name: /^Choose model/u }),
+      within(toolbar).getByRole("button", { name: /^Choose reasoning level/u }),
+      within(toolbar).getByRole("group", { name: "Usage" }),
+      within(toolbar).getByRole("button", { name: "More tools" }),
       attach,
-      within(entry).getByRole("textbox", { name: "Message" }),
-      within(messageActions).getByRole("button", { name: "Send message" }),
-      within(footer.querySelector<HTMLElement>(".composer-context-rail")!).getByRole("button", { name: /^Choose work mode/u }),
-      within(options).getByRole("button", { name: /^Choose model/u }),
-      within(options).getByRole("button", { name: /^Choose reasoning level/u }),
-      within(options).getByRole("button", { name: /^Choose response speed/u }),
-      within(options).getByRole("button", { name: /^Choose project access/u }),
-      within(footer).getByRole("group", { name: "Usage" }),
-      within(footer).getByRole("button", { name: "More tools" }),
+      within(toolbar).getByRole("button", { name: "Send message" }),
+      within(strip).getByRole("button", { name: /^Choose project access/u }),
+      within(strip).getByRole("button", { name: /^Choose work mode/u }),
     ];
     for (let index = 1; index < sequence.length; index += 1) {
       expect(sequence[index - 1]!.compareDocumentPosition(sequence[index]!) & Node.DOCUMENT_POSITION_FOLLOWING, String(index)).toBeTruthy();
     }
-    expect(within(footer).queryByRole("button", { name: /^Attach|^Send message$/u })).toBeNull();
-    expect(within(entry).queryByRole("button", { name: /^Choose /u })).toBeNull();
-    const chips = [...options.querySelectorAll<HTMLElement>("button.composer-chip, button.selected-model-chip")];
-    expect(chips.map((chip) => chip.getAttribute("aria-label")!.replace(/[.,].*$/u, ""))).toEqual([
-      "Choose model",
-      "Choose reasoning level",
-      "Choose response speed",
-      "Choose project access",
-    ]);
-    for (const chip of chips) {
-      expect(chip.querySelector(".composer-setting-chevron"), chip.getAttribute("aria-label")!).toBeNull();
-      expect(chip, chip.getAttribute("aria-label")!).toHaveAttribute("aria-haspopup");
-    }
-    expect([...footer.children].map((child) => child.className)).toEqual(["composer-context-rail", "composer-primary-rail", "composer-tools-rail"]);
+    expect(attach.querySelector("svg")).toHaveAttribute("width", "16");
+    expect(toolbar.querySelectorAll(":scope > *")).toHaveLength(3);
   });
 
-  it("keeps the footer at full strength while a turn runs and draws it inside the box with tokens only", () => {
-    const current = settingsConversation("footer-running");
+  it("dims the run context strip while a turn runs and draws it below the card with tokens only", () => {
+    const current = settingsConversation("strip-running");
     const view = render(<Composer {...composerProps(current, { providers: [settingsProvider] })} />);
-    const footer = (): HTMLElement => screen.getByRole("group", { name: "Composer controls" });
-    const resting = [...footer().attributes].map(({ name, value }) => `${name}=${value}`);
+    const strip = screen.getByRole("group", { name: "Run context" });
+    expect(strip).not.toHaveAttribute("data-running");
     view.rerender(<Composer {...composerProps({ ...current, status: "running" }, { providers: [settingsProvider], running: true })} />);
-    expect([...footer().attributes].map(({ name, value }) => `${name}=${value}`)).toEqual(resting);
-    expect(within(footer()).getByRole("button", { name: /^Choose work mode/u })).toBeEnabled();
+    expect(screen.getByRole("group", { name: "Run context" })).toHaveAttribute("data-running", "true");
+    expect(within(screen.getByRole("group", { name: "Run context" })).getByRole("button", { name: /^Choose work mode/u })).toBeEnabled();
 
-    const css = readFileSync("src/renderer/src/components/composer/ComposerFooter.css", "utf8");
+    const css = readFileSync("src/renderer/src/components/composer/ComposerContextStrip.css", "utf8");
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/iu);
     expect(css).not.toMatch(/transition:[^;]*height/u);
     expect(css).not.toContain("mask-image");
-    expect(css).not.toMatch(/opacity|data-running/u);
-    expect(css).toMatch(/\.composer-toolbar \{[^}]*border-top: 1px solid var\(--composer-edge\);[^}]*background: var\(--composer-shelf\);/u);
-    const surface = readFileSync("src/renderer/src/components/composer/ComposerSurface.css", "utf8");
-    expect(surface).toMatch(/\.composer > \.composer-surface \{[^}]*inset: 0;/u);
-    expect(surface).toMatch(/\.composer-chip \{[^}]*height: var\(--composer-footer-height\);[^}]*color: var\(--text-muted\);[^}]*font-size: var\(--text-sm\);/u);
+    expect(css).not.toMatch(/\.composer-shell \.composer-context-strip \{[^}]*overflow/u);
+    expect(css).toMatch(/\.composer-context-strip\[data-running="true"\] \{\s*opacity: 0\.6;/u);
+    expect(css).toMatch(/> \.composer-surface \{\s*bottom: var\(--composer-strip-offset\);/u);
+    expect(css).toMatch(/\.composer-context-strip \.composer-chip \{[^}]*min-height: 26px;/u);
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(css).toContain("@media (forced-colors: active)");
   });
 
-  it("keeps Send in place at rest, where it focuses the message while the draft is empty, disables it while sending is blocked, and shows Stop while running", () => {
+  it("keeps Send as an accent disc that focuses the message while the draft is empty, disables it while sending is blocked, and shows Stop while running", () => {
     const sent: string[] = [];
     const current = settingsConversation("send-at-rest");
     const view = render(<Composer {...composerProps(current, {
@@ -310,127 +291,51 @@ describe("composer layout", () => {
     expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
   });
 
-  it("gives up labels in order as the footer narrows and keeps every control in it", async () => {
+  it("folds speed, then reasoning, into More as the composer narrows while the strip keeps access, mode and branch", async () => {
     layout = simulateComposerLayout(1_000);
-    renderWithBranch("label-order");
+    renderWithBranch("fold-order");
     await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    expect(COMPOSER_LABEL_STEPS).toEqual(["mode", "access", "effort", "model", "branch", "model-icon"]);
-    expect(compactSteps()).toEqual([]);
-    const footer = screen.getByRole("group", { name: "Composer controls" });
-    const controls = (): Element[] => within(footer).getAllByRole("button");
-    const everything = controls();
-    expect(everything.map((control) => control.getAttribute("aria-label"))).toEqual([
-      "Branch main",
-      expect.stringMatching(/^Choose work mode/u),
-      expect.stringMatching(/^Choose model/u),
-      expect.stringMatching(/^Choose reasoning level/u),
-      expect.stringMatching(/^Choose response speed/u),
-      expect.stringMatching(/^Choose project access/u),
-    ]);
+    expect(foldedChips()).toEqual([]);
+    expect(document.querySelector(".composer-more-control")).not.toHaveAttribute("data-overflow");
 
-    let width = SIMULATED_FOOTER_WIDTH;
-    const narrowing: Array<[number, string[]]> = [[width, []]];
-    COMPOSER_LABEL_STEPS.forEach((step, index) => {
-      narrowing.push([width - 1, COMPOSER_LABEL_STEPS.slice(0, index + 1)]);
-      width -= SIMULATED_LABEL_WIDTHS[step];
-    });
-    for (const [available, expected] of [...narrowing, ...narrowing.toReversed()]) {
-      layout.setAvailableWidth(available);
-      expect(compactSteps(), String(available)).toEqual(expected);
-      expect(controls(), String(available)).toEqual(everything);
+    const expectations: Array<[number, string[]]> = [
+      [300, ["speed"]],
+      [200, ["reasoning", "speed"]],
+    ];
+    for (const [width, expected] of expectations) {
+      layout.setAvailableWidth(width);
+      expect(foldedChips().sort(), String(width)).toEqual([...expected].sort());
+      expect(document.querySelector(".composer-more-control"), String(width)).toHaveAttribute("data-overflow", "true");
     }
-    expect(footer).not.toHaveAttribute("data-measuring");
-  });
+    expect(document.querySelector(".composer-options")).toHaveAttribute("data-fold-exhausted", "true");
+    const strip = screen.getByRole("group", { name: "Run context" });
+    for (const name of [/^Choose project access/u, /^Choose work mode/u, /^Branch main$/u]) {
+      expect(within(strip).getByRole("button", { name })).toBeVisible();
+    }
 
-  it("gives up a label as soon as the row is a fraction of a pixel too narrow", async () => {
-    layout = simulateComposerLayout(SIMULATED_FOOTER_WIDTH);
-    renderWithBranch("label-fraction");
-    await screen.findByRole("button", { name: /^Choose model/u });
-
-    expect(compactSteps()).toEqual([]);
-    layout.setAvailableWidth(SIMULATED_FOOTER_WIDTH - 0.25);
-    expect(compactSteps()).toEqual(["mode"]);
-  });
-
-  it("only turns labels into icons when the tools open", async () => {
-    layout = simulateComposerLayout(SIMULATED_FOOTER_WIDTH);
-    const current = settingsConversation("labels-tools");
-    render(
-      <CheckoutBranchControlProvider value={checkoutModel("main")}>
-        <Composer {...composerProps(current, { providers: [settingsProvider] })} />
-      </CheckoutBranchControlProvider>,
-    );
-    await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    const footer = screen.getByRole("group", { name: "Composer controls" });
-    const before = within(footer).getAllByRole("button");
-    expect(compactSteps()).toEqual([]);
-    expect(SIMULATED_TOOLS_WIDTH).toBeGreaterThan(SIMULATED_LABEL_WIDTHS.mode);
-
-    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
-    expect(compactSteps()).toEqual(["mode", "access"]);
-    expect(within(footer).getAllByRole("button")).toEqual(expect.arrayContaining(before));
-    expect(before.at(-1)).toBe(screen.getByRole("button", { name: "More tools" }));
-    expect(footer.lastElementChild!.lastElementChild).toBe(before.at(-1));
-    expect(footer).not.toHaveAttribute("data-rows");
-
-    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
-    expect(compactSteps()).toEqual([]);
-  });
-
-  it("moves the open tools and the overflow button to a second row together, only when icons cannot share one", async () => {
-    const icons = SIMULATED_FOOTER_WIDTH - Object.values(SIMULATED_LABEL_WIDTHS).reduce((sum, label) => sum + label, 0);
-    layout = simulateComposerLayout(icons + SIMULATED_TOOLS_WIDTH);
-    render(
-      <CheckoutBranchControlProvider value={checkoutModel("main")}>
-        <Composer {...composerProps(settingsConversation("tools-row"), { providers: [settingsProvider] })} />
-      </CheckoutBranchControlProvider>,
-    );
-    await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    const footer = screen.getByRole("group", { name: "Composer controls" });
-    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
-    expect(compactSteps()).toEqual([...COMPOSER_LABEL_STEPS]);
-    expect(footer).not.toHaveAttribute("data-rows");
-
-    layout.setAvailableWidth(icons + SIMULATED_TOOLS_WIDTH - 1);
-    expect(footer).toHaveAttribute("data-rows");
-    expect(compactSteps().length).toBeLessThan(COMPOSER_LABEL_STEPS.length);
-    const second = footer.lastElementChild!;
-    expect(within(second as HTMLElement).getByRole("group", { name: "Add context" })).toBeInTheDocument();
-    expect(second.lastElementChild).toBe(screen.getByRole("button", { name: "More tools" }));
-    expect(within(footer).getAllByRole("button").filter((control) => !second.contains(control)).map((control) => control.getAttribute("aria-label"))).toEqual([
-      "Branch main",
-      expect.stringMatching(/^Choose work mode/u),
-      expect.stringMatching(/^Choose model/u),
-      expect.stringMatching(/^Choose reasoning level/u),
-      expect.stringMatching(/^Choose response speed/u),
-      expect.stringMatching(/^Choose project access/u),
+    fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
+    const more = screen.getByRole("menu", { name: "More composer options" });
+    expect(within(more).getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
+      "ReasoningHigh",
+      "Response speedStandard",
     ]);
+    fireEvent.keyDown(more, { key: "Escape" });
 
-    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
-    expect(footer).not.toHaveAttribute("data-rows");
+    layout.setAvailableWidth(300);
+    expect(foldedChips()).toEqual(["speed"]);
+    fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
+    expect(within(screen.getByRole("menu", { name: "More composer options" })).getAllByRole("menuitem").map((row) => row.textContent))
+      .toEqual(["Response speedStandard"]);
+    fireEvent.keyDown(screen.getByRole("menu", { name: "More composer options" }), { key: "Escape" });
+
+    layout.setAvailableWidth(1_000);
+    expect(foldedChips()).toEqual([]);
+    expect(document.querySelector(".composer-more-control")).not.toHaveAttribute("data-overflow");
   });
 
-  it("names a control in its tooltip only while its label is hidden", async () => {
+  it("keeps a branch that needs attention in the strip and never marks More for it", async () => {
     layout = simulateComposerLayout(1_000);
-    renderWithBranch("label-tooltips");
-    await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    const access = screen.getByRole("button", { name: /^Choose project access/u });
-    const tooltip = (): Element | null => document.querySelector('[role="tooltip"]');
-    fireEvent.pointerEnter(access);
-    await new Promise((resolve) => { setTimeout(resolve, TOOLTIP_DELAY_MS + 50); });
-    expect(tooltip()).toBeNull();
-    fireEvent.pointerLeave(access);
-
-    layout.setAvailableWidth(SIMULATED_FOOTER_WIDTH - SIMULATED_LABEL_WIDTHS.mode - 1);
-    expect(compactSteps()).toEqual(["mode", "access"]);
-    fireEvent.pointerEnter(access);
-    await waitFor(() => expect(tooltip()).toHaveTextContent("Access: Supervised"));
-    expect(access).toHaveTextContent("Supervised");
-  });
-
-  it("keeps a branch that needs attention marked in the footer at every width", async () => {
-    layout = simulateComposerLayout(1_000);
-    const current = settingsConversation("label-attention");
+    const current = settingsConversation("fold-attention");
     const props = composerProps(current, { providers: [settingsProvider], promptPresetsEnabled: false, promptStashEnabled: false });
     const view = render(
       <CheckoutBranchControlProvider value={{ ...checkoutModel("feature/other"), conversation: current }}>
@@ -440,9 +345,14 @@ describe("composer layout", () => {
     const chip = await screen.findByRole("button", { name: "Checkout context differs, current branch main" });
     expect(chip).toHaveAttribute("data-attention", "true");
     layout.setAvailableWidth(200);
-    expect(compactSteps()).toEqual([...COMPOSER_LABEL_STEPS]);
+    expect(foldedChips().sort()).toEqual(["reasoning", "speed"]);
     expect(chip).toBeVisible();
-    expect(screen.getByRole("group", { name: "Chat checkout context" }).contains(chip)).toBe(true);
+    expect(screen.getByRole("group", { name: "Run context" }).contains(chip)).toBe(true);
+    expect(screen.getByRole("button", { name: "More composer options" })).not.toHaveAttribute("data-attention");
+    fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
+    expect(within(screen.getByRole("menu", { name: "More composer options" })).getAllByRole("menuitem").map((row) => row.textContent))
+      .toEqual(["ReasoningHigh", "Response speedStandard"]);
+    fireEvent.keyDown(screen.getByRole("menu", { name: "More composer options" }), { key: "Escape" });
 
     view.rerender(
       <CheckoutBranchControlProvider value={checkoutModel(null)}>
@@ -451,10 +361,11 @@ describe("composer layout", () => {
     );
     expect(await screen.findByRole("button", { name: "Detached HEAD, create or check out a branch" }))
       .toHaveAttribute("data-attention", "true");
+    expect(screen.getByRole("button", { name: "More composer options" })).not.toHaveAttribute("data-attention");
   });
 
-  it("reports an attachment import in the status surface above, so the footer keeps its labels", async () => {
-    layout = simulateComposerLayout(SIMULATED_FOOTER_WIDTH);
+  it("reports an attachment import in the status surface above, so the toolbar keeps its chips", async () => {
+    layout = simulateComposerLayout(440);
     let finishChoosing: (() => void) | null = null;
     render(
       <CheckoutBranchControlProvider value={checkoutModel("main")}>
@@ -467,37 +378,83 @@ describe("composer layout", () => {
       </CheckoutBranchControlProvider>,
     );
     await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    expect(compactSteps()).toEqual([]);
+    expect(foldedChips()).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Attach images, documents, or spreadsheets" }));
     const status = await screen.findByText("Adding attachments…", { selector: ".status-title" });
     expect(status.closest("[data-status-surface]")).not.toBeNull();
-    expect(status.closest(".composer-toolbar, .composer-entry")).toBeNull();
+    expect(status.closest(".composer")).toBeNull();
     expect(status.closest(".status-item")).toHaveAttribute("data-status-kind", "activity");
     expect(document.querySelector('[data-status-surface] [aria-live="polite"]')).toHaveTextContent("Adding attachments…");
-    layout.setAvailableWidth(SIMULATED_FOOTER_WIDTH);
-    expect(compactSteps()).toEqual([]);
+    layout.setAvailableWidth(440);
+    expect(foldedChips()).toEqual([]);
 
     finishChoosing!();
     await waitFor(() => expect(screen.queryByText("Adding attachments…", { selector: ".status-title" })).toBeNull());
-    expect(compactSteps()).toEqual([]);
+    expect(foldedChips()).toEqual([]);
   });
 
-  it("opens a control's menu from its icon at the narrowest width", async () => {
-    layout = simulateComposerLayout(200);
-    renderWithBranch("narrow-menus");
-    const branch = await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
-    expect(compactSteps()).toEqual([...COMPOSER_LABEL_STEPS]);
-    const speed = screen.getByRole("button", { name: /^Choose response speed/u });
-    speed.focus();
-    fireEvent.click(speed);
+  it("keeps every chip in place while a setting menu that overflows the row is open", async () => {
+    layout = simulateComposerLayout(400);
+    renderWithBranch("open-menu-overflow");
+    await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
+    expect(foldedChips()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /^Choose response speed/u }));
     const menu = screen.getByRole("menu", { name: "Response speed" });
-    layout.setAvailableWidth(1_000);
-    expect(compactSteps()).toEqual([]);
+    await waitFor(() => expect(document.querySelector(".composer-popover")).not.toBeNull());
+    layout.setAvailableWidth(400);
+    expect(foldedChips()).toEqual([]);
+    expect(menu).toBeInTheDocument();
     expect(screen.getByRole("menu", { name: "Response speed" })).toBe(menu);
-    fireEvent.keyDown(menu, { key: "Escape" });
+  });
+
+  it("opens the branch menu from the strip chip and never lists the strip settings in More", async () => {
+    layout = simulateComposerLayout(200);
+    renderWithBranch("strip-branch");
+    const branch = await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
+    await waitFor(() => expect(foldedChips().sort()).toEqual(["reasoning", "speed"]));
+    fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
+    const more = screen.getByRole("menu", { name: "More composer options" });
+    expect(within(more).queryByRole("menuitem", { name: /^(Branch|Mode|Access)/u })).toBeNull();
+    fireEvent.keyDown(more, { key: "Escape" });
     fireEvent.click(branch);
     expect(branch).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByRole("menu", { name: "Branches" }, { timeout: 5_000 })).toBeInTheDocument();
+  });
+
+  it("closes More once nothing is folded and moves focus off a chip that folds", async () => {
+    layout = simulateComposerLayout(300);
+    renderWithBranch("fold-focus");
+    await screen.findByRole("button", { name: "Branch main" }, { timeout: 5_000 });
+    await waitFor(() => expect(foldedChips()).toEqual(["speed"]));
+    fireEvent.click(screen.getByRole("button", { name: "More composer options" }));
+    within(screen.getByRole("menu", { name: "More composer options" })).getAllByRole("menuitem")[0]!.focus();
+
+    layout.setAvailableWidth(1_000);
+    expect(foldedChips()).toEqual([]);
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "More composer options" })).toBeNull());
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+
+    const reasoning = screen.getByRole("button", { name: /^Choose reasoning level/u });
+    reasoning.focus();
+    layout.setAvailableWidth(200);
+    expect(foldedChips().sort()).toEqual(["reasoning", "speed"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "More composer options" })).toHaveFocus());
+  });
+
+  it("decides each fold from the spill, the free space and the remembered chip widths", () => {
+    const widths = new Map([["speed", 90], ["reasoning", 80]] as const);
+    const present = COMPOSER_FOLD_ORDER;
+    expect(present).toEqual(["speed", "reasoning"]);
+    const measure = { present, widths, gap: 12, freedWhenUnfolded: 0 };
+    expect(nextComposerFoldCount({ ...measure, folded: 0, spill: 0, slack: 0 })).toBe(0);
+    expect(nextComposerFoldCount({ ...measure, folded: 0, spill: 4, slack: 0 })).toBe(1);
+    expect(nextComposerFoldCount({ ...measure, folded: 2, spill: 4, slack: 0 })).toBe(2);
+    expect(nextComposerFoldCount({ ...measure, folded: 2, spill: 0, slack: 93 })).toBe(1);
+    expect(nextComposerFoldCount({ ...measure, folded: 2, spill: 0, slack: 92.5 })).toBe(2);
+    expect(nextComposerFoldCount({ ...measure, folded: 1, spill: 0, slack: 60 })).toBe(1);
+    expect(nextComposerFoldCount({ ...measure, folded: 1, spill: 0, slack: 60, freedWhenUnfolded: 40 })).toBe(1);
+    expect(nextComposerFoldCount({ ...measure, folded: 1, spill: 0, slack: 60, freedWhenUnfolded: 43 })).toBe(0);
+    expect(nextComposerFoldCount({ ...measure, folded: 2, spill: 0, slack: 500 })).toBe(1);
   });
 });

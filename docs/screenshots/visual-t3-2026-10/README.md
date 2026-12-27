@@ -117,7 +117,7 @@ Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1
 | `transcript-handoff` | The Claude to Codex handoff divider between two turns. |
 | `transcript-approval` | The pending command approval. From 0.0.97 it is the open panel above the composer with Decline and Approve once, and the turn keeps a row that points to it; before, a card in the turn. |
 | `transcript-question` | The pending question with two options. From 0.0.97 it is the open panel above the composer with numbered options and no option chosen; before, a drawer in the composer. |
-| `composer` (all sizes) | The empty composer under the finished chat. From 0.0.97 it is an input row over a footer with the branch on the left and one chip each for model, reasoning, access and work mode on the right. |
+| `composer` (all sizes) | The empty composer under the finished chat. |
 | `composer-filled` | Text and a PDF attachment in that composer. |
 | `composer-queued` | A follow-up queued with Tab on the running chat. |
 | `composer-menu` | The composer's project access menu open from the finished chat, showing the popover and the open chip. |
@@ -134,7 +134,7 @@ Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1
 | `settings-chats` | Settings, Chats. |
 | `settings-search` | Settings search with the query `theme` and its matches. |
 | `settings-search-empty` | Settings search with a query that matches nothing. |
-| `whats-new-<page>` (0.0.97) | The What's new dialog on each of its pages: `opening`, `sidebar`, `groups`, `profiles`, `composer`, `environment`, `settings`, `closing`. |
+| `whats-new-<page>` (0.0.97) | The What's new dialog on each of its pages: `opening`, `sidebar`, `groups`, `profiles`, `status`, `environment`, `settings`, `closing`. |
 | `toast` | The error toast (Invalid command.) shown after answering an approval the runtime does not hold. |
 | `background-tasks` | The running chat's Background tasks panel with its two agent cards. |
 
@@ -156,7 +156,7 @@ Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1
 
 The structure spec adds chats of its own to the seeded list, among them Split the billing service test suite (waiting on a helper), Draft the v2 changelog (running), Retire the legacy sitemap (settled) and Review the CDN cache rules (snoozed), so the Working section and both folds have something to show.
 
-In the structure set, `chat-run-context` and `chat-run-context-mode-menu` show the composer's controls (the footer from 0.0.97, the strip under the composer before), `chat-working-header` the Working pill (the turn's header before), `chat-question-drawer` the question panel with a typed answer (the composer drawer before) and `chat-approval-row` the row the turn keeps for a pending approval (the approval card before).
+In the structure set, `chat-run-context` and `chat-run-context-mode-menu` show the strip under the composer, `chat-working-header` the Working pill (the turn's header before), `chat-question-drawer` the question panel with a typed answer (the composer drawer before) and `chat-approval-row` the row the turn keeps for a pending approval (the approval card before).
 
 ### Status set
 

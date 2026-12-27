@@ -66,7 +66,6 @@ interface ComposerSlashCommand extends ComposerCommandMenuItem {
 
 interface ComposerInputZoneProps {
   contextCards?: ReactNode;
-  attachAction?: ReactNode;
   routeReadiness: RouteReadiness;
   routeRepairing: boolean;
   disabled: boolean;
@@ -139,7 +138,6 @@ interface ComposerInputZoneProps {
 
 export function ComposerInputZone({
   contextCards,
-  attachAction,
   routeReadiness,
   routeRepairing,
   disabled,
@@ -421,13 +419,12 @@ export function ComposerInputZone({
     </button>
   );
 
-  const focusFromZone = (event: React.MouseEvent<HTMLElement>): void => {
-    if (event.target === event.currentTarget) textareaRef.current?.focus();
-  };
-
   return (
     <>
-      <div className="composer-context-zone" data-composer-zone="context" onClick={focusFromZone}>
+      <div className="composer-input-zone" data-composer-zone="input"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) textareaRef.current?.focus();
+        }}>
         {contextCards}
         {!routeReadiness.ready && !routeReadiness.transient && (
           <div
@@ -537,9 +534,6 @@ export function ComposerInputZone({
           </div>
         )}
         {citationChips}
-      </div>
-      {attachAction}
-      <div className="composer-input-zone" data-composer-zone="input" onClick={focusFromZone}>
         <textarea
           ref={textareaRef}
           value={message}

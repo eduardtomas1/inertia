@@ -17,7 +17,7 @@ async function expectPaintedComposer(page: Page, png: Buffer): Promise<void> {
   context.drawImage(image, 0, 0);
   const pixel = (x: number) => [...context.getImageData(Math.round(x), Math.round(bounds.y + 34), 1, 1).data].slice(0, 3);
   const outside = pixel(bounds.x - 5);
-  const border = pixel(bounds.x);
+  const border = pixel(bounds.x + 1);
   expect(Math.max(...border.map((value, index) => Math.abs(value - outside[index]!))))
     .toBeGreaterThan(5);
 }

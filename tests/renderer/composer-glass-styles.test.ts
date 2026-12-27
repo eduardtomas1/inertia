@@ -1,7 +1,6 @@
 import { Window } from "happy-dom";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { COMPOSER_LABEL_STEPS } from "../../src/renderer/src/components/composer/useComposerLabelRoom";
 import { createCascade } from "./css-cascade";
 import { declarationsFor, parseCssRules, readRendererCss } from "./css-rules";
 
@@ -12,16 +11,14 @@ const NARROW_SEND = "@container (max-width: 420px)";
 const FORCED = "@media (forced-colors: active)";
 const styles = readRendererCss("styles.css");
 const surface = readRendererCss("components/composer/ComposerSurface.css");
-const footer = readRendererCss("components/composer/ComposerFooter.css");
 const sendButton = readRendererCss("components/composer/SendButton.css");
 const sendActions = readRendererCss("components/composer/ComposerSendActions.css");
 const queueStyles = readRendererCss("components/composer/RuntimeComposerQueuedActions.css");
 const tasks = readRendererCss("components/TasksView.css");
 const statusRules = parseCssRules(readRendererCss("components/status-surface/StatusSurface.css"));
-const all = [styles, surface, footer, sendButton, sendActions, queueStyles, tasks].join("\n");
+const all = [styles, surface, sendButton, sendActions, queueStyles, tasks].join("\n");
 const rules = parseCssRules(all);
 const surfaceRules = parseCssRules(surface);
-const footerRules = parseCssRules(footer);
 const CHIP = ".composer-shell .composer-chip";
 const SEND = ".composer-shell .composer-input-actions .send-button";
 const SEND_BUTTON = ":is(.composer-shell .composer-input-actions, .status-panel-actions) .send-button";
@@ -72,12 +69,18 @@ describe("glass floating layers", () => {
     expect(queueStyles).not.toMatch(/--glass|backdrop-filter/u);
   });
 
-  it("leaves the edge and the fill of the composer to its surface, so the status above sits exactly 8px from it", () => {
+  it("leaves the painted edge and the fill of the composer to its surface", () => {
     for (const { context, selectors, declarations } of rules) {
       if (!selectors.some((selector) => !selector.includes("::") && /(?:^|\s)\.composer(?:[:.[][^\s>]*)?$/u.test(selector))) continue;
-      const painted = [...declarations.keys()].filter((property) => /^(?:border(?!-radius)|outline|background|box-shadow)/u.test(property));
-      expect(painted, `${context} ${selectors.join(", ")}`).toEqual([]);
+      for (const [property, value] of declarations) {
+        if (!/^(?:border(?!-radius)|outline|background|box-shadow)/u.test(property)) continue;
+        for (const selector of selectors) {
+          const applied = selector.startsWith(".composer-shell ") ? value : declarationsFor(rules, `.composer-shell ${selector}`).get(property === "border" ? "border-color" : property);
+          expect(applied, `${context} ${selector} ${property}`).toMatch(/^(?:0|none|transparent)$/u);
+        }
+      }
     }
+    expect(declarationsFor(rules, ".composer-shell .composer").get("border-color")).toBe("transparent");
     expect(declarationsFor(rules, ".composer").get("padding")).toBe("0");
     expect(declarationsFor(rules, ".composer-shell .composer > .composer-surface").get("inset")).toBe("0");
     expect(declarationsFor(statusRules, ".status-surface-body").get("margin-bottom")).toBe("8px");
@@ -160,6 +163,7 @@ describe("glass floating layers", () => {
     const frames = keyframeProperties();
     const hosts = [
       "composer",
+      "composer-more-layer",
       "composer-shell",
       "dialog-backdrop",
       "dialog-presence",
@@ -202,21 +206,22 @@ describe("composer control chips", () => {
   afterAll(async () => {
     await chipWindow.happyDOM.close();
   });
-  const cascadedValue = createCascade([styles, surface, footer, sendButton, sendActions].join("\n"));
+  const cascadedValue = createCascade([styles, surface, sendButton, sendActions].join("\n"));
 
-  it("draws every chip one gap apart as a quiet label in the muted colour, with 14px icons and no chevron", () => {
+  it("draws every chip 4px apart with a 600 weight label in the text colour, muted 16px icons and 12px chevrons at 70%", () => {
     expect(surface).not.toMatch(/content: "·"/u);
-    for (const group of [".composer-shell .composer-options", ".composer-shell .composer-setting-family", ".composer-shell .composer-checkout-context"]) {
-      expect(declarationsFor(surfaceRules, group).get("gap"), group).toBe("var(--composer-chip-gap)");
+    for (const group of [".composer-shell .composer-options", ".composer-shell .composer-setting-family"]) {
+      expect(declarationsFor(surfaceRules, group).get("gap"), group).toBe("4px");
     }
-    for (const group of [".composer-shell .composer-toolbar", ".composer-shell .composer-context-rail", ".composer-shell .composer-primary-rail", ".composer-shell .composer-tools-rail"]) {
-      expect(declarationsFor(footerRules, group).get("gap"), group).toBe("var(--composer-chip-gap)");
-    }
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer-checkout-context").get("gap")).toBe("4px");
+    expect(surface).not.toMatch(/composer-checkout-context\)\s*\{\s*gap:/u);
+    expect(declarationsFor(surfaceRules, `.composer-shell .composer-chip:not([data-attention="true"]) .composer-setting-icon`).get("color"))
+      .toBe("var(--text-muted)");
+    expect(declarationsFor(surfaceRules, ".composer-shell .selected-model-chip-glyph").get("color")).toBe("var(--text-muted)");
     expect(declarationsFor(surfaceRules, `.composer-shell .composer-chip[data-attention="true"]`).get("color"))
       .toBe("var(--warning)");
     const chip = declarationsFor(surfaceRules, CHIP);
     expect([
-      chip.get("height"),
       chip.get("border-radius"),
       chip.get("background"),
       chip.get("color"),
@@ -224,140 +229,119 @@ describe("composer control chips", () => {
       chip.get("font-weight"),
       chip.get("gap"),
       chip.get("padding"),
-    ]).toEqual(["var(--composer-footer-height)", "var(--radius-xs)", "transparent", "var(--text-muted)", "var(--text-sm)", "400", "6px", "0 var(--composer-chip-inset)"]);
-    expect(declarationsFor(footerRules, ".composer-shell .composer-toolbar").get("--composer-chip-inset")).toBe("6px");
+    ]).toEqual(["var(--radius-xs)", "transparent", "color-mix(in srgb, var(--text) 80%, transparent)", "var(--text-sm)", "500", "4px", "0 var(--composer-chip-inset)"]);
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer-toolbar").get("--composer-chip-inset")).toBe("8px");
     expect(declarationsFor(surfaceRules, `.composer-shell button.composer-chip:not(:disabled, [aria-expanded="true"]):hover`).get("background"))
       .toBe("var(--fill)");
     expect(declarationsFor(surfaceRules, `.composer-shell button.composer-chip[aria-expanded="true"]`).get("background"))
       .toBe("var(--fill-strong)");
-    for (const selector of [
-      ".composer-shell .composer-chip .composer-setting-icon",
-      ".composer-shell .selected-model-chip-glyph > :is(.provider-brand-icon, svg)",
-    ]) {
+    expect(surface).not.toMatch(/composer-setting-(?:icon|chevron)[^{}]*\{[^}]*display: none/u);
+    for (const [selector, size] of [
+      [".composer-shell .composer-chip .composer-setting-icon", "16px"],
+      [".composer-shell .selected-model-chip-glyph > :is(.provider-brand-icon, svg)", "16px"],
+      [".composer-shell .composer-chip .composer-setting-chevron", "12px"],
+      [".composer-shell .selected-model-chip-chevron", "12px"],
+    ] as const) {
       const icon = declarationsFor(surfaceRules, selector);
-      expect([icon.get("width"), icon.get("height"), icon.get("color")], selector).toEqual(["14px", "14px", "currentcolor"]);
+      expect([icon.get("width"), icon.get("height")], selector).toEqual([size, size]);
     }
-    expect(all).not.toContain("composer-setting-chevron");
-    expect(declarationsFor(surfaceRules, ".composer-shell .selected-model-chip-chevron").get("display")).toBe("none");
-    expect(declarationsFor(surfaceRules, ".composer-shell .selected-model-chip-label").get("font-weight")).toBe("400");
+    for (const chevron of [".composer-shell .composer-chip .composer-setting-chevron", ".composer-shell .selected-model-chip-chevron"]) {
+      expect(declarationsFor(surfaceRules, chevron).get("opacity"), chevron).toBe("0.7");
+    }
+    expect(declarationsFor(surfaceRules, ".composer-shell .selected-model-chip-label").get("font-weight")).toBe("500");
     expect(declarationsFor(surfaceRules, `.composer-shell button.composer-chip:not(:disabled, [aria-haspopup]):active`).get("scale")).toBe("0.97");
     const model = declarationsFor(surfaceRules, ".composer-shell .selected-model-chip");
-    expect([model.get("height"), model.get("color"), model.get("background"), model.get("border"), model.get("gap"), model.get("padding")])
-      .toEqual(["var(--composer-footer-height)", "var(--text-muted)", "transparent", "0", "6px", "0 var(--composer-chip-inset)"]);
+    expect([model.get("color"), model.get("background"), model.get("border-color"), model.get("padding")])
+      .toEqual(["color-mix(in srgb, var(--text) 80%, transparent)", "transparent", "transparent", "0 var(--composer-chip-inset)"]);
     expect(declarationsFor(surfaceRules, `.composer-shell .selected-model-chip:not(:disabled, [aria-expanded="true"]):hover`).get("background"))
       .toBe("var(--fill)");
     expect(declarationsFor(surfaceRules, `.composer-shell .selected-model-chip[aria-expanded="true"]`).get("background"))
       .toBe("var(--fill-strong)");
-    for (const rule of footerRules) {
-      expect([...rule.declarations.keys()].filter((property) => property === "color"), rule.selectors.join()).toEqual([]);
-    }
   });
 
   it("keeps an open chip on the strong fill while the pointer rests on it", () => {
     const { document } = chipWindow;
     document.body.innerHTML = [
-      '<div class="composer-shell"><div class="composer-toolbar"><div class="composer-checkout-context">',
-      '<button type="button" class="composer-checkout-branch checkout-branch-button composer-chip" aria-expanded="false"></button>',
-      '</div><div class="composer-setting-family">',
+      '<div class="composer-shell"><div class="composer-setting-family">',
       '<button type="button" class="composer-pill composer-setting-trigger composer-chip" aria-expanded="false"></button>',
       '<button type="button" class="composer-pill composer-setting-trigger composer-chip" aria-expanded="false" disabled></button>',
-      "</div></div></div>",
+      '</div><div class="composer-checkout-context">',
+      '<button type="button" class="composer-checkout-branch checkout-branch-button composer-chip" aria-expanded="false"></button>',
+      "</div></div>",
     ].join("");
-    const [branch, chip, disabled] = [...document.querySelectorAll("button")];
+    const [chip, disabled, branch] = [...document.querySelectorAll("button")];
     const paint = (element: typeof chip, hover: boolean) => [
       cascadedValue(element!, ["background", "background-color"], hover),
       cascadedValue(element!, ["color"], hover),
     ];
     for (const control of [chip, branch]) {
-      expect(paint(control, false)).toEqual(["transparent", "var(--text-muted)"]);
+      expect(paint(control, false)).toEqual(["transparent", "color-mix(in srgb, var(--text) 80%, transparent)"]);
       expect(paint(control, true)).toEqual(["var(--fill)", "var(--text)"]);
       control!.setAttribute("aria-expanded", "true");
       expect(paint(control, false)).toEqual(["var(--fill-strong)", "var(--text)"]);
       expect(paint(control, true)).toEqual(["var(--fill-strong)", "var(--text)"]);
     }
-    expect(paint(disabled, true)).toEqual(["transparent", "var(--text-faint)"]);
+    expect(paint(disabled, true)).toEqual(["transparent", "var(--text-muted)"]);
   });
 
-  it("holds the text and the footer in one box whose contents share a left and a right edge at every interface scale", () => {
-    const entry = declarationsFor(surfaceRules, ".composer-shell .composer-entry");
-    expect([entry.get("display"), entry.get("grid-template-columns"), entry.get("align-items"), entry.get("padding")])
-      .toEqual(["grid", "auto minmax(0, 1fr) auto", "end", "var(--composer-entry-padding) var(--composer-inline-edge)"]);
-    const attachments = declarationsFor(surfaceRules, ".composer-shell .composer-context-zone");
-    expect(attachments.get("grid-column")).toBe("1 / -1");
-    const toolbar = declarationsFor(footerRules, ".composer-shell .composer-toolbar");
-    expect([toolbar.get("display"), toolbar.get("border-top"), toolbar.get("background")])
-      .toEqual(["flex", "1px solid var(--composer-edge)", "var(--composer-shelf)"]);
-    expect(toolbar.get("padding")).toBe([
-      "4px calc(var(--composer-inline-edge) - var(--composer-chip-inset) - 1px)",
-      "4px calc(var(--composer-inline-edge) - var(--composer-chip-inset) - 2px)",
-    ].join(" "));
-    expect(declarationsFor(surfaceRules, ".composer-shell .composer > .composer-surface").get("inset")).toBe("0");
-    expect(all).not.toMatch(/--composer-strip-offset|--composer-footer-gap/u);
-    const scales = new Map([
-      [":root", ["8px", "14px", "26px", "28px"]],
-      [':root[data-interface-scale="compact"]', ["6px", "12px", "24px", "26px"]],
-      [':root[data-interface-scale="comfortable"]', ["9px", "15px", "28px", "30px"]],
-      [':root[data-interface-scale="large"]', ["10px", "16px", "30px", "32px"]],
+  it("lays the card out as two rows on the composer scale tokens, with the toolbar's chips on the text's left edge", () => {
+    const zone = declarationsFor(surfaceRules, ".composer-shell .composer-input-zone");
+    expect(zone.get("padding"))
+      .toBe("var(--composer-zone-padding-top) var(--composer-zone-padding-inline) var(--composer-zone-padding-bottom)");
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer textarea").get("min-height")).toBe("max(var(--composer-input-min-height), 2lh)");
+    const toolbar = declarationsFor(surfaceRules, ".composer-shell .composer-toolbar");
+    expect([toolbar.get("grid-template-areas"), toolbar.get("grid-template-rows"), toolbar.get("padding")]).toEqual([
+      '"rail send"',
+      "var(--composer-toolbar-height)",
+      "0 calc(var(--composer-zone-padding-inline) - var(--composer-chip-inset)) var(--composer-toolbar-padding-bottom)",
     ]);
-    const tokens = ["--composer-entry-padding", "--composer-inline-edge", "--composer-footer-height", "--composer-icon-button-size"];
+    expect(surface).not.toMatch(/composer-checkout-strip|composer-strip-inset|composer-rail-inset/u);
+    const scales = new Map([
+      [":root", ["16px", "16px", "8px", "44px", "40px", "12px", "28px"]],
+      [':root[data-interface-scale="compact"]', ["14px", "14px", "6px", "40px", "38px", "10px", "26px"]],
+      [':root[data-interface-scale="comfortable"]', ["17px", "17px", "9px", "46px", "42px", "13px", "30px"]],
+      [':root[data-interface-scale="large"]', ["18px", "18px", "10px", "48px", "44px", "14px", "32px"]],
+    ]);
+    const tokens = [
+      "--composer-zone-padding-top",
+      "--composer-zone-padding-inline",
+      "--composer-zone-padding-bottom",
+      "--composer-input-min-height",
+      "--composer-toolbar-height",
+      "--composer-toolbar-padding-bottom",
+      "--composer-icon-button-size",
+    ];
     for (const [scale, values] of scales) {
       const declared = declarationsFor(rules, scale);
       expect(tokens.map((token) => declared.get(token)), scale).toEqual(values);
     }
-    expect(all).not.toMatch(/--composer-(?:zone-padding|input-min-height|toolbar-height|toolbar-padding-bottom|control-padding)/u);
+    const narrow = "@container (max-width: 480px)";
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer", narrow).get("--composer-zone-padding-inline")).toBe("14px");
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer-toolbar", narrow).get("--composer-chip-inset")).toBe("4px");
   });
 
-  it("keeps a one-line message as tall as the send, with Attach, the camera and the send on the last line's row", () => {
-    const entry = declarationsFor(surfaceRules, ".composer-shell .composer-entry");
-    expect(entry.get("--composer-entry-slot")).toBe("32px");
-    expect(declarationsFor(surfaceRules, ".composer-input-actions").get("--composer-send-size")).toBe("32px");
-    const textarea = declarationsFor(surfaceRules, ".composer-shell .composer textarea");
-    expect([textarea.get("min-height"), textarea.get("padding-block"), textarea.get("field-sizing")])
-      .toEqual(["var(--composer-entry-slot)", "calc((var(--composer-entry-slot) - 1lh) / 2)", "content"]);
-    expect(declarationsFor(surfaceRules, ".composer-shell .composer textarea:placeholder-shown").get("white-space")).toBe("nowrap");
-    const attachSlot = declarationsFor(surfaceRules, ".composer-shell .composer-attach-actions");
-    expect([attachSlot.get("min-height"), attachSlot.get("align-items")]).toEqual(["var(--composer-entry-slot)", "center"]);
-    const attach = declarationsFor(surfaceRules, ".composer-shell .composer-attach-actions .icon-button");
-    expect([attach.get("width"), attach.get("height"), attach.get("border-radius")])
-      .toEqual(["var(--composer-icon-button-size)", "var(--composer-icon-button-size)", "50%"]);
-    const camera = declarationsFor(surfaceRules, ".composer-shell .composer-input-actions .icon-button:where(:not(.send-button))");
-    expect([camera.get("width"), camera.get("height"), camera.get("color"), camera.has("background")])
-      .toEqual(["var(--composer-icon-button-size)", "var(--composer-icon-button-size)", "var(--text-muted)", false]);
-    expect(all).not.toMatch(/capsule-group|--ink-fill/u);
+  it("orders the right cluster ring, More, Attach and Send on 28px icon buttons 4px apart", () => {
+    const icons = declarationsFor(surfaceRules, ".composer-shell :is(.composer-tools-toggle, .composer-more-trigger, .composer-attach-actions .icon-button)");
+    expect([icons.get("width"), icons.get("height"), icons.get("color")])
+      .toEqual(["var(--composer-icon-button-size)", "var(--composer-icon-button-size)", "var(--text-muted)"]);
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer-primary-rail").get("gap")).toBe("4px");
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer-toolbar").get("column-gap")).toBe("4px");
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer-attach-actions").get("gap")).toBe("4px");
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer-actions").get("margin-left")).toBe("auto");
+    const ring = declarationsFor(surfaceRules, ".composer-shell .composer-actions .usage-popover-trigger");
+    expect([ring.get("width"), ring.get("height")]).toEqual([
+      "max(var(--composer-icon-button-size), var(--usage-ring-size))",
+      "max(var(--composer-icon-button-size), var(--usage-ring-size))",
+    ]);
   });
 
-  it("groups the footer into a left and a right rail that end with the send and hides labels, never controls, as the box narrows", () => {
-    const left = declarationsFor(footerRules, ".composer-shell .composer-context-rail");
-    const right = declarationsFor(footerRules, ".composer-shell .composer-primary-rail");
-    expect([left.get("display"), left.get("flex"), right.get("display"), right.get("justify-content")])
-      .toEqual(["flex", "0 1 auto", "flex", "flex-end"]);
-    const button = declarationsFor(footerRules, ".composer-shell .composer-toolbar .icon-button");
-    expect([button.get("width"), button.get("height")]).toEqual(["var(--composer-footer-height)", "var(--composer-footer-height)"]);
-    const steps = footerRules.flatMap(({ selectors }) => selectors).join("\n");
-    for (const step of COMPOSER_LABEL_STEPS) expect(steps, step).toContain(`[data-compact~="${step}"]`);
-    expect(footerRules.filter(({ declarations }) => declarations.get("display") === "none" || declarations.has("visibility"))).toEqual([]);
-    const labels = footerRules.find(({ selectors, declarations }) =>
-      declarations.has("clip-path") && selectors.some((selector) => selector.includes('[data-compact~="model-icon"]')))!;
-    expect([labels.declarations.get("position"), labels.declarations.get("width"), labels.declarations.get("clip-path")])
-      .toEqual(["absolute", "1px", "inset(50%)"]);
-  });
-
-  it("right-aligns the open tools with the overflow button when they need a second row", () => {
-    const rows = ".composer-shell .composer-toolbar[data-rows]:not([data-measuring])";
-    const grid = declarationsFor(footerRules, rows);
-    expect([grid.get("display"), grid.get("grid-template-columns")]).toEqual(["grid", "auto minmax(0, 1fr)"]);
-    const second = declarationsFor(footerRules, `${rows} > .composer-tools-rail`);
-    expect([second.get("grid-column"), second.get("justify-self")]).toEqual(["1 / -1", "end"]);
-    expect(declarationsFor(footerRules, `${rows} > .composer-primary-rail`).get("margin-left")).toBe("0");
-  });
-
-  it("draws the usage chip as a 14px ring beside its figure", () => {
-    const ring = declarationsFor(rules, ".usage-context-ring");
-    expect([ring.get("width"), ring.get("height")]).toEqual(["14px", "14px"]);
-    expect(declarationsFor(rules, ".usage-context-ring-track").get("stroke-width")).toBe("3.4");
-    expect(declarationsFor(surfaceRules, ".composer-shell .composer-actions .usage-popover-trigger").get("font-variant-numeric"))
-      .toBe("tabular-nums");
-    expect(all).not.toContain("usage-context-ring-label");
+  it("hides folded chips and any chip group left empty by folding", () => {
+    expect(declarationsFor(surfaceRules, '.composer-shell [data-composer-fold][data-folded="true"]').get("display")).toBe("none");
+    expect(declarationsFor(surfaceRules, '.composer-shell :is(.composer-setting-family, .composer-checkout-context):not(:has(> :not([data-folded="true"])))').get("display"))
+      .toBe("none");
+    expect(declarationsFor(surfaceRules, ".composer-shell .composer-options > *").get("flex")).toBe("0 0 auto");
+    expect(declarationsFor(surfaceRules, '.composer-shell .composer-options[data-fold-exhausted="true"] > :is(.model-chooser-anchor, .composer-checkout-context)').get("flex-shrink"))
+      .toBe("1");
   });
 });
 

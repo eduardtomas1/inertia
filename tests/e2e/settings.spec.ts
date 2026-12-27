@@ -14,7 +14,7 @@ import { expectBackendSetupFinished } from "./support/backend-accounts-endpoint"
 import { createLinuxSecretService, type LinuxSecretService } from "./support/linux-secret-service";
 import { openTerminalDock } from "./support/workspace-tools";
 import { expectBorderlessSettingsRows, expectCardSettingsSections } from "./support/settings-assertions";
-import { expectUsageChip } from "./support/usage-ring";
+import { expectContextRingFitsItsNumber } from "./support/usage-ring";
 import { openSettingsCategory, settingsCategory } from "./support/settings-navigation";
 
 let app!: AppFixture;
@@ -455,7 +455,26 @@ test("persists composer usage modes without losing the followed transcript", asy
   await expect(page.locator('[role="tooltip"]')).toHaveCount(0);
   await expect(compactTrigger).toHaveAttribute("aria-expanded", "false");
   await expect.poll(() => compact.evaluate((region) => region.getAnimations({ subtree: true }).length)).toBe(0);
-  await expectUsageChip(compactTrigger, "15%");
+  const ringGeometry = await compact.locator(".usage-popover-trigger .usage-context-ring").evaluate((ring) => {
+    const bounds = ring.getBoundingClientRect();
+    const value = ring.querySelector<SVGCircleElement>(".usage-context-ring-value");
+    const send = ring.closest(".composer")?.querySelectorAll(
+      '.composer-input-actions button[aria-label="Send message"]',
+    );
+    if (!ring.isConnected || send?.length !== 1) throw new Error("Expected one live composer Send button.");
+    return {
+      width: bounds.width,
+      height: bounds.height,
+      sendWidth: send[0]!.getBoundingClientRect().width,
+      animations: ring.getAnimations({ subtree: true }).length,
+      strokeWidth: value ? getComputedStyle(value).strokeWidth : null,
+    };
+  });
+  expect([ringGeometry.width, ringGeometry.height]).toEqual([28, 28]);
+  expect(ringGeometry.animations).toBe(0);
+  expect(ringGeometry.strokeWidth).toBe("2px");
+  expect(ringGeometry.width).toBeLessThan(ringGeometry.sendWidth);
+  await expectContextRingFitsItsNumber(compact.locator(".usage-popover-trigger .usage-context-ring"));
   const contextRingScreenshot = testInfo.outputPath(
     "context-ring-near-limit-1440x920.png",
   );

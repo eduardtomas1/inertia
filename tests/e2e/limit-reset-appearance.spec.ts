@@ -112,7 +112,7 @@ async function expectLayoutHolds(app: AppFixture, row: Locator): Promise<void> {
       clipped: buttons.filter((button) => button.scrollWidth > button.clientWidth + 1).length,
     };
   });
-  await expect.poll(async () => (await measure()).gap).toBe(8);
+  await expect.poll(async () => (await measure()).gap).toBe(9);
   const layout = await measure();
   expect(layout.within).toBe(true);
   expect(layout.centred).toBe(true);

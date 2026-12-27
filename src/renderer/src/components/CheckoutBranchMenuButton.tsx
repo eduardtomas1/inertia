@@ -4,6 +4,8 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
+  type CSSProperties,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -14,9 +16,9 @@ import { useDismissibleMenu } from "../hooks/useDismissibleMenu";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import { conversationContextMismatch } from "../lib/newConversation";
 import { onCheckoutBranchMenuRequest } from "../utils/checkoutBranchMenu";
-import { followComposerPopover } from "../utils/followComposerPopover";
 import { checkoutBranchChip, ISOLATED_WORKTREE, type CheckoutBranchMenuOpener } from "./checkoutBranchChip";
 import type { CheckoutBranchControlModel } from "./checkoutBranchControlModel";
+import { SettingChevron } from "./composer/SettingChevron";
 import "./CheckoutBranchControl.css";
 import { lazySurface } from "./lazySurface";
 import { failedPopover } from "./surfaceFailure";
@@ -29,14 +31,20 @@ export default function CheckoutBranchMenuButton({
   gitStatus,
   worktree = false,
   menuRef,
+  fallbackAnchor,
 }: {
   branch: string;
   model: CheckoutBranchControlModel;
   gitStatus: GitStatusSnapshot;
   worktree?: boolean;
   menuRef?: RefObject<CheckoutBranchMenuOpener | null>;
+  fallbackAnchor?: () => HTMLButtonElement | null;
 }): React.JSX.Element {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const anchorRef = useRef<HTMLButtonElement | null>(null);
+  const fallbackAnchorRef = useRef(fallbackAnchor);
+  fallbackAnchorRef.current = fallbackAnchor;
+  const [position, setPosition] = useState<CSSProperties | null>(null);
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } =
     useDismissibleMenu<"branch">();
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -45,7 +53,7 @@ export default function CheckoutBranchMenuButton({
     const handleFocusIn = (event: FocusEvent): void => {
       const target = event.target;
       if (!(target instanceof Node)) return;
-      if (triggerRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      if (triggerRef.current?.contains(target) || anchorRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
       dismissMenu("context-change");
     };
     document.addEventListener("focusin", handleFocusIn);
@@ -53,15 +61,21 @@ export default function CheckoutBranchMenuButton({
   }, [dismissMenu, menu]);
   useEffect(() => {
     if (menu !== "branch") return;
-    const anchor = triggerRef.current;
+    const anchor = anchorRef.current;
     if (!anchor) return;
+    const close = (): void => dismissMenu("context-change");
+    const borrowed = anchor !== triggerRef.current;
+    if (borrowed) anchor.addEventListener("pointerdown", close);
     const hidden = typeof ResizeObserver === "function"
       ? new ResizeObserver(() => {
-          if (anchor.getClientRects().length === 0) dismissMenu("context-change");
+          if (anchor.getClientRects().length === 0) close();
         })
       : null;
     hidden?.observe(anchor);
-    return () => hidden?.disconnect();
+    return () => {
+      if (borrowed) anchor.removeEventListener("pointerdown", close);
+      hidden?.disconnect();
+    };
   }, [dismissMenu, menu]);
   useEffect(() => {
     dismissMenu("context-change");
@@ -80,11 +94,15 @@ export default function CheckoutBranchMenuButton({
   const open = useCallback((): boolean => {
     const trigger = triggerRef.current;
     if (!trigger?.isConnected) return false;
+    const anchor = trigger.getClientRects().length > 0 ? trigger : fallbackAnchorRef.current?.() ?? null;
+    if (!anchor) return false;
+    anchorRef.current = anchor;
+    setMenuTrigger("branch", anchor);
     refreshBranchesRef.current();
     if (menu !== "branch") toggleMenu("branch");
-    trigger.focus({ preventScroll: true });
+    anchor.focus({ preventScroll: true });
     return true;
-  }, [menu, toggleMenu]);
+  }, [menu, setMenuTrigger, toggleMenu]);
 
   useEffect(() => {
     if (!model.respondsToHeaderRequests) return;
@@ -100,10 +118,22 @@ export default function CheckoutBranchMenuButton({
   }, [menuRef, open]);
 
   useLayoutEffect(() => {
-    const trigger = triggerRef.current;
-    const popover = popoverRef.current;
-    if (menu !== "branch" || !trigger || !popover) return;
-    return followComposerPopover(trigger, popover);
+    if (menu !== "branch") {
+      setPosition(null);
+      return;
+    }
+    const place = (): void => {
+      const bounds = (anchorRef.current ?? triggerRef.current)?.getBoundingClientRect();
+      if (!bounds) return;
+      const width = Math.min(380, window.innerWidth - 24);
+      setPosition({
+        left: `${Math.max(12, Math.min(bounds.right - width, window.innerWidth - width - 12))}px`,
+        bottom: `${Math.max(12, window.innerHeight - bounds.top + 4)}px`,
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
   }, [menu]);
 
   const label = detached
@@ -118,7 +148,9 @@ export default function CheckoutBranchMenuButton({
       <button
         ref={(node) => {
           triggerRef.current = node;
-          setMenuTrigger("branch", node);
+          if (!node) return;
+          if (!anchorRef.current?.isConnected) anchorRef.current = node;
+          setMenuTrigger("branch", anchorRef.current);
         }}
         type="button"
         className={`composer-checkout-branch checkout-branch-button composer-chip${detached ? " is-detached" : ""}`}
@@ -129,21 +161,25 @@ export default function CheckoutBranchMenuButton({
         aria-haspopup="menu"
         aria-expanded={menu === "branch"}
         aria-controls="workspace-header-branch-menu"
-        onClick={() => {
+        onClick={(event) => {
+          anchorRef.current = event.currentTarget;
+          setMenuTrigger("branch", event.currentTarget);
           if (menu !== "branch") refreshBranchesRef.current();
           toggleMenu("branch");
         }}
       >
-        <Icon className="composer-setting-icon" size={14} aria-hidden="true" />
+        <Icon className="composer-setting-icon" size={16} aria-hidden="true" />
         <code translate="no">{chip.text}</code>
+        <SettingChevron />
       </button>
-      {menu === "branch" && createPortal(
+      {menu === "branch" && position && createPortal(
         <div
           ref={(node) => {
             popoverRef.current = node;
             setMenuPopover("branch", node);
           }}
           className="checkout-branch-portal"
+          style={position}
         >
           <Suspense fallback={<div className="header-popover" role="status">Loading branches…</div>}>
             <WorkspaceBranchMenu

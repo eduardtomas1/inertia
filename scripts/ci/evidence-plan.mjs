@@ -148,7 +148,7 @@ export function createEvidencePlan({
 
   const requiredJobs = Object.keys(jobs).filter((job) => jobs[job]);
   const renderer = jobs["pr-linux-lifecycle"] && changes.renderer;
-  const benchmarks = lane === "nightly";
+  const benchmarks = lane === "nightly" || (lane === "merge" && changes.fullCertification);
   const performanceSmoke = code && lane !== "draft" && changes.performanceSmoke;
   const userDocs = lane !== "main-reused" && (changes.userDocs || completeSiblings);
 

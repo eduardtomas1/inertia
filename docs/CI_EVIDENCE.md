@@ -30,8 +30,8 @@ comparisons fail open to full native evidence. Mixed changes take the union.
 | `provider` | Provider adapters and harnesses | `gate`, canonical Linux coverage (`pr-linux-core`), Linux/Windows/macOS lifecycle sentinels, portable conformance (`npm run test:portable`), and Windows native Codex checks. |
 | `cad` | CAD bridge sources, sync script, and CAD tests | `gate`, `cad-sketchup`, `cad-autocad`, canonical Linux coverage (`pr-linux-core`), and Linux/Windows/macOS lifecycle sentinels. |
 | `os_packaging` | OS-specific packaging/installer assets | `gate`, `node-22-minimum`, canonical Linux coverage (`pr-linux-core` when Linux is not in the selected matrix), and both architectures of the affected OS. |
-| `primary` | Shared lifecycle, runtime, migrations, contracts, E2E helpers, benchmarks, or unmodeled `src/`/`tests/` files | `gate`, `node-22-minimum`, and primary targets (Linux x64, Windows x64, macOS arm64). |
-| `native` | Workflows, CI scripts, dependency graphs, native/ABI, updater, guardian, or unknown root changes | `gate`, `node-22-minimum`, and all six native targets (Linux x64/ARM64, Windows x64/ARM64, macOS arm64/x64); `.github/workflows/ci.yml` edits also run `cad-sketchup` and `cad-autocad`. |
+| `primary` | Shared lifecycle, runtime, migrations, contracts, E2E helpers, benchmarks, or unmodeled `src/`/`tests/` files | `gate`, `node-22-minimum`, primary targets (Linux x64, Windows x64, macOS arm64), and the performance benchmarks. |
+| `native` | Workflows, CI scripts, dependency graphs, native/ABI, updater, guardian, or unknown root changes | `gate`, `node-22-minimum`, all six native targets (Linux x64/ARM64, Windows x64/ARM64, macOS arm64/x64), and the performance benchmarks; `.github/workflows/ci.yml` edits also run `cad-sketchup` and `cad-autocad`. |
 
 **Version-only `package*.json` diffing:** When both head `package.json` and
 `package-lock.json` declare the exact same valid SemVer version (including

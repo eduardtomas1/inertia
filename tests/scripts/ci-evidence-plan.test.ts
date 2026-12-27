@@ -148,12 +148,13 @@ describe("evidence plan tiers and lanes", () => {
       "macos-arm64-unit",
     ]);
     expect(primary.performanceSmoke).toBe(true);
-    expect(primary.benchmarks).toBe(false);
+    expect(primary.benchmarks).toBe(true);
     expect(primary.matrix.include.every((entry) => entry.run_recovery_e2e === false)).toBe(true);
     expect(primary.electronMatrix.include).toHaveLength(8);
 
     const nativePr = plan(["package-lock.json"]);
     expect(nativePr.tier).toBe("native");
+    expect(nativePr.benchmarks).toBe(true);
     expect(nativePr.platforms).toEqual([
       "linux-x64",
       "linux-arm64",
@@ -245,6 +246,7 @@ describe("evidence plan tiers and lanes", () => {
     expect(draft.platforms).toEqual([]);
     expect(draft.requiredJobs).toEqual(["gate", "pr-linux-core", "pr-linux-lifecycle"]);
     expect(draft.performanceSmoke).toBe(false);
+    expect(draft.benchmarks).toBe(false);
 
     const mainNative = plan(["package-lock.json"], { event: "push" });
     expect(mainNative.lane).toBe("main");

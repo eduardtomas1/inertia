@@ -198,7 +198,7 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
     if (!open) return;
     restorePriorFocus.current = true;
     const restoreFocus = captureModalFocus(false);
-    searchRef.current?.focus();
+    searchRef.current?.focus({ preventScroll: true });
     return () => {
       opening.current?.abort();
       if (restorePriorFocus.current) restoreFocus();
@@ -295,9 +295,11 @@ export const CommandPalette = memo(function CommandPalette({ open, initialView =
   const items = useMemo(() => choosingProject ? filterItems(projectChoices, query, false) : [...searchItems(allItems, settingsItems, query, contextItems), ...messageItems], [allItems, choosingProject, contextItems, messageItems, projectChoices, query, settingsItems]);
   const activeIndex = Math.max(0, items.findIndex(({ id }) => id === activeId));
   const activeItemId = items[activeIndex]?.id;
+  const visibleItemId = useRef(activeItemId);
   useEffect(() => {
-    if (!activeItemId) return;
     if (activeItemId === "action:add-watcher") prefetchWatcherAttachDialog();
+    if (!activeItemId || visibleItemId.current === activeItemId) return;
+    visibleItemId.current = activeItemId;
     document.getElementById(`palette-${activeItemId}`)?.scrollIntoView({ block: "nearest" });
   }, [activeItemId]);
 

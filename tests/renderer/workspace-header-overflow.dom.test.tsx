@@ -85,6 +85,11 @@ function headerProps(overrides: Partial<HeaderProps> = {}): HeaderProps {
   };
 }
 
+function restoreMeasure(name: "scrollWidth" | "clientWidth", original: PropertyDescriptor | undefined): void {
+  if (original) Object.defineProperty(HTMLElement.prototype, name, original);
+  else Reflect.deleteProperty(HTMLElement.prototype, name);
+}
+
 describe("workspace header overflow", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -156,8 +161,8 @@ describe("workspace header overflow", () => {
       expect(inline()).toBe(true);
       expect(await screen.findByRole("group", { name: "Project actions" })).toBeInTheDocument();
     } finally {
-      if (scrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth);
-      if (clientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidth);
+      restoreMeasure("scrollWidth", scrollWidth);
+      restoreMeasure("clientWidth", clientWidth);
       vi.unstubAllGlobals();
     }
   });
@@ -192,8 +197,44 @@ describe("workspace header overflow", () => {
       await waitFor(() => expect(document.querySelector(".header-overflow-anchor")).toHaveAttribute("hidden"));
       expect(await screen.findByRole("group", { name: "Project actions" })).toBeInTheDocument();
     } finally {
-      if (scrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth);
-      if (clientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidth);
+      restoreMeasure("scrollWidth", scrollWidth);
+      restoreMeasure("clientWidth", clientWidth);
+    }
+  });
+
+  it("measures the title only when it or the room for it changes, not on every render", async () => {
+    const observed: Array<{ callback: ResizeObserverCallback; targets: Element[] }> = [];
+    vi.stubGlobal("ResizeObserver", class implements ResizeObserver {
+      readonly targets: Element[] = [];
+      constructor(callback: ResizeObserverCallback) { observed.push({ callback, targets: this.targets }); }
+      disconnect(): void { this.targets.length = 0; }
+      observe(target: Element): void { this.targets.push(target); }
+      unobserve(): void {}
+    });
+    const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+    const measured = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get(this: HTMLElement) { measured(); return this.classList.contains("workspace-header") ? 900 : 0; },
+    });
+    try {
+      const props = headerProps();
+      const view = render(<WorkspaceHeader {...props} />);
+      expect(await screen.findByRole("group", { name: "Project actions" })).toBeInTheDocument();
+      const title = view.container.querySelector(".header-title-text")!;
+      const watching = observed.find(({ targets }) => targets.includes(title))!;
+      expect(watching.targets).toContain(view.container.querySelector(".header-actions"));
+      measured.mockClear();
+      view.rerender(<WorkspaceHeader {...props} busy />);
+      expect(measured).not.toHaveBeenCalled();
+      act(() => { watching.callback([], {} as ResizeObserver); });
+      expect(measured).toHaveBeenCalled();
+      measured.mockClear();
+      view.rerender(<WorkspaceHeader {...props} project={{ ...project, name: "Renamed" }} />);
+      expect(measured).toHaveBeenCalled();
+    } finally {
+      restoreMeasure("clientWidth", clientWidth);
+      vi.unstubAllGlobals();
     }
   });
 

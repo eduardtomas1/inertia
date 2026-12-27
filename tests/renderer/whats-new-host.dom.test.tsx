@@ -5,6 +5,7 @@ import { WhatsNewHost } from "../../src/renderer/src/components/WhatsNewHost";
 import { RELEASE_SHOWCASES } from "../../src/renderer/src/components/whats-new/releases";
 import {
   nativePreviewSuspended,
+  NATIVE_PREVIEW_SUSPENSION_CHANGED,
   setNativePreviewSuspension,
 } from "../../src/renderer/src/utils/nativePreviewOverlay";
 import { installGlobalShortcuts } from "../../src/renderer/src/utils/globalShortcuts";
@@ -249,6 +250,18 @@ describe("What’s new host", () => {
     await wait(QUIET_MS * 4);
     expect(dialog()).toBeNull();
     expect(api.acknowledgeReleaseHighlights).not.toHaveBeenCalled();
+  });
+
+  it.each([[null, 0], [version, 1]] as const)("follows other overlays only while a release waits (%s)", async (pendingVersion, listeners) => {
+    bridge(pendingVersion);
+    const listen = vi.spyOn(window, "addEventListener");
+    const forget = vi.spyOn(window, "removeEventListener");
+    const count = (spy: typeof listen | typeof forget): number =>
+      spy.mock.calls.filter(([type]) => type === NATIVE_PREVIEW_SUSPENSION_CHANGED).length;
+    await renderHost();
+    expect(count(listen) - count(forget)).toBe(listeners);
+    listen.mockRestore();
+    forget.mockRestore();
   });
 
   it("waits for the workspace to load", async () => {

@@ -228,7 +228,6 @@ export function WorkspaceHeader({
   const [titleTruncation, setTitleTruncation] = useState<{ title: string; width: number; actionsWidth: number } | null>(null);
   const titleTruncatedAt = titleTruncation?.title === title ? titleTruncation.width : null;
   const collapsed = headerActionsCollapsed({ containerWidth: headerWidth, compact, titleTruncatedAt });
-  const checkTitleTruncation = useRef<() => void>(() => undefined);
   const [titleAnchor, setTitleAnchor] = useState<{ x: number; y: number } | null>(null);
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } =
     useDismissibleMenu<"overflow" | "title" | "branches">();
@@ -254,20 +253,19 @@ export function WorkspaceHeader({
     const update = (): void => setHeaderWidth(headerContentWidth(node));
     update();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      update();
-      checkTitleTruncation.current();
-    });
+    const observer = new ResizeObserver(update);
     observer.observe(node);
-    const breadcrumb = node.querySelector(".header-breadcrumb");
-    if (breadcrumb) observer.observe(breadcrumb);
-    const cluster = node.querySelector(".header-actions");
-    if (cluster) observer.observe(cluster);
     return () => observer.disconnect();
   }, []);
 
+  const workspaceActions = view === "workspace" && project !== null;
+  const titleMenuAvailable = view === "workspace"
+    && conversation !== null
+    && isServerConversation
+    && conversationMenu !== null;
+  const editingTitle = renaming !== null;
   useLayoutEffect(() => {
-    checkTitleTruncation.current = () => {
+    const checkTitleTruncation = (): void => {
       const node = headerRef.current;
       const cluster = node?.querySelector<HTMLElement>(".header-actions");
       if (!node || !cluster || actionsContainer.parentElement !== cluster) return;
@@ -285,8 +283,15 @@ export function WorkspaceHeader({
         setTitleTruncation(null);
       }
     };
-    checkTitleTruncation.current();
-  });
+    checkTitleTruncation();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(checkTitleTruncation);
+    for (const selector of [".header-breadcrumb", ".header-title-text", ".header-actions"]) {
+      const node = headerRef.current?.querySelector(selector);
+      if (node) observer.observe(node);
+    }
+    return () => observer.disconnect();
+  }, [actionsContainer, collapsed, compact, editingTitle, project?.name, title, titleMenuAvailable, titleTruncation, workspaceActions]);
 
   useEffect(() => {
     dismissMenu("context-change");
@@ -309,7 +314,6 @@ export function WorkspaceHeader({
     if (node && collapsed) node.appendChild(actionsContainer);
   }, [actionsContainer, collapsed]);
 
-  const workspaceActions = view === "workspace" && project !== null;
   const showGit = workspaceActions && gitStatus?.isRepository === true;
   const detailsChatId = workspaceActions && isServerConversation ? conversation?.id : undefined;
   const presentation = collapsed ? "menu" : "toolbar";
@@ -338,10 +342,6 @@ export function WorkspaceHeader({
   const withoutProject = project?.workspaceKind === "scratch";
   const onAddAction = withoutProject ? undefined : onAddProjectAction;
   const newChatInProjectLabel = withoutProject ? "New chat without a project" : `New chat in ${project?.name}`;
-  const titleMenuAvailable = view === "workspace"
-    && conversation !== null
-    && isServerConversation
-    && conversationMenu !== null;
   const taskLink = view === "workspace" && conversation !== null && !renaming && onOpenTask ? linkedTask : null;
 
   const startRename = (): void => {

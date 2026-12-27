@@ -251,6 +251,7 @@ describe("per-connection prepared statement cache", () => {
       runtime.provider.resolve({ sessionId: "native-session" });
       await flushTurnControllerTestPromises();
     } finally {
+      runtime.store.close();
       await cleanupTurnControllerTestDirectories();
     }
   });

@@ -191,5 +191,6 @@ describe("provider output acknowledgement", () => {
     runtime.provider.resolve({ sessionId: "claude-native" });
     await flushTurnControllerTestPromises();
     expect(runtime.store.agentTurn(second.turn.id).status).toBe("completed");
+    runtime.store.close();
   });
 });

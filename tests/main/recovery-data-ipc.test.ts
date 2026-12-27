@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import type { BrowserWindow, IpcMainInvokeEvent } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -59,7 +61,7 @@ describe("recovery data IPC", () => {
     expect(ipc.assertTrusted).toHaveBeenCalledWith(event, 0, 0);
     expect(ipc.showSaveDialog).toHaveBeenCalledWith(window, {
       title: "Export Inertia recovery data",
-      defaultPath: "/documents/Inertia recovery 2026-03-04.json",
+      defaultPath: join("/documents", "Inertia recovery 2026-03-04.json"),
       buttonLabel: "Export recovery file",
       filters: [{ name: "JSON", extensions: ["json"] }],
       properties: ["createDirectory", "showOverwriteConfirmation"],
@@ -81,7 +83,7 @@ describe("recovery data IPC", () => {
     expect(ipc.assertTrusted).toHaveBeenCalledWith(event, 1, 1);
     expect(ipc.showSaveDialog.mock.calls[0]![1]).toMatchObject({
       title: "Export Inertia recovery bundle",
-      defaultPath: "/documents/Inertia recovery 2026-03-04.tar",
+      defaultPath: join("/documents", "Inertia recovery 2026-03-04.tar"),
       filters: [{ name: "Inertia recovery bundle", extensions: ["tar"] }],
     });
     expect(ipc.runtime.exportRecoveryData).toHaveBeenCalledWith(

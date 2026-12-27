@@ -341,14 +341,17 @@ describe("delegated result deliveries in the parent queue", () => {
       };
       (f.delegation.service as unknown as { dependencies: { offerRetryDelayMs?: () => number } }).dependencies.offerRetryDelayMs = () => 25;
 
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       await f.completeChild(childTurn, "Result needing retry.");
       expect(offerCalls).toBe(1);
 
       f.store.close();
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await vi.advanceTimersByTimeAsync(25);
+      await new Promise((resolve) => setImmediate(resolve));
       expect(unhandled).toEqual([]);
       expect(warn).toHaveBeenCalledWith("Delegated delivery offer retry did not finish.", expect.any(String));
     } finally {
+      vi.useRealTimers();
       warn.mockRestore();
       process.off("unhandledRejection", onUnhandled);
       await f.close().catch(() => undefined);
@@ -370,13 +373,17 @@ describe("delegated result deliveries in the parent queue", () => {
       };
       (f.delegation.service as unknown as { dependencies: { offerRetryDelayMs?: () => number } }).dependencies.offerRetryDelayMs = () => 25;
 
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       await f.completeChild(childTurn, "Result needing retry.");
       expect(offerCalls).toBe(1);
+      expect(vi.getTimerCount()).toBe(1);
 
       f.delegation.dispose();
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(25);
       expect(offerCalls).toBe(1);
     } finally {
+      vi.useRealTimers();
       await f.close();
     }
   });

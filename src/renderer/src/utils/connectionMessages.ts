@@ -6,7 +6,7 @@ let serverEventParser: Promise<
 let resolvedServerEventParser: ((value: unknown) => ServerEvent) | null = null;
 let pendingAsyncDeliveries = 0;
 
-function loadServerEventParser(): Promise<(value: unknown) => ServerEvent> {
+export function loadServerEventParser(): Promise<(value: unknown) => ServerEvent> {
   if (serverEventParser) return serverEventParser;
   const loading = import("@shared/contracts/server-event-schema")
     .then(({ parseServerEvent }) => {

@@ -553,6 +553,19 @@ describe("CommandPalette commands for the current chat", () => {
       .toHaveTextContent("⌘J");
   });
 
+  it("prepares chat commands only once the user types", async () => {
+    const user = userEvent.setup();
+    const readLabel = vi.fn(() => "Fetch");
+    const [fetchCommand] = workspaceCommands().filter(({ id }) => id === "git:fetch");
+    render([{ ...fetchCommand!, get label() { return readLabel(); } }]);
+    expect(screen.getByRole("group", { name: "Threads" })).toBeInTheDocument();
+    expect(readLabel).not.toHaveBeenCalled();
+
+    await user.type(search(), "fetch");
+    expect(screen.getByRole("option", { name: /^Fetch/u })).toBeInTheDocument();
+    expect(readLabel).toHaveBeenCalled();
+  });
+
   it("lists the open chat's group commands under their own heading and runs them through the group actions", async () => {
     const user = userEvent.setup();
     const launch = { id: "group-launch", name: "Launch" };

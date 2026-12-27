@@ -4209,13 +4209,20 @@ button.header-breadcrumb-project:hover {
   flex-direction: column;
 }
 
+@property --chat-minimum-height {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* The terminal docks under the chat and never takes its last 180px. */
 .terminal-dock {
+  --chat-minimum-height: inherit;
   display: flex;
   min-height: 0;
   flex: 0 0 min(
     var(--terminal-dock-height, 260px),
-    calc(100% - max(180px, var(--chat-minimum-height, 0px)))
+    calc(100% - max(180px, var(--chat-minimum-height)))
   );
   flex-direction: column;
   border-top: 1px solid var(--line-soft);
@@ -10635,8 +10642,14 @@ button.sent-attachment-open:hover {
   flex: 1 1 auto;
 }
 
+@property --pane-chat-reserve {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 180px;
+}
+
 .conversation-pane-workspace {
-  --pane-chat-reserve: max(180px, var(--chat-minimum-height, 0px));
+  --pane-chat-reserve: max(180px, var(--chat-minimum-height));
   display: flex;
   width: 100%;
   min-width: 0;
@@ -10647,10 +10660,12 @@ button.sent-attachment-open:hover {
 }
 
 .conversation-pane-workspace:has(> .conversation-pane-chat > .terminal-dock:not([hidden])) {
-  --pane-chat-reserve: calc(max(180px, var(--chat-minimum-height, 0px)) + 38px);
+  --pane-chat-reserve: calc(max(180px, var(--chat-minimum-height)) + 38px);
 }
 
 .conversation-pane-chat {
+  --chat-minimum-height: inherit;
+  --pane-chat-reserve: inherit;
   display: flex;
   min-width: 0;
   min-height: var(--pane-chat-reserve);
@@ -10666,6 +10681,7 @@ button.sent-attachment-open:hover {
 }
 
 .conversation-pane-workspace > .workspace-panel {
+  --pane-chat-reserve: inherit;
   width: 100%;
   height: var(--conversation-pane-tools-height, 260px);
   min-height: 0;

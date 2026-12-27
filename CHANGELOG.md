@@ -95,6 +95,8 @@ current provider support.
   offers Retry, and the rest of the chat keeps working.
 - Inertia loads less code when it starts and when a chat opens than it did in
   0.0.96.
+- The first words of an answer appear sooner, and Settings and the terminal open
+  faster.
 - Chats use much less processor time while an answer streams, which helps most
   when several chats run at once or on slower computers.
 - Chats with many delegated tasks stay responsive as the chat grows.

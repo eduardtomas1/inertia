@@ -51,10 +51,6 @@
   max-height: 200px;
   field-sizing: content;
 }
-.composer-shell .composer textarea:placeholder-shown {
-  height: max(var(--composer-input-min-height), 2lh);
-  overflow-y: hidden;
-}
 .composer-shell .composer-toolbar {
   --composer-chip-inset: 8px;
   position: static;

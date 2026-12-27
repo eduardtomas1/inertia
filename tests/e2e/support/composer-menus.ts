@@ -8,7 +8,7 @@ const FOLDING_MENU_TRIGGERS = [
 const TOOL_MENU_TRIGGERS = [/^Prompt presets/u, /^Scratch prompts/u] as const;
 
 const EDGE_GAP = 8;
-const WINDOW_GAP = 12;
+const BRANCH_MENU_GAP = 12;
 const TRIGGER_GAP = 4;
 const SLACK = 1;
 
@@ -62,17 +62,18 @@ async function expectBranchMenuAboveChip(chat: Locator): Promise<void> {
   await expect(menu).toBeVisible();
   await expect.poll(async () => {
     const anchor = (await trigger.boundingBox())!;
+    const area = (await chat.boundingBox())!;
     const bounds = await page.locator(".checkout-branch-portal > .header-popover").evaluate((element) => {
       const { left, right, top, bottom } = element.getBoundingClientRect();
-      return { left, right, top, bottom, width: window.innerWidth };
+      return { left, right, top, bottom };
     });
     return {
-      insideWindow: bounds.left >= WINDOW_GAP - SLACK
-        && bounds.right <= bounds.width - WINDOW_GAP + SLACK
+      insideChat: bounds.left >= area.x + BRANCH_MENU_GAP - SLACK
+        && bounds.right <= area.x + area.width - BRANCH_MENU_GAP + SLACK
         && bounds.top >= 0,
       aboveChip: Math.abs(anchor.y - TRIGGER_GAP - bounds.bottom) <= SLACK,
     };
-  }, { message: "the branch menu opens above its chip" }).toEqual({ insideWindow: true, aboveChip: true });
+  }, { message: "the branch menu opens above its chip, inside its chat" }).toEqual({ insideChat: true, aboveChip: true });
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();

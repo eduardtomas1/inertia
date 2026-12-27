@@ -74,7 +74,8 @@ current provider support.
   only.
 - A pending question no longer takes the Enter key from the message you are
   writing. Answer it in the status pill, with the keys 1 to 9 if you like.
-- The message box's menus open from their button with Reduce Motion on.
+- The message box's menus open from their button with Reduce Motion on, and the
+  branch menu stays inside its own chat in a split view.
 
 ### Chats
 

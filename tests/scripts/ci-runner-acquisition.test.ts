@@ -32,7 +32,12 @@ function setup({
     actions: { listJobsForWorkflowRun: vi.fn(async () => ({})), reRunWorkflowFailedJobs: vi.fn(async () => ({})) },
     checks: { listAnnotations: vi.fn(async () => ({ data: annotations })) },
     repos: {
-      getCommit: vi.fn(async () => ({ data: { sha: commit } })),
+      getCommit: vi.fn(async ({ ref }: { ref: string }) => {
+        if (!/^refs\/(?:heads|tags)\//u.test(ref)) {
+          throw Object.assign(new Error(`No commit found for SHA: ${ref}`), { status: 422 });
+        }
+        return { data: { sha: commit } };
+      }),
       listPullRequestsAssociatedWithCommit: vi.fn(async () => ({ data: pulls })),
     },
   };
@@ -107,11 +112,11 @@ describe("asking again for machines GitHub never supplied", () => {
   it("follows the branch of a CI push and the tag of a release", async () => {
     const pushed = setup({ run: { event: "push", head_branch: "main" } });
     expect(await pushed.outcome()).toBe("rerun");
-    expect(pushed.rest.repos.getCommit).toHaveBeenCalledWith(expect.objectContaining({ ref: "heads/main" }));
+    expect(pushed.rest.repos.getCommit).toHaveBeenCalledWith(expect.objectContaining({ ref: "refs/heads/main" }));
 
     const released = setup({ run: { name: "Release", event: "push", head_branch: "v0.0.97" } });
     expect(await released.outcome()).toBe("rerun");
-    expect(released.rest.repos.getCommit).toHaveBeenCalledWith(expect.objectContaining({ ref: "tags/v0.0.97" }));
+    expect(released.rest.repos.getCommit).toHaveBeenCalledWith(expect.objectContaining({ ref: "refs/tags/v0.0.97" }));
 
     expect(await setup({ run: { event: "push", head_branch: "main" }, commit: "b".repeat(40) }).outcome()).toBe("superseded");
   });

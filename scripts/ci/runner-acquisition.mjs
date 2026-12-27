@@ -43,7 +43,7 @@ async function stillCurrent(github, repo, run) {
   try {
     const { data } = await github.rest.repos.getCommit({
       ...repo,
-      ref: `${namespace}/${run.head_branch}`,
+      ref: `refs/${namespace}/${run.head_branch}`,
       request: timeout(),
     });
     return data.sha === run.head_sha;

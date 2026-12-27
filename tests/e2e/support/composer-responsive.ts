@@ -665,7 +665,7 @@ export async function expectLongestChipsFoldAtLarge(
   const strip = dock.getByRole("group", { name: "Run context" });
   await expect(strip.getByRole("button", { name: /^Choose project access/u })).toHaveText("Auto-accept edits");
   await expect(strip.getByRole("button", { name: /^Choose work mode/u })).toHaveText("Build");
-  await expect(dock.locator(".composer-checkout-context .composer-branch-control > button.composer-checkout-branch")).toBeVisible();
+  await expect(dock.locator(".composer-checkout-context .composer-branch-control button.composer-checkout-branch")).toBeVisible();
   await expect.poll(async () => (await inspectComposerChipRow(dock)).branch).toBe(true);
   const fullWidth = await inspectComposerChipRow(dock);
   expect(fullWidth.folded, "full-width composer folds in order").toEqual(FOLD_ORDER.slice(0, fullWidth.folded.length));

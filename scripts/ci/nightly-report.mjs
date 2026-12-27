@@ -1,11 +1,11 @@
+import { FAILED_CONCLUSIONS, jobNeverGotRunner, MERGE_READY_JOB } from "./runner-acquisition.mjs";
+
 const LOOKUP_TIMEOUT_MS = 15_000;
 const TITLE = "Nightly certification failed";
 const MARKER = "<!-- inertia-nightly-lifecycle-certification -->";
 const RUNNER_CAPACITY_MARKER = "<!-- inertia-nightly-runner-capacity -->";
 const CONCLUSION = /^[a-z_]{1,32}$/u;
-const FAILED_CONCLUSIONS = ["failure", "cancelled", "timed_out", "action_required"];
 const ANNOTATED_CONCLUSIONS = ["failure", "timed_out"];
-const MERGE_READY_JOB = "merge-ready";
 const MAX_MERGE_READY_FAILURES = 64;
 const MAX_ANNOTATED_JOBS = 20;
 const MAX_TEST_FILES_PER_JOB = 10;
@@ -14,19 +14,6 @@ const TEST_FILE = /\btests\/[A-Za-z0-9_./-]{1,200}?\.(?:test|spec)\.tsx?\b/u;
 // success. GitHub reports a job that no runner ever acquired as `abandoned`.
 const RUNNER_ATTRIBUTABLE_MERGE_READY_FAILURE =
   /^Required job [a-z0-9][a-z0-9-]{0,63}: (?:abandoned|cancelled)\.$/u;
-
-/**
- * A job GitHub cancelled before any runner acquired it ("The job was not
- * acquired by Runner of type hosted even after multiple attempts"). It ran no
- * step, so it produced no evidence either way. Every condition must hold; a
- * job with a runner or a step is a real result.
- */
-export function jobNeverGotRunner(job) {
-  return job?.conclusion === "cancelled"
-    && Array.isArray(job.steps) && job.steps.length === 0
-    && !job.runner_id
-    && (job.runner_name === null || job.runner_name === undefined || job.runner_name === "");
-}
 
 /**
  * merge-ready's failure lines, as its step output records them. Anything

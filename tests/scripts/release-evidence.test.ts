@@ -263,10 +263,10 @@ describe("planReleaseChecks", () => {
 
   it("combines jobs from several runs on the same tree", () => {
     const plan = planReleaseChecks([
-      source(7, sourceHead, ["macOS arm64 unit tests (1/2)"]),
-      source(8, releaseSha, ["macOS arm64 unit tests (2/2)"]),
+      source(7, sourceHead, ["macOS arm64", "macOS x64 unit tests (1/2)"]),
+      source(8, releaseSha, ["macOS x64 unit tests (2/2)"]),
     ]);
-    expect(plan.unit.include.some(({ label }) => label.startsWith("macOS arm64"))).toBe(false);
+    expect(plan.unit.include.some(({ label }) => label.startsWith("macOS"))).toBe(false);
   });
 
   it.each([

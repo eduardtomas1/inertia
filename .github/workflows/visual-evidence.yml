@@ -2,30 +2,100 @@ name: Visual evidence
 
 on:
   pull_request:
+    types: [labeled]
     branches:
       - main
-    paths:
-      - src/renderer/**
-      - tests/e2e/visual-evidence*.spec.ts
-      - tests/e2e/support/visual-evidence*.ts
-      - tests/e2e/support/settings-navigation.ts
-      - tests/e2e/support/status-surface.ts
-      - scripts/visual-evidence.mjs
-      - scripts/ci/visual-evidence-report.mjs
-      - scripts/ci/join-visual-evidence.mjs
-      - scripts/ci/compare-visual-evidence.mjs
-      - .github/workflows/visual-evidence.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: visual-evidence-${{ github.event.pull_request.number }}
+  group: visual-evidence-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
+  build:
+    name: Build ${{ matrix.side }}
+    if: github.event.label.name == 'visual evidence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [before, after]
+    env:
+      CI: "true"
+
+    steps:
+      - name: Check out the pull request merged onto its base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Go back to the base the pull request is merged onto
+        if: matrix.side == 'before'
+        run: git checkout --detach HEAD^1
+
+      - name: Check out the pull request's harness
+        if: matrix.side == 'before'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: head-harness
+          persist-credentials: false
+
+      - name: Install Linux guardian toolchain
+        timeout-minutes: 10
+        uses: ./.github/actions/install-linux-packages
+        with:
+          packages: binutils linux-libc-dev musl-tools=1.2.4-2
+
+      - name: Install locked dependencies
+        uses: ./.github/actions/install-dependencies
+
+      - name: Capture the base with the pull request's harness
+        if: matrix.side == 'before'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node head-harness/scripts/visual-evidence.mjs --install .
+          rm -rf head-harness
+
+      - name: Build the application bundle without the budget gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run notices:generate
+          npm run prebuild:bundle
+          npm exec -- electron-vite build
+          npm run build:private-connect
+
+      - name: Record the renderer chunk sizes
+        shell: bash
+        env:
+          SIDE: ${{ matrix.side }}
+        run: |
+          set -euo pipefail
+          node scripts/check-renderer-bundle.mjs --json out/renderer-bundle.json \
+            || echo "::warning::The renderer bundle check did not pass on the $SIDE build."
+
+      - name: Pack the build
+        run: tar -cf visual-evidence-build.tar out resources/generated
+
+      - name: Keep the build for the captures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.side }}
+          path: visual-evidence-build.tar
+          if-no-files-found: error
+          retention-days: 1
+
   capture:
     name: Capture ${{ matrix.side }} (${{ matrix.part }})
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -59,11 +129,11 @@ jobs:
           path: head-harness
           persist-credentials: false
 
-      - name: Install Linux guardian toolchain
+      - name: Install the display and desktop services
         timeout-minutes: 10
         uses: ./.github/actions/install-linux-packages
         with:
-          packages: binutils linux-libc-dev musl-tools=1.2.4-2 dbus-daemon dbus-bin gnome-keyring at-spi2-core openbox xdotool
+          packages: dbus-daemon dbus-bin gnome-keyring at-spi2-core openbox xdotool
 
       - name: Install locked dependencies
         uses: ./.github/actions/install-dependencies
@@ -78,25 +148,17 @@ jobs:
           node head-harness/scripts/visual-evidence.mjs --install .
           rm -rf head-harness
 
-      - name: Build the application bundle without the budget gate
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm run notices:generate
-          npm run prebuild:bundle
-          npm exec -- electron-vite build
-          npm run build:private-connect
+      - name: Fetch this side's build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-${{ matrix.side }}
 
-      - name: Record the renderer chunk sizes
-        if: matrix.part == 1
-        shell: bash
-        env:
-          SIDE: ${{ matrix.side }}
-        run: |
-          set -euo pipefail
-          mkdir -p visual-evidence
-          node scripts/check-renderer-bundle.mjs --json visual-evidence/renderer-bundle.json \
-            || echo "::warning::The renderer bundle check did not pass on the $SIDE build."
+      - name: Unpack the build
+        run: tar -xf visual-evidence-build.tar
+
+      - name: Add the renderer chunk sizes to the first share
+        if: matrix.part == 1 && hashFiles('out/renderer-bundle.json') != ''
+        run: mkdir -p visual-evidence && cp out/renderer-bundle.json visual-evidence/
 
       - name: Prepare Electron end-to-end binary
         run: node scripts/ci/prepare-electron-binary.mjs
@@ -160,7 +222,7 @@ jobs:
   compare:
     name: Compare before and after
     needs: capture
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.capture.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

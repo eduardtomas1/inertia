@@ -70,7 +70,8 @@ export interface EvidencePlan extends GatePlan {
   matrix: { include: MatrixPlatform[] };
   electronMatrix: { include: ElectronMatrixEntry[] };
   renderer: boolean;
-  benchmarks: boolean;
+  platformBenchmarks: boolean;
+  desktopBenchmarks: boolean;
   performanceSmoke: boolean;
   userDocs: boolean;
 }

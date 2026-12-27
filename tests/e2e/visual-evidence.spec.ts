@@ -362,6 +362,7 @@ const surfaces: Surface[] = [
       await page.locator("button.composer-checkout-branch").click();
       const menu = page.getByRole("menu", { name: "Branches" });
       await expect(menu.getByRole("menuitem").first()).toBeVisible();
+      await expect(menu.getByText("Refreshing branches…")).toHaveCount(0);
       await capture("composer-branch-menu", theme, size, { keepFocus: true });
     },
   },

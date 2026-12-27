@@ -1356,9 +1356,10 @@ describe("draft turn anchoring", () => {
     const item = await waitFor(() => {
       const shown = document.querySelector<HTMLElement>("[data-status-surface] .status-item");
       expect(shown).toHaveAttribute("data-agent-request-id", "question-1");
-      expect(shown).toHaveAttribute("data-status-form", "panel");
+      expect(shown).not.toHaveAttribute("aria-busy");
       return shown!;
     });
+    expect(item).toHaveAttribute("data-status-form", "panel");
     expect(item).toHaveAttribute("data-status-kind", "question");
     expect(within(item).getByRole("textbox", { name: "Your answer" })).toBeVisible();
     expect(screen.queryByText("Agent needs your answer")).toBeNull();

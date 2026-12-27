@@ -18,6 +18,7 @@ function RequestPill({ summary, subject, retry }: {
     ? (
       <StatusItem
         {...summary}
+        defaultExpanded={false}
         detail={REQUEST_CONTROLS_FAILED}
         announcement={`${summary.title}. ${REQUEST_CONTROLS_FAILED}`}
         actions={<StatusAction emphasis="primary" onClick={retry}>Try again</StatusAction>}

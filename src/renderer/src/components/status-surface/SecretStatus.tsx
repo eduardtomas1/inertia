@@ -93,7 +93,6 @@ export function SecretStatus({
   return (
     <StatusItem
       {...secretSummary(message, true)}
-      defaultExpanded
       expandOn={error}
       busy={busy !== null}
       footer={(

@@ -18,7 +18,7 @@ import type { StatusItemProps } from "./StatusSurface";
 export const QUESTION_WAITING = "Question waiting";
 const SECRET_WAITING = "Secret waiting";
 
-export type RequestSummary = Pick<StatusItemProps, "id" | "kind" | "tone" | "icon" | "title" | "detail" | "announcement" | "attributes">;
+export type RequestSummary = Pick<StatusItemProps, "id" | "kind" | "tone" | "icon" | "title" | "detail" | "announcement" | "defaultExpanded" | "attributes">;
 
 export interface ApprovalEntry {
   key: string;
@@ -50,6 +50,7 @@ export function approvalSummary(request: AgentApprovalRequest, source: string | 
     tone: "approval",
     icon: <ShieldAlert size={16} />,
     title,
+    defaultExpanded: true,
     announcement: source ? `${title} from ${source}: ${subject}` : `${title}: ${subject}`,
     attributes: {
       "data-agent-request-kind": request.kind,
@@ -67,6 +68,7 @@ export function questionSummary(request: AgentInputRequest, question: AgentInput
     tone: "input",
     icon: <MessageCircleQuestion size={16} />,
     title: QUESTION_WAITING,
+    defaultExpanded: true,
     announcement: `${inputRequestTitle(request.providerId)}: ${question.question}`,
     attributes: {
       "data-agent-request-kind": "input",
@@ -85,6 +87,7 @@ export function secretSummary(message: SecretRequestMessage, answerable: boolean
     icon: <Lock size={16} />,
     title: SECRET_WAITING,
     detail: answerable ? undefined : SECRET_REQUEST_READ_ONLY,
+    defaultExpanded: answerable,
     announcement: answerable ? `${SECRET_REQUEST_LABEL}: ${title}` : `${SECRET_WAITING}. ${SECRET_REQUEST_READ_ONLY}`,
     attributes: {
       "data-secret-request-status": requestId,

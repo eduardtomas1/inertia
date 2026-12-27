@@ -187,7 +187,6 @@ export function QuestionStatus({
   return (
     <StatusItem
       {...questionSummary(request, controller.question)}
-      defaultExpanded
       busy={controller.busy}
       onKeyDown={(event, expanded) => {
         if (!expanded) return;

@@ -134,14 +134,14 @@ afterEach(() => {
 });
 
 describe("pending requests while their controls load", () => {
-  it("shows every pending request as a plain pill at once, then hands each to its full controls in place without announcing it again", async () => {
+  it("opens every pending request at once, then hands each to its full controls in place without folding it or announcing it again", async () => {
     const loading = gate<unknown>();
     loader.requests = () => loading.promise;
     const { controls } = await mount();
 
     expect(item()).toHaveAccessibleName("Approval needed");
     expect(item()).toHaveAttribute("data-agent-request-id", "approval-1");
-    expect(item()).toHaveAttribute("data-status-form", "pill");
+    expect(item()).toHaveAttribute("data-status-form", "panel");
     expect(item()).toHaveAttribute("aria-busy", "true");
     expect(item().querySelector(".status-detail")).toBeNull();
     expect(item().querySelector(".status-panel-text")).toHaveTextContent("npm test");
@@ -155,17 +155,31 @@ describe("pending requests while their controls load", () => {
     ]);
 
     await act(async () => { loading.open(await controls()); });
-    await waitFor(() => expect(item()).toHaveAttribute("data-status-form", "panel"));
+    expect(await within(item()).findByRole("button", { name: "Approve once" })).toBeInTheDocument();
+    expect(item()).toHaveAttribute("data-status-form", "panel");
     expect(item()).toHaveAttribute("data-agent-request-id", "approval-1");
     expect(item()).not.toHaveAttribute("aria-busy");
     expect(within(item()).getByText("Item 1 of 3")).toBeInTheDocument();
-    expect(within(item()).getByRole("button", { name: "Approve once" })).toBeInTheDocument();
     expect(spoken()).toEqual(lines);
 
     fireEvent.click(within(item()).getByRole("button", { name: "Next pending item" }));
     expect(item()).toHaveAttribute("data-secret-request-status", secret.secretRequest.requestId);
     fireEvent.click(within(item()).getByRole("button", { name: "Next pending item" }));
     expect(item()).toHaveAttribute("data-agent-request-id", "question-1");
+  });
+
+  it("keeps a request folded when it was folded before its controls arrived", async () => {
+    const loading = gate<unknown>();
+    loader.requests = () => loading.promise;
+    const { controls } = await mount({ questions: [], secret: null });
+    fireEvent.click(item().querySelector(".status-toggle")!);
+    expect(item()).toHaveAttribute("data-status-form", "pill");
+
+    await act(async () => { loading.open(await controls()); });
+    await waitFor(() => expect(item()).not.toHaveAttribute("aria-busy"));
+    expect(item()).toHaveAttribute("data-status-form", "pill");
+    fireEvent.click(item().querySelector(".status-toggle")!);
+    expect(within(item()).getByRole("button", { name: "Approve once" })).toBeInTheDocument();
   });
 
   it("lists questions in the order they arrived, whichever of them is answered on the surface", async () => {
@@ -196,6 +210,7 @@ describe("pending requests while their controls load", () => {
     const retry = await screen.findByRole("button", { name: "Try again" });
     expect(item()).toHaveAccessibleName("Approval needed");
     expect(item()).not.toHaveAttribute("aria-busy");
+    expect(item()).toHaveAttribute("data-status-form", "pill");
     expect(item().querySelector(".status-detail")).toHaveTextContent("The controls did not load.");
     expect(spoken().map((line) => line.textContent)).toEqual(["Approval needed. The controls did not load."]);
     expect(retry).toHaveAttribute("data-emphasis", "primary");

@@ -151,7 +151,6 @@ export function ApprovalStatus({
   return (
     <StatusItem
       {...approvalSummary(request, source)}
-      defaultExpanded
       busy={busy}
       onKeyDown={(event, expanded) => {
         if (!expanded || event.defaultPrevented) return;

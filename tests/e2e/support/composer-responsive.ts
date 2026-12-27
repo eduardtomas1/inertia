@@ -644,6 +644,7 @@ async function expectBranchChip(dock: Locator, branch: string): Promise<void> {
 }
 
 export async function expectRestingComposerAnatomy(dock: Locator, branch: string): Promise<void> {
+  await expect(dock.getByRole("button", { name: `Branch ${branch}`, exact: true })).toBeVisible();
   const { edgeOffsets, ...anatomy } = await inspectComposerAnatomy(dock);
   expect(Math.max(...edgeOffsets.map(Math.abs)), `edge offsets ${edgeOffsets.join(", ")}`).toBeLessThanOrEqual(1);
   expect(anatomy).toEqual({

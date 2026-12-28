@@ -40,7 +40,10 @@ function git(cwd: string, globalConfig: string, ...args: string[]): string {
 
 function conversationWorktreeRepositoryFixture() {
   let ownsWorktree = false;
+  const finishPreflight = vi.fn();
   return {
+    guardPreflight: vi.fn(() => finishPreflight),
+    finishPreflight,
     beginCreation: vi.fn(() => {
       ownsWorktree = true;
     }),
@@ -147,6 +150,7 @@ describe("conversation isolated-worktree source identity", () => {
       _requestId: string,
       operation: () => Promise<unknown>,
     ) => {
+      expect(conversationWorktrees.finishPreflight).not.toHaveBeenCalled();
       writeFileSync(
         join(fixture.gitDirectory, "commondir"),
         `${fixture.replacementCommonDirectory}\n`,
@@ -202,6 +206,8 @@ describe("conversation isolated-worktree source identity", () => {
     )).rejects.toThrow(/repository changed while its isolated worktree/iu);
 
     expect(trackSourceControl).toHaveBeenCalledOnce();
+    expect(conversationWorktrees.guardPreflight).toHaveBeenCalledWith(conversationId);
+    expect(conversationWorktrees.finishPreflight).toHaveBeenCalled();
     expect(createConversation).toHaveBeenCalledOnce();
     expect(deleteConversation).toHaveBeenCalledWith(conversationId);
     expect(existsSync(join(fixture.data, "worktrees", conversationId)))
@@ -268,6 +274,7 @@ describe("conversation isolated-worktree source identity", () => {
       send: vi.fn(),
       testHooks: {
         afterIsolatedWorktreeCreate: () => {
+          expect(conversationWorktrees.finishPreflight).toHaveBeenCalled();
           writeFileSync(
             join(fixture.gitDirectory, "commondir"),
             `${fixture.replacementCommonDirectory}\n`,

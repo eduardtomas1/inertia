@@ -126,7 +126,10 @@ vi.mock("../../src/server/boot/provider-maintenance", () => ({
 vi.mock("../../src/server/boot/turn-runtime", () => ({
   createTurnRuntime: recorded.now("turn runtime", {
     turns: { dispose: recorded.later("dispose turns") },
-    agentThreads: { secrets: { whenRestored: recorded.later("agent secrets") } },
+    agentThreads: {
+      secrets: { whenRestored: recorded.later("agent secrets") },
+      creation: { setup: { shutdown: recorded.later("stop worktree setup") } },
+    },
     delegation: { dispose: recorded.now("dispose delegation") },
     scheduledTasks: { dispose: recorded.now("dispose scheduled tasks") },
     watchers: { dispose: recorded.now("dispose watchers") },
@@ -217,6 +220,7 @@ describe("runtime shutdown order", () => {
       "drain project identities",
     ];
     const owned = [
+      "stop worktree setup",
       "close attachments",
       "dispose terminals",
       "dispose provider maintenance",

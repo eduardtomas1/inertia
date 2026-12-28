@@ -20,6 +20,7 @@ import { CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION } from "./migrations/conversa
 import { PULL_REQUEST_FOLLOWS_SCHEMA_VERSION } from "./migrations/pull-request-follows";
 import { REVIEW_TEAMS_SCHEMA_VERSION } from "./migrations/review-teams";
 import { WORKTREE_SETUP_SCHEMA_VERSION } from "./migrations/worktree-setup";
+import { WATCHER_LIVE_DELIVERY_SCHEMA_VERSION } from "./migrations/watcher-live-delivery";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "./migrations/project-profiles";
 
 export type DatabaseRequiredTables = readonly (
@@ -376,6 +377,7 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
     "setup_state",
     "setup_failure",
   ]],
+  [WATCHER_LIVE_DELIVERY_SCHEMA_VERSION, "watcher_links", ["steer_during_turn"]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [

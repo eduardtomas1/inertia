@@ -1,5 +1,7 @@
 import type { DatabaseMigrationDefinition } from "./catalog";
 
+export const WATCHER_LIVE_DELIVERY_SCHEMA_VERSION = 144;
+
 export const watcherLiveDeliveryMigration: DatabaseMigrationDefinition = {
   name: "PersistWatcherLiveDelivery",
   up: `

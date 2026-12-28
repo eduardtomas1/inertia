@@ -625,6 +625,31 @@ test.describe("watcher on the fake Codex route", () => {
     expect(app.rendererErrors).toEqual([]);
   });
 
+  test("keeps the focused menu item visible in a short, zoomed window", async () => {
+    const page = app.page;
+    const zoom = (factor: number) => app.electronApp.evaluate(({ BrowserWindow }, value) => {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.setZoomFactor(value);
+    }, factor);
+    await app.resizeWindow(1440, 600);
+    try {
+      await zoom(1.25);
+      await dock().getByRole("button", { name: "More watcher actions" }).click();
+      const menu = page.getByRole("menu", { name: "More watcher actions" });
+      const items = menu.getByRole("menuitem");
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press("End");
+      await expect(items.last()).toBeFocused();
+      await expect(items.last()).toBeInViewport({ ratio: 0.99 });
+      await page.keyboard.press("Home");
+      await expect(items.first()).toBeFocused();
+      await expect(items.first()).toBeInViewport({ ratio: 0.99 });
+      await page.keyboard.press("Escape");
+    } finally {
+      await zoom(1);
+      await app.resizeWindow(1440, 900);
+    }
+  });
+
   test("opens as a sheet between the chat and an open right panel", async ({ browserName: _browserName }, info) => {
     test.slow();
     const page = app.page;

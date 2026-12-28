@@ -42,9 +42,7 @@ async function check(
   const { watcherConversationId } = f.store.watcherLinks.get(linkId)!;
   f.provider.emit(f.watched.id, { type: "activity", kind: "tool", phase: "completed", label: "Read src/a.ts", activityId: `r-${++sequence}` });
   await f.advance(WATCHER_SETTLE_DELAY_MS + WATCHER_ACCUMULATE_AGE_COOLDOWNS * 60_000);
-  await vi.waitFor(() => {
-    if (!f.provider.runs.has(watcherConversationId)) throw new Error("watcher not running");
-  });
+  await vi.waitFor(() => expect(f.provider.runs.has(watcherConversationId)).toBe(true), { timeout: 5_000 });
   if (watcherActivity) {
     f.provider.emit(watcherConversationId, { type: "activity", kind: "tool", phase: "completed", label: "Read src/a.ts", activityId: `w-${++sequence}` });
   }

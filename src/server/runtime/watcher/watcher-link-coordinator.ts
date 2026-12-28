@@ -104,7 +104,7 @@ interface WatcherLinkCoordinatorDependencies {
   route(selection: ModelSelection): Promise<WatcherRouteReadiness>;
   scheduler: Pick<
     WatcherWakeScheduler,
-    "track" | "requestWake" | "pause" | "resume" | "forget" | "onWatchedTurnSettled"
+    "track" | "requestWake" | "pause" | "resume" | "forget" | "onWatchedTurnSettled" | "pendingEvents"
   >;
   forgetLink(linkId: string): void;
   index: WatcherLinkIndex;
@@ -407,7 +407,8 @@ export class WatcherLinkCoordinator {
     const { store } = this.#deps;
     for (const link of store.watcherLinks.active()) {
       this.#deps.index.track(link);
-      if (store.watcherLinks.notePendingEvents(link.id, 0, this.#deps.now())) this.publish(link.id);
+      const pending = this.#deps.scheduler.pendingEvents(link.id);
+      if (store.watcherLinks.notePendingEvents(link.id, pending, this.#deps.now())) this.publish(link.id);
       const watchedId = link.watchedConversationId;
       const running = watchedId !== null && this.#deps.turns.isActive(watchedId);
       this.#deps.scheduler.track(link.id, { watchedTurnId: link.cursor.turnId, watchedRunning: running });

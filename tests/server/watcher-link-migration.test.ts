@@ -272,7 +272,7 @@ describe("watcher link migration", () => {
     }
   });
 
-  it("upgrades a published database through schema 100 to schema 101 and keeps an existing link read-only", async () => {
+  it.each(["manual", "auto"])("keeps a schema 100 link read-only and preserves its %s delivery setting on upgrade", async (delivery) => {
     const before = await schema98Database();
     const projectId = "77777777-0000-4000-8000-000000000001";
     const watchedId = "77777777-0000-4000-8000-000000000002";
@@ -292,9 +292,9 @@ describe("watcher link migration", () => {
       seeded.prepare(`
         INSERT INTO watcher_links (
           id, watcher_conversation_id, watched_conversation_id, project_id, preset, sharing_json, budgets_json,
-          status, wake_allowance, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, 'reviewer', ?, ?, 'watching', 30, ?, ?)
-      `).run(note.linkId, watcherId, watchedId, projectId, JSON.stringify(DEFAULT_WATCHER_SHARING), JSON.stringify(DEFAULT_WATCHER_BUDGETS), at, at);
+          status, wake_allowance, delivery, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 'reviewer', ?, ?, 'watching', 30, ?, ?, ?)
+      `).run(note.linkId, watcherId, watchedId, projectId, JSON.stringify(DEFAULT_WATCHER_SHARING), JSON.stringify(DEFAULT_WATCHER_BUDGETS), delivery, at, at);
       expect((seeded.pragma("table_info(watcher_links)") as { name: string }[]).some(({ name }) => name === "read_only")).toBe(false);
       expect((seeded.prepare("SELECT MAX(version) AS version FROM schema_migrations").get() as { version: number }).version).toBe(100);
     } finally {
@@ -302,7 +302,7 @@ describe("watcher link migration", () => {
     }
     const store = new RuntimeStore(before.databasePath, before.workspacePath, { recoverInterruptedRuns: false });
     try {
-      expect(store.watcherLinks.get(note.linkId)).toMatchObject({ readOnly: true, status: "watching" });
+      expect(store.watcherLinks.get(note.linkId)).toMatchObject({ readOnly: true, status: "watching", delivery });
       expect(store.watcherLinks.policyForConversation(watcherId)).toEqual({ linkId: note.linkId, status: "watching", readOnly: true });
     } finally {
       store.close();
@@ -315,7 +315,8 @@ describe("watcher link migration", () => {
       const column = (migrated.pragma("table_info(watcher_links)") as { name: string; type: string; notnull: number; dflt_value: string | null }[])
         .find(({ name }) => name === "read_only");
       expect(column).toMatchObject({ type: "INTEGER", notnull: 1, dflt_value: "1" });
-      expect(migrated.prepare("SELECT read_only FROM watcher_links WHERE id = ?").get(note.linkId)).toEqual({ read_only: 1 });
+      expect(migrated.prepare("SELECT read_only, steer_during_turn FROM watcher_links WHERE id = ?").get(note.linkId))
+        .toEqual({ read_only: 1, steer_during_turn: 0 });
       const setAccess = migrated.prepare("UPDATE watcher_links SET read_only = ? WHERE id = ?");
       expect(() => setAccess.run(0, note.linkId)).not.toThrow();
       expect(() => setAccess.run(2, note.linkId)).toThrow(/CHECK constraint failed/u);

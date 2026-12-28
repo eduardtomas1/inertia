@@ -16,7 +16,7 @@ import type { ReadOnlyWatcherViolation } from "../turns/turn-controller-types";
 import { publicRuntimeError } from "../../runtime-errors";
 import { isHeld } from "../update-hold";
 import type { WatcherCheckoutGuard, WatcherGuardOutcome, WatcherGuardWindow } from "./watcher-checkout-guard";
-import { WATCHER_PROVIDER_NAMES, type WatcherDeliveryService } from "./watcher-delivery";
+import { WATCHER_PROVIDER_NAMES, watcherCanAutoDeliver, type WatcherDeliveryService } from "./watcher-delivery";
 import { conversationOrNull } from "./watcher-link-coordinator";
 import { buildWatcherDigest, type WatcherDigest, type WatcherOpenReply } from "./watcher-digest";
 import { watcherInstruction } from "./watcher-instructions";
@@ -239,7 +239,7 @@ export class WatcherWakeRunner {
       const consumesAllowance = trigger !== "manual" && trigger !== "initial" && remaining > 0;
       const spare = staleTurn ? 0 : remaining - (consumesAllowance ? 1 : 0);
       const { finalPage, requestPage, lastPage } = this.#pages(linkId, finalTurnId, request, context.continued, spare);
-      const digestTurnId = finalTurnId ?? cursor.turnId;
+      const digestTurnId = target ?? cursor.turnId;
       const reviewed = review && cursor.turnId !== null ? store.watcherLinks.digest.turn(watched.id, cursor.turnId) : null;
       const reviewsEndedTurn = reviewed !== null && isAgentTurnTerminalStatus(reviewed.status);
       const changesTurnId = finalTurnId ?? (reviewsEndedTurn ? cursor.turnId : null);
@@ -614,21 +614,12 @@ export class WatcherWakeRunner {
     const { store } = this.#deps;
     const delivery = this.#deps.delivery?.();
     const link = store.watcherLinks.get(linkId);
-    if (!delivery || !link || link.delivery === "manual" || link.status === "detached") return;
-    if (link.status === "paused" && link.pauseReason !== "wake-budget") return;
-    const turn = watchedTurnId === null ? null : this.#reviewedTurn(watchedTurnId);
+    if (!delivery || !watcherCanAutoDeliver(link) || !watchedTurnId || !link.watchedConversationId) return;
+    const turn = store.watcherLinks.digest.turn(link.watchedConversationId, watchedTurnId);
     if (!turn || (isAgentTurnTerminalStatus(turn.status) && turn.status !== "completed")) return;
     if (store.watcherLinks.digest.watcherNoteOrigin(turn.userMessageId) !== null) return;
     const mode = link.delivery === "live" ? "steer" : "queue";
     void delivery.deliver(linkId, wakeId, mode, this.#deps.id(), true).catch(() => undefined);
-  }
-
-  #reviewedTurn(turnId: string): AgentTurn | null {
-    try {
-      return this.#deps.store.agentTurn(turnId);
-    } catch {
-      return null;
-    }
   }
 
   #advance(linkId: string, running: RunningWake, now: string): boolean {

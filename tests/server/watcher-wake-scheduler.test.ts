@@ -109,6 +109,46 @@ const plan: RuntimeMutationEvent = {
 };
 
 describe("watcher wake scheduler", () => {
+  it("uses the current live setting for a completed command already waiting for a batch", () => {
+    const { scheduler, timers, wakes } = harness();
+    scheduler.track(LINK, { watchedTurnId: "turn-1", watchedRunning: true });
+    scheduler.observe(LINK, settled("command"));
+    timers.advance(5_000);
+    expect(wakes).toEqual([]);
+    scheduler.track(LINK, { live: DEFAULT_WATCHER_SHARING });
+    timers.advance(0);
+    expect(wakes).toHaveLength(1);
+    scheduler.wakeFinished(LINK);
+    scheduler.track(LINK, { live: null });
+    scheduler.observe(LINK, settled("tool"));
+    scheduler.track(LINK, { live: DEFAULT_WATCHER_SHARING });
+    timers.advance(COOLDOWN_MS - 1);
+    expect(wakes).toHaveLength(1);
+    timers.advance(1);
+    expect(wakes).toHaveLength(2);
+  });
+
+  it("does not count a delivery setting change as main chat activity", () => {
+    const { scheduler, timers, quiet } = harness();
+    scheduler.track(LINK, { watchedTurnId: "turn-1", watchedRunning: true });
+    timers.advance(WATCHER_QUIET_AFTER_MS - WATCHER_STALL_TICK_MS);
+    scheduler.track(LINK, { live: DEFAULT_WATCHER_SHARING });
+    timers.advance(WATCHER_STALL_TICK_MS);
+    expect(quiet).toHaveLength(1);
+  });
+
+  it("finishes a paged review at the final cursor when the turn ends during its first page", () => {
+    const { scheduler, timers, wakes } = harness();
+    scheduler.track(LINK, { watchedTurnId: "turn-1", watchedRunning: true });
+    scheduler.requestWake(LINK, "initial");
+    timers.advance(0);
+    scheduler.onWatchedTurnSettled(LINK, "turn-1");
+    scheduler.continueWake(LINK, null, "initial", "turn-1");
+    scheduler.wakeFinished(LINK);
+    timers.advance(WATCHER_SETTLE_DELAY_MS);
+    expect(wakes.map(({ trigger }) => trigger)).toEqual(["initial", "turn-end"]);
+  });
+
   it("coalesces shared replies in live mode, keeps the cooldown and checks the next turn independently", () => {
     const { scheduler, timers, wakes } = harness();
     scheduler.track(LINK, { live: DEFAULT_WATCHER_SHARING });
@@ -742,6 +782,19 @@ describe("watcher wake scheduler", () => {
     expect(wakes.at(-1)).toMatchObject({ trigger: "initial", context: { watchedTurnId: "turn-1" } });
   });
 
+  it("preserves an explicit review when Check now arrives during its first route attempt", async () => {
+    const { scheduler, timers, wakes } = harness({
+      attempt: () => wakes.length === 1 ? Promise.resolve("transient") : "started",
+    });
+    scheduler.track(LINK, { watchedTurnId: "turn-1" });
+    scheduler.requestWake(LINK, "initial");
+    timers.advance(0);
+    scheduler.requestWake(LINK, "manual");
+    await Promise.resolve();
+    timers.advance(WATCHER_RETRY_BASE_MS);
+    expect(wakes.map(({ trigger }) => trigger)).toEqual(["initial", "initial"]);
+  });
+
   it("holds an already-paused check without spinning until the scheduler is resumed", () => {
     const { scheduler, timers, wakes } = harness({ attempt: () => wakes.length === 1 ? "paused" : "started" });
     scheduler.requestWake(LINK, "initial");
@@ -785,6 +838,10 @@ describe("watcher wake scheduler", () => {
     timers.advance(WATCHER_SETTLE_DELAY_MS);
     timers.advance(WATCHER_RETRY_BASE_MS);
     expect(changes).toEqual([0, 2, 0]);
+    scheduler.track(LINK, { watchedTurnId: "turn-1", live: DEFAULT_WATCHER_SHARING });
+    scheduler.observe(LINK, settled());
+    scheduler.observe(LINK, started("turn-2"));
+    expect(changes).toEqual([0, 2, 0, 0]);
   });
 
   it("drops events a skipped wake covered without cooling down", () => {

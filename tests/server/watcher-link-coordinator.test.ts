@@ -603,6 +603,24 @@ describe("watcher link coordinator", () => {
     }
   });
 
+  it("keeps live events that arrive between startup and reconciliation", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      const runtime = f.restartRuntime();
+      await f.startWatchedTurn();
+      f.provider.emit(f.watched.id, { type: "activity", kind: "tool", phase: "completed", label: "Read a.ts", activityId: `a-${++sequence}` });
+      await f.advance(WATCHER_PENDING_PUBLISH_MS);
+      expect(f.linkView(link.id).counters.eventsPending).toBe(1);
+      runtime.resume();
+      expect(f.linkView(link.id).counters.eventsPending).toBe(1);
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+    } finally {
+      await f.close();
+    }
+  });
+
   it("clears a stored waiting count on restart, since the new scheduler starts with none", async () => {
     const f = await createWatcherFixture();
     try {

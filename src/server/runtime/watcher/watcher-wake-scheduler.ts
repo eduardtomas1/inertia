@@ -120,6 +120,13 @@ function emptyWork(): PendingWork {
   return { pending: 0, firstPendingAt: null, trigger: null, immediate: false, continuation: false };
 }
 
+function mergeRequest(earlier: WakeRequest | null, later: WakeRequest | null): WakeRequest | null {
+  if (earlier?.trigger === "initial" && !earlier.continued && later?.trigger === "manual" && earlier.turnId === later.turnId) {
+    return earlier;
+  }
+  return later ?? earlier;
+}
+
 function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
   return typeof (value as { then?: unknown } | null)?.then === "function";
 }
@@ -150,8 +157,11 @@ export class WatcherWakeScheduler {
     if (!state) return;
     if (options.watchedTurnId !== undefined) state.watchedTurnId = options.watchedTurnId;
     if (options.watchedRunning !== undefined) state.watchedRunning = options.watchedRunning;
-    if (options.live !== undefined) state.live = options.live;
-    state.lastOutputAt = options.lastOutputAt ?? this.#deps.clock();
+    if (options.live !== undefined) {
+      state.live = options.live;
+      if (state.work.pending) this.#schedule(linkId, state);
+    }
+    if (options.lastOutputAt !== undefined) state.lastOutputAt = options.lastOutputAt;
     if (state.watchedRunning) this.#startStall(linkId, state);
     else this.#stopStall(state);
   }
@@ -167,7 +177,11 @@ export class WatcherWakeScheduler {
     let accumulating = false;
     if (event.type === "agent.started") {
       if (event.turnId !== state.watchedTurnId) {
-        if (state.watchedTurnId !== null) state.work = emptyWork();
+        if (state.watchedTurnId !== null) {
+          const pending = state.work.pending;
+          state.work = emptyWork();
+          if (state.live && pending) this.#deps.onPendingChanged?.(linkId);
+        }
         state.watchedTurnId = event.turnId;
         state.turnStartedAt = now;
         state.budgetNotified = false;
@@ -178,14 +192,14 @@ export class WatcherWakeScheduler {
       const { activity } = event;
       if (activity.status !== "running" && WATCHER_EVENT_KINDS.has(activity.kind)) {
         trigger = activity.kind === "error" || activity.status === "failed" ? "error" : "activity";
-        accumulating = !state.live?.activities && trigger === "activity" && ACCUMULATING_KINDS.has(activity.kind);
+        accumulating = trigger === "activity" && ACCUMULATING_KINDS.has(activity.kind);
       }
     } else if (event.type === "agent.plan.updated") {
       trigger = "plan";
     } else if (state.live?.partialReplies && state.watchedRunning && !state.work.immediate) {
       const reply = event.type === "agent.text" ? event
         : event.type === "agent.text.replaced" || event.type === "agent.commentary.persisted" ? event.message : null;
-      if (reply && reply.turnId === state.watchedTurnId && ("text" in reply ? reply.text : reply.content).trim()) {
+      if (reply && reply.turnId === state.watchedTurnId && /\S/u.test("text" in reply ? reply.text : reply.content)) {
         trigger = "activity";
       }
     }
@@ -219,9 +233,7 @@ export class WatcherWakeScheduler {
   requestWake(linkId: string, trigger: RequestTrigger): void {
     const state = this.#state(linkId);
     if (!state) return;
-    if (trigger !== "manual" || state.request?.trigger !== "initial" || state.request.continued || state.request.turnId !== state.watchedTurnId) {
-      state.request = { trigger, turnId: state.watchedTurnId, continued: false };
-    }
+    state.request = mergeRequest(state.request, { trigger, turnId: state.watchedTurnId, continued: false });
     state.retryAt = null;
     this.#schedule(linkId, state);
   }
@@ -359,7 +371,7 @@ export class WatcherWakeScheduler {
     if (!waiting && !work.continuation) return null;
     const cooldownEnd = this.#cooldownEnd(linkId, state);
     const settledAt = waiting && work.firstPendingAt !== null ? work.firstPendingAt + this.#settleDelayMs : 0;
-    const gatheredAt = !waiting || work.firstPendingAt === null || work.immediate || work.continuation
+    const gatheredAt = !waiting || work.firstPendingAt === null || work.immediate || work.continuation || state.live?.activities
       || work.pending >= WATCHER_ACCUMULATE_MIN
       ? 0
       : work.firstPendingAt + WATCHER_ACCUMULATE_AGE_COOLDOWNS * this.#cooldown(linkId);
@@ -412,7 +424,8 @@ export class WatcherWakeScheduler {
     const work = turnId === state.watchedTurnId ? state.work : emptyWork();
     const request = kind === "request" || state.request?.turnId === turnId ? state.request : null;
     const consumed: Consumed = { turnId, final, work, request };
-    const trigger: WatcherWakeTrigger = final && request?.trigger !== "initial" ? "turn-end" : request?.trigger ?? work.trigger ?? "activity";
+    const newReview = request?.trigger === "initial" && !request.continued;
+    const trigger: WatcherWakeTrigger = final && !newReview ? "turn-end" : request?.trigger ?? work.trigger ?? "activity";
     const context: WatcherWakeContext = {
       final: final !== null,
       watchedTurnId: turnId,
@@ -463,7 +476,7 @@ export class WatcherWakeScheduler {
     const retry = attempt === "transient" || attempt === "paused";
     if (attempt === "paused" && (!state.paused || consumed.final)) state.paused = { finalPass: false };
     if (retry) this.#restoreFinal(state, consumed.final);
-    if (retry || consumed.final) state.request ??= consumed.request;
+    if (retry || consumed.final) state.request = mergeRequest(consumed.request, state.request);
     if (retry && consumed.turnId === state.watchedTurnId) {
       const { work } = state;
       const previous = consumed.work;

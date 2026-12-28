@@ -101,6 +101,11 @@ export function WatcherMenu({
       role="menu"
       aria-label={label}
       style={floating ? position ?? { position: "fixed", top: 0, left: 0, visibility: "hidden" } : undefined}
+      onFocus={(event) => {
+        if (event.currentTarget.scrollHeight > event.currentTarget.clientHeight) {
+          event.target.scrollIntoView?.({ block: "nearest" });
+        }
+      }}
       onKeyDown={(event) => {
         if (event.key === "Tab") {
           if (floating) {

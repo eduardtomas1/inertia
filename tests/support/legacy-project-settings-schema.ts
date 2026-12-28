@@ -52,6 +52,7 @@ export function removeSubagentLineageFromFixture(database: Database.Database): v
     DROP INDEX IF EXISTS conversations_group_idx;
   `);
   for (const [table, column] of [
+    ["watcher_links", "steer_during_turn"],
     ["projects", "worktree_setup_json"],
     ["conversation_worktree_ownership", "setup_failure"],
     ["conversation_worktree_ownership", "setup_state"],

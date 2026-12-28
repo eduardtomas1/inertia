@@ -578,8 +578,11 @@ export class WatcherLinkRepository {
 
   hasNewerDelivery(linkId: string, sequence: number, requestedAt: string): boolean {
     return cachedStatement(this.database, `
-      SELECT 1 FROM watcher_wakes
-      WHERE link_id = ? AND sequence > ? AND delivery_state IN ('sent', 'queued') AND delivered_at > ?
+      SELECT 1 FROM watcher_wakes AS wake
+      LEFT JOIN queued_messages AS item ON item.id = wake.queued_message_id AND item.id = wake.delivery_id
+      WHERE wake.link_id = ? AND wake.sequence > ? AND wake.delivery_state IN ('sent', 'queued')
+        AND NOT (wake.delivery_automatic = 1 AND wake.delivery_mode = 'steer')
+        AND COALESCE(item.created_at, wake.delivered_at) > ?
       LIMIT 1
     `).get(linkId, sequence, requestedAt) !== undefined;
   }

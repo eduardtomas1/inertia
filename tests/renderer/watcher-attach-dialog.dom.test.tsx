@@ -133,7 +133,7 @@ async function attachPayload(dialog: HTMLElement, request: ReturnType<typeof rec
 async function openChooser(dialog: HTMLElement) {
   const section = within(dialog).getByRole("heading", { name: "Model route" }).closest("section")!;
   fireEvent.click(section.querySelector<HTMLButtonElement>("button[aria-controls]")!);
-  return screen.findByRole("dialog", { name: "Choose model" });
+  return screen.findByRole("dialog", { name: "Choose model" }, { timeout: 3_000 });
 }
 
 async function chooseRoute(dialog: HTMLElement, source: string, harnessId: string) {

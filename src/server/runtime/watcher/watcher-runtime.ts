@@ -220,6 +220,7 @@ export function createWatcherRuntime(dependencies: WatcherRuntimeDependencies): 
         wakeScheduler.deferWhile(linkId, () => turns.isActive(link.watcherConversationId));
       },
       requestWake: (linkId, trigger) => wakeScheduler.requestWake(linkId, trigger),
+      pendingEvents: (linkId) => wakeScheduler.pendingEvents(linkId),
       pause: (linkId, options) => wakeScheduler.pause(linkId, options),
       resume: (linkId) => {
         runner.resumed(linkId);
@@ -290,7 +291,10 @@ export function createWatcherRuntime(dependencies: WatcherRuntimeDependencies): 
   for (const link of store.watcherLinks.active()) {
     index.track(link);
     if (link.status === "paused") wakeScheduler.pause(link.id, { finalPass: link.pauseReason === "wake-budget" });
-    if (link.delivery === "live") wakeScheduler.track(link.id, { live: link.sharing });
+    if (link.delivery === "live") {
+      wakeScheduler.track(link.id, { live: link.sharing, watchedTurnId: link.cursor.turnId });
+      wakeScheduler.deferWhile(link.id, () => turns.isActive(link.watcherConversationId));
+    }
     if (link.quietSince !== null) quietLinks.add(link.id);
   }
 

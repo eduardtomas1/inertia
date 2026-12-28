@@ -895,6 +895,7 @@ describe("watcher wake runner", () => {
         const expected = queued ? { mode: "queue", state: "queued", automatic: true }
           : scenario === "unconfirmed" ? { mode: "steer", state: "failed", automatic: true } : null;
         await vi.waitFor(() => expect(feed(f, link.id)[0]).toMatchObject({ outcome: "finding", delivery: expected }));
+        if (scenario === "unsupported") expect(feed(f, link.id)[0]?.delivery?.detail).toBeNull();
         expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(queued ? 1 : 0);
         expect(f.provider.steerCalls).toHaveLength(scenario === "refused" ? 1 : 0);
       } finally {

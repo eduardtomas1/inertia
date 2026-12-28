@@ -354,6 +354,7 @@ export class WatcherDeliveryService {
     if (link.status === "detached" || link.watchedConversationId === null) {
       throw new RuntimeRequestError("This watcher no longer watches a chat.");
     }
+    if (automatic && !watcherCanAutoDeliver(link)) throw new RuntimeRequestError("The watcher stopped automatic delivery.");
     if (automatic && wake.resolvedBySequence !== null) throw new RuntimeRequestError("This finding was resolved.");
     if (wake.watchedTurnId !== null && this.#deps.store.orchestration.history.rolledBack(wake.watchedTurnId)) {
       throw new RuntimeRequestError("The reviewed turn was rolled back.");
@@ -390,7 +391,7 @@ export class WatcherDeliveryService {
         return await this.#queue(linkId, wakeId, watchedId, note, attribution("queue"), deliveryId, "queue");
       }
       if (running && !supportsActiveParentFollowUp(activeHarnessId)) {
-        if (automatic) return await this.#queue(linkId, wakeId, watchedId, note, attribution("queue"), deliveryId, "refused");
+        if (automatic) return await this.#queue(linkId, wakeId, watchedId, note, attribution("queue"), deliveryId, "queue");
         throw new RuntimeRequestError("Steer now is not available for this agent. Send the note to queue it instead.");
       }
       if (!running) return await this.#queue(linkId, wakeId, watchedId, note, attribution("queue"), deliveryId, "steer-idle");

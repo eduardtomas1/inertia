@@ -99,7 +99,7 @@ Choose how to send findings when you add a watcher. For an existing watcher, ope
 - **After turn** queues the latest finding for the main chat. When the chat is idle and the queue is empty, the finding starts the next turn. Watchers that already sent findings automatically keep this behavior. Choose **Send after turn** in the menu.
 - **Live** sends feedback into the turn being reviewed while the main agent is working. Choose **Send live feedback** in the menu. A delivered note appears in the main chat as **From watcher**. Its card says **automatically · into the running turn**.
 
-The main chat's agent determines when it can receive a note. Codex, Claude Code, OpenCode, Pi and Cursor SDK can take notes during a running turn. Cursor ACP, Kimi Code, Grok and Antigravity can still use live checks. Their findings appear in the dock right away. The latest one waits in the main chat's queue until the turn ends.
+The main chat's agent determines when it can receive a note. Codex, Claude Code, OpenCode, Pi and Cursor SDK can take notes during a running turn. Cursor ACP, Kimi Code, Grok and Antigravity can still use live checks. The dock says **Live · sends after turn** and shows findings right away. The latest one waits in the main chat's queue until the turn ends.
 
 Inertia also queues a note if the main agent is waiting for input, declines it or has moved to another turn. If delivery is uncertain, Inertia shows a failed receipt and leaves the decision to retry with you. It avoids automatically repeating the same unresolved finding in the same turn.
 

@@ -182,7 +182,7 @@ describe("watcher bar", () => {
       providerId: "grok", modelSelection: providerNativeModelSelection({ providerId: "grok" }),
     });
     render(bar(link({ delivery: "live" }), undefined, undefined, { watched }));
-    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live checks · sends after turn");
+    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live · sends after turn");
   });
 
   it("describes the active agent while it waits for input after a model switch", () => {
@@ -191,7 +191,7 @@ describe("watcher bar", () => {
       status: "needs-input", latestTurn: { ...running.latestTurn!, harnessId: "grok-acp" },
     });
     render(bar(link({ delivery: "live" }), undefined, undefined, { watched }));
-    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live checks · sends after turn");
+    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live · sends after turn");
   });
 
   it.each([

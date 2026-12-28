@@ -79,7 +79,7 @@ function stateText(link: WatcherLinkView, live: string | null, watched: Conversa
   if (link.status === "waking") return live ?? "Checking…";
   if (link.status === "paused") return "Paused";
   if (link.delivery === "live") {
-    return watched && !watcherSupportsLiveFeedback(watched) ? "Live checks · sends after turn" : "Live feedback";
+    return watched && !watcherSupportsLiveFeedback(watched) ? "Live · sends after turn" : "Live feedback";
   }
   return link.delivery === "auto" ? "Sends after turn" : "Watching";
 }

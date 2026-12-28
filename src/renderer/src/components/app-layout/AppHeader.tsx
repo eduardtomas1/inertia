@@ -109,6 +109,7 @@ export function AppHeader({
       conversation={headerConversation}
       isServerConversation={isServerConversation}
       details={scene.chatDetails}
+      followedPullRequest={scene.chat.followedPullRequest}
       usage={tools?.usage.usage ?? null}
       onOpenUsage={() => scenePanel.openSurface("usage")}
       contextCompaction={tools?.contextCompaction}

@@ -31,6 +31,13 @@ export function useConversationCommands({ run, snapshot, confirmDestructiveActio
       send({ type: "conversation.archive", payload: { conversationId: id } }),
     onSettleConversation: ({ id }: Conversation) =>
       send({ type: "conversation.settle", payload: { conversationId: id } }),
+    onDismissPullRequestAlert: ({ id, projectId, pullRequestFollow }: Conversation) => {
+      if (!pullRequestFollow?.alertId) return;
+      send({
+        type: "git.pr.follow",
+        payload: { action: "acknowledge", projectId, conversationId: id, linkId: pullRequestFollow.linkId, alertId: pullRequestFollow.alertId },
+      });
+    },
     onRestoreConversation: ({ id }: Conversation) =>
       send({ type: "conversation.unsettle", payload: { conversationId: id } }),
     onDeleteConversation: (conversation: Conversation) => {

@@ -15,8 +15,8 @@ function raisedByWatcher(parent: SidebarThreadView, watcher: SidebarThreadView):
   if (!needsYou(watcher) || mostUrgentSignal([parent, watcher]) === workSignal(parent)) return parent;
   const cached = raisedViews.get(parent);
   if (cached?.watcher === watcher) return cached.view;
-  const { status, needsAttention, unread } = watcher;
-  const view = { ...parent, status, needsAttention, unread, hidden: false };
+  const { status, needsAttention, unread, pullRequestAlert } = watcher;
+  const view = { ...parent, status, needsAttention, unread, hidden: false, ...(pullRequestAlert ? { pullRequestAlert } : {}) };
   raisedViews.set(parent, { watcher, view });
   return view;
 }

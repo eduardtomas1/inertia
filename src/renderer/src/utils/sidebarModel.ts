@@ -10,12 +10,15 @@ import { EN_COLLATOR, compareIsoTextDesc as compareTextDesc } from "./fastCompar
 export type SidebarThreadStatus = "working" | "waiting" | "approval" | "input" | "failed" | "limited" | "completed" | "idle";
 type SidebarConversation = Conversation & {
   latestTurn?: Pick<ConversationLatestTurnSummary, "status" | "usageLimited"> | null;
+  pendingApproval?: boolean;
+  pendingInput?: boolean;
 };
 
 export interface SidebarThreadView {
   conversation: Conversation;
   run: WorkspaceRun | null;
   status: SidebarThreadStatus;
+  pullRequestAlert?: boolean;
   needsAttention: boolean;
   unread: boolean;
   hidden: boolean;
@@ -24,7 +27,7 @@ export interface SidebarThreadView {
 
 export type SidebarWorkSectionId = "needs-you" | "idle" | "working" | "snoozed" | "done";
 
-export type WorkSignal = "approval" | "input" | "failed" | "limited" | "working" | "waiting" | "unread";
+export type WorkSignal = "approval" | "input" | "pull-request" | "failed" | "limited" | "working" | "waiting" | "unread";
 
 export function hasUnreadCompletion(conversation: Conversation, activeConversationId: string | null): boolean {
   if (!conversation.completedAt || conversation.id === activeConversationId) return false;
@@ -38,8 +41,10 @@ function sidebarThreadViewForRun(
   run: WorkspaceRun | null,
 ): SidebarThreadView {
   const runAttention = run ? workspaceRunAttentionView(run) : null;
-  const reported: SidebarThreadStatus = run?.status === "waiting"
-    ? conversation.attentionKind === "approval" ? "approval" : "input"
+  const pullRequestAlert = Boolean(conversation.pullRequestFollow?.alertId);
+  const requestPending = pullRequestAlert && (conversation.pendingApproval || conversation.pendingInput || conversation.status === "needs-input");
+  const reported: SidebarThreadStatus = run?.status === "waiting" || requestPending
+    ? conversation.attentionKind === "approval" || conversation.pendingApproval ? "approval" : "input"
     : run?.status === "running"
       ? "working"
       : run?.status === "failed"
@@ -66,10 +71,11 @@ function sidebarThreadViewForRun(
     conversation,
     run,
     status,
-    needsAttention: runAttention?.needsAttention
-      ?? (status === "approval" || status === "input" || status === "failed" || status === "limited"),
+    ...(pullRequestAlert ? { pullRequestAlert } : {}),
+    needsAttention: pullRequestAlert || (runAttention?.needsAttention
+      ?? (status === "approval" || status === "input" || status === "failed" || status === "limited")),
     unread: Boolean(conversation.markedUnreadAt) || (runAttention?.unread ?? hasUnreadCompletion(conversation, activeConversationId)),
-    hidden: runAttention?.bucket === "hidden",
+    hidden: !pullRequestAlert && runAttention?.bucket === "hidden",
     settled: conversation.settledAt !== null,
   };
 }
@@ -141,13 +147,15 @@ const statusPriority: Record<SidebarThreadStatus, number> = {
 };
 
 export const SIGNAL_URGENCY: readonly WorkSignal[] = [
-  "approval", "input", "failed", "limited", "unread", "working", "waiting",
+  "approval", "input", "pull-request", "failed", "limited", "unread", "working", "waiting",
 ];
 
-export function workSignal(
-  { needsAttention, status, unread }: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">,
-): WorkSignal | null {
-  if (status === "approval" || status === "input" || status === "working" || status === "waiting") return status;
+type SignalView = Pick<SidebarThreadView, "needsAttention" | "status" | "unread" | "pullRequestAlert">;
+
+export function workSignal({ needsAttention, status, unread, pullRequestAlert }: SignalView): WorkSignal | null {
+  if (status === "approval" || status === "input") return status;
+  if (pullRequestAlert) return "pull-request";
+  if (status === "working" || status === "waiting") return status;
   if (needsAttention && (status === "failed" || status === "limited")) return status;
   return unread ? "unread" : null;
 }
@@ -169,14 +177,16 @@ export function asksYou({ status }: Pick<SidebarThreadView, "status">): boolean 
   return status === "approval" || status === "input";
 }
 
-export function needsYou(view: Pick<SidebarThreadView, "needsAttention" | "status" | "unread">): boolean {
+export function pullRequestAlertText({ pullRequestFollow: follow, settledAt }: Conversation): string | null {
+  return follow?.alertReason ? `${settledAt ? "Settled · " : ""}PR #${follow.number} · ${follow.alertReason}` : null;
+}
+
+export function needsYou(view: SignalView): boolean {
   const signal = workSignal(view);
   return signal !== null && !isWorkingSignal(signal);
 }
 
-export function mostUrgentSignal(
-  views: Iterable<Pick<SidebarThreadView, "needsAttention" | "status" | "unread">>,
-): WorkSignal | null {
+export function mostUrgentSignal(views: Iterable<SignalView>): WorkSignal | null {
   const shown = new Set<WorkSignal | null>();
   for (const view of views) shown.add(workSignal(view));
   return SIGNAL_URGENCY.find((signal) => shown.has(signal)) ?? null;

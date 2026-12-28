@@ -794,6 +794,9 @@ export function createWorkspaceSceneModel({
       delegation: chatProjection.delegation,
       conversations: connection.snapshot?.conversations,
       onDelegationCommand: actions.run,
+      followedPullRequest: persistedConversation?.pullRequestFollow && !draftConversation ? {
+        follow: persistedConversation.pullRequestFollow, conversationId: persistedConversation.id, projectId: persistedConversation.projectId, run: actions.run,
+      } : undefined,
       onOpenConversation: actions.openConversation,
       onConversationContextCommand: actions.runConversationContextCommand ?? actions.run,
       onForkCommand: savedChatRunner(actions.run, draftConversation, snapshotConversations),
@@ -999,6 +1002,7 @@ export function createWorkspaceSceneModel({
         projectRoot: conversation?.worktreePath ?? project.normalizedPath,
         projectId: project.id,
         conversationId: persistedConversation?.id,
+        pullRequestFollow: persistedConversation?.pullRequestFollow,
         busyAction,
         run: actions.run,
         onActionError: setActionError,

@@ -192,7 +192,7 @@ function workIndexItems(
           kind: "watcher",
           conversation: watcher.conversation,
           parentId: conversation.id,
-          asks: asksYou(watcher),
+          asks: asksYou(watcher) || Boolean(watcher.pullRequestAlert),
           position: threadPosition,
           sectionId: section.id,
           ...(member ? { member } : {}),

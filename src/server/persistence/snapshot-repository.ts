@@ -75,6 +75,7 @@ import { ProjectProfileRepository } from "./project-profile-repository";
 import { LibraryRepository } from "./library-repository";
 import { listedAgentTracesField } from "./listed-agent-traces";
 import { cachedStatement } from "./statement-cache";
+import { createFollowProjection, type PullRequestFollowRow } from "./pull-request-follow-repository";
 import { withLatestPlanDocument } from "./latest-plan-document";
 import { conversationAttachmentGallery } from "./conversation-attachment-gallery";
 import {
@@ -171,6 +172,7 @@ function ensureUnicodeLowerFunction(database: PersistenceContext["database"]): v
 }
 
 export class SnapshotRepository {
+  private readonly withPullRequestFollow = createFollowProjection();
   readonly promptPresets: PromptPresetRepository;
   readonly todos: TodoRepository;
   readonly customAgents: CustomAgentRepository;
@@ -354,7 +356,7 @@ export class SnapshotRepository {
     }[];
     if (rows.length === 0) return [];
     const referenced = new Set(rows.filter((row) => row.referenced).map(({ id }) => id));
-    return this.conversationShells("conversations.id IN (SELECT value FROM json_each(?))", [JSON.stringify(rows.map(({ id }) => id))])
+    return this.conversationShells("conversations.id IN (SELECT value FROM json_each(?))", [JSON.stringify(rows.map(({ id }) => id))], false)
       .flatMap((shell) => {
         const child = archivedDelegatedChildFromShell(shell);
         if (!child) return [];
@@ -384,7 +386,7 @@ export class SnapshotRepository {
       }));
   }
 
-  private conversationShells(where: string, parameters: readonly string[]): ConversationShell[] {
+  private conversationShells(where: string, parameters: readonly string[], includeFollows = true): ConversationShell[] {
     const latestTurns = new Map(
       (cachedStatement(this.context.database, `
         SELECT agent_turns.*, ${TURN_USAGE_LIMITED_SQL} AS usage_limited, ${TURN_FAILURE_KIND_SQL} AS failure_kind
@@ -400,11 +402,22 @@ export class SnapshotRepository {
       `).all(...parameters) as UsageLimitedTurnRow[])
         .map((row) => [row.conversation_id, latestTurnSummaryFromRow(row)] as const),
     );
+    const follows = includeFollows ? new Map(
+      (cachedStatement(this.context.database, `
+        SELECT f.* FROM pull_request_follows f
+        WHERE EXISTS (
+          SELECT 1 FROM conversations WHERE conversations.id = f.conversation_id AND (${where})
+        )
+      `).all(...parameters) as PullRequestFollowRow[]).map((row) => [row.conversation_id, row] as const),
+    ) : null;
     return (cachedStatement(this.context.database, `
       SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
       FROM conversations WHERE ${where} ORDER BY updated_at DESC, id ASC
-    `).all(...parameters) as ConversationShellRow[]).map((row) =>
-      conversationShellFromRow(row, latestTurns.get(row.id) ?? null));
+    `).all(...parameters) as ConversationShellRow[]).map((row) => {
+      const shell = conversationShellFromRow(row, latestTurns.get(row.id) ?? null);
+      const follow = follows?.get(row.id);
+      return follow ? this.withPullRequestFollow(shell, follow) : shell;
+    });
   }
 
   private conversationRow(conversationId: string): ConversationShellRow | undefined {
@@ -416,9 +429,10 @@ export class SnapshotRepository {
 
   conversationShell(conversationId: string): ConversationShell | null {
     const row = cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
-      FROM conversations WHERE id = ?
-    `).get(conversationId) as ConversationShellRow | undefined;
+      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history, f.*
+      FROM conversations LEFT JOIN pull_request_follows f ON f.conversation_id = conversations.id
+      WHERE conversations.id = ?
+    `).get(conversationId) as (ConversationShellRow & PullRequestFollowRow) | undefined;
     if (!row) return null;
     const latestTurn = cachedStatement(this.context.database, `
       SELECT agent_turns.*, ${TURN_USAGE_LIMITED_SQL} AS usage_limited, ${TURN_FAILURE_KIND_SQL} AS failure_kind FROM agent_turns
@@ -426,10 +440,10 @@ export class SnapshotRepository {
       ORDER BY requested_at DESC, id DESC
       LIMIT 1
     `).get(conversationId) as UsageLimitedTurnRow | undefined;
-    return conversationShellFromRow(
+    return this.withPullRequestFollow(conversationShellFromRow(
       row,
       latestTurn ? latestTurnSummaryFromRow(latestTurn) : null,
-    );
+    ), row);
   }
 
   conversationHistory(conversationId: string, request: ConversationHistoryRequest = {}): ConversationDetail | null {

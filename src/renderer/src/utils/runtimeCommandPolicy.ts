@@ -213,6 +213,7 @@ const RUNTIME_COMMAND_POLICIES = {
   "git.pr.open": gitMutation,
   "git.pr.prepare": gitRead,
   "git.pr.confidence": gitRead,
+  "git.pr.follow": { timeoutMs: GIT_READ_REQUEST_TIMEOUT_MS, timeoutDelivery: "ambiguous" },
   "git.log": gitRead,
   "git.commit.show": gitRead,
   "git.blame": gitRead,

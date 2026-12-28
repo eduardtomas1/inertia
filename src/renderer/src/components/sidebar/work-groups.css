@@ -67,6 +67,7 @@
 .work-group-cue[data-status="waiting"] { color: var(--text-muted); }
 .work-group-cue[data-status="approval"] { color: var(--status-approval); }
 .work-group-cue[data-status="input"] { color: var(--status-input); }
+.work-group-cue[data-status="pull-request"] { color: var(--warning); }
 .work-group-cue[data-status="failed"] { color: var(--status-failed); }
 .work-group-cue[data-status="limited"] { color: var(--warning); }
 .work-group-cue[data-status="unread"] { color: var(--text); }

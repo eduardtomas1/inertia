@@ -107,6 +107,7 @@ interface WatcherLinkCoordinatorDependencies {
     "track" | "requestWake" | "pause" | "resume" | "forget" | "onWatchedTurnSettled" | "pendingEvents"
   >;
   forgetLink(linkId: string): void;
+  withdrawAutomaticNotes(link: WatcherLinkRecord): void;
   index: WatcherLinkIndex;
   broadcast(event: RuntimeMutationEvent): void;
   broadcastSnapshot(): void;
@@ -268,6 +269,7 @@ export class WatcherLinkCoordinator {
       throw policyError(error);
     }
     if (!updated) throw new RuntimeRequestError("This watcher is no longer attached.");
+    if (patch.delivery === "manual") this.#deps.withdrawAutomaticNotes(updated);
     if (patch.delivery !== undefined || patch.sharing !== undefined) this.#deps.scheduler.track(linkId);
     return this.#detail(this.publish(linkId) ?? updated);
   }
@@ -280,6 +282,7 @@ export class WatcherLinkCoordinator {
     );
     if (!paused) throw new RuntimeRequestError("This watcher changed meanwhile. Try again.");
     this.#deps.scheduler.pause(linkId);
+    this.#deps.withdrawAutomaticNotes(paused);
     return this.#detail(this.publish(linkId) ?? paused);
   }
 
@@ -350,6 +353,7 @@ export class WatcherLinkCoordinator {
     const detached = store.watcherLinks.transition(linkId, ATTACHED, { status: "detached", reason: "user" }, this.#deps.now());
     if (!detached) throw new RuntimeRequestError("This watcher changed meanwhile. Try again.");
     this.#deps.scheduler.forget(linkId);
+    this.#deps.withdrawAutomaticNotes(link);
     this.#deps.forgetLink(linkId);
     this.#deps.index.untrack(linkId);
     this.#deps.broadcastSnapshot();
@@ -399,6 +403,7 @@ export class WatcherLinkCoordinator {
     const paused = this.#deps.store.watcherLinks.transition(link.id, ATTACHED, pause, this.#deps.now());
     if (!paused) return;
     this.#deps.scheduler.pause(link.id);
+    this.#deps.withdrawAutomaticNotes(paused);
     if (this.#deps.turns.isActive(link.watcherConversationId)) this.#deps.turns.cancel(link.watcherConversationId);
     this.publish(link.id);
   }

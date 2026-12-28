@@ -1123,7 +1123,7 @@ describe("watcher wake runner", () => {
     }
   });
 
-  it.each(["pause", "manual"])("withdraws a queued automatic finding when delivery stops (%s)", async (change) => {
+  it.each(["pause", "manual", "detach"])("withdraws a queued automatic finding when delivery stops (%s)", async (change) => {
     const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
     try {
       const link = await f.attach({ delivery: "live" });
@@ -1132,11 +1132,15 @@ describe("watcher wake runner", () => {
       await f.finishTurn(watcherId, "Check the empty line case.");
       expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
       if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
-      else await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
+      if (change === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
+      if (change === "detach") await f.command("watcher.detach", { linkId: link.id });
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe("failed");
+      if (change === "pause") await f.command("watcher.resume", { linkId: link.id });
+      if (change === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "live" });
       await f.finishTurn(f.watched.id, "Done.");
       expect(f.provider.runs.has(f.watched.id)).toBe(false);
       expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
-      expect(feed(f, link.id)[0]?.delivery?.state).toBe("failed");
     } finally {
       await f.close();
     }
@@ -1153,6 +1157,7 @@ describe("watcher wake runner", () => {
       await f.command("watcher.update", { linkId: link.id, delivery: "live" });
       await wakeOnce(f, link.id);
       await f.finishTurn(watcherId, "Review the last token.");
+      await f.command("watcher.pause", { linkId: link.id });
       expect(f.store.queuedMessages.list(f.watched.id)).toMatchObject([{ content: "Review the first token." }]);
       await f.finishTurn(f.watched.id, "Done.");
       await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));

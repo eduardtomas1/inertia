@@ -230,6 +230,7 @@ export function createWatcherRuntime(dependencies: WatcherRuntimeDependencies): 
       onWatchedTurnSettled: (linkId, turnId) => wakeScheduler.onWatchedTurnSettled(linkId, turnId),
     },
     forgetLink: forget,
+    withdrawAutomaticNotes: (link) => delivery.withdrawAutomaticNotes(link),
     index,
     broadcast: (event) => dependencies.broadcast(event),
     broadcastSnapshot: () => dependencies.broadcastSnapshot(),

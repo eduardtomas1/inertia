@@ -151,6 +151,19 @@ function watcherNoteStaleReason(
   return null;
 }
 
+function queuedWatcherNote(store: RuntimeStore, item: QueueItemProjection): WatcherNoteAttribution | undefined {
+  if (item.kind === "watcher-note" && item.attribution && "watcherNote" in item.attribution) {
+    return item.attribution.watcherNote;
+  }
+  if (item.kind !== "message" || !item.userMessageId || item.createdBy !== "system") return undefined;
+  try {
+    const message = store.message(item.userMessageId);
+    return message.conversationId === item.threadId && message.role === "user" ? message.watcherNote : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function cancelStaleWatcherNote(
   store: RuntimeStore,
   conversationId: string,
@@ -159,17 +172,7 @@ export function cancelStaleWatcherNote(
 ): boolean {
   const item = store.orchestration.queue.getItem(itemId);
   if (!item || item.threadId !== conversationId || (item.state !== "waiting" && item.state !== "blocked")) return false;
-  let note: WatcherNoteAttribution | undefined;
-  if (item.kind === "watcher-note" && item.attribution && "watcherNote" in item.attribution) {
-    note = item.attribution.watcherNote;
-  } else if (item.kind === "message" && item.userMessageId && item.createdBy === "system") {
-    try {
-      const message = store.message(item.userMessageId);
-      if (message.conversationId === conversationId && message.role === "user") note = message.watcherNote;
-    } catch {
-      return false;
-    }
-  }
+  const note = queuedWatcherNote(store, item);
   if (!note) return false;
   const reason = watcherNoteStaleReason(store, conversationId, note, item.requestedAt, item.userMessageId);
   if (reason === null) return false;
@@ -230,6 +233,16 @@ export class WatcherDeliveryService {
     }
     this.#deps.changed(linkId);
     return this.#result(linkId, dismissed);
+  }
+
+  withdrawAutomaticNotes(link: WatcherLinkRecord): void {
+    const conversationId = link.watchedConversationId;
+    if (!conversationId) return;
+    const { store } = this.#deps;
+    for (const item of store.orchestration.queue.listActive(conversationId)) {
+      const note = queuedWatcherNote(store, item);
+      if (note?.automatic && note.linkId === link.id) this.cancelIfStale(conversationId, item.id);
+    }
   }
 
   cancelIfStale(conversationId: string, itemId: string): boolean {

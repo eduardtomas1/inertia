@@ -82,10 +82,14 @@ export async function captureForegroundSnapshot(pixels?: SnapshotWindowPixels) {
   }
 }
 
+function validCaptureBounds({ x, y, width, height }: SnapshotRect): boolean {
+  return [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0 && width * height <= 16_000_000;
+}
+
 async function captureOnce(progress: { phase: SnapshotCapturePhase }, pixels?: SnapshotWindowPixels) {
   const { app, window, region, located, identity } = await foreground(progress.phase, pixels);
-  const bounds = located?.frame ?? region ?? window.bounds!;
-  if (!Object.values(bounds).every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0 || bounds.width * bounds.height > 16_000_000) throw new SnapshotCaptureFailure("invalid-geometry");
+  const requested = located?.frame ?? region ?? window.bounds!;
+  if (!validCaptureBounds(requested)) throw new SnapshotCaptureFailure("invalid-geometry");
   progress.phase = "accessibility";
   const deadline = Date.now() + 3000;
   const context = await readSnapshotAccessibility(window, () => Date.now() < deadline);
@@ -95,7 +99,12 @@ async function captureOnce(progress: { phase: SnapshotCapturePhase }, pixels?: S
   progress.phase = "screenshot";
   const shot = located ? await windowImage(await pixels!.capture(located.id)) : await screenshot(region ? { region } : { element: window });
   if (shot.width * shot.height > 32_000_000 || shot.width <= 0 || shot.height <= 0) throw new SnapshotCaptureFailure("native-failure");
-  const imageScale = snapshotImageScale(bounds, shot, located ? 1 : Infinity);
+  const bounds = "pixels" in shot ? shot.effectiveRegion : requested;
+  if (!bounds || !validCaptureBounds(bounds) || bounds.x < requested.x || bounds.y < requested.y
+    || bounds.x + bounds.width > requested.x + requested.width || bounds.y + bounds.height > requested.y + requested.height) {
+    throw new SnapshotCaptureFailure("invalid-geometry");
+  }
+  const imageScale = snapshotImageScale(bounds, shot, 1);
   if (!imageScale) throw new SnapshotCaptureFailure("native-failure");
   progress.phase = "verification";
   const after = await foreground(progress.phase, pixels);

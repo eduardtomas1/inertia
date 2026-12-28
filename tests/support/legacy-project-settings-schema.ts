@@ -32,6 +32,12 @@ export function removeProjectSettingsFromLegacyFixture(database: Database.Databa
 
 export function removeSubagentLineageFromFixture(database: Database.Database): void {
   database.exec(`
+    DROP TRIGGER IF EXISTS conversation_group_context_insert;
+    DROP TRIGGER IF EXISTS conversation_group_context_join;
+    DROP TRIGGER IF EXISTS conversation_group_context_leave;
+    DROP TRIGGER IF EXISTS conversation_group_context_delete;
+    DROP TABLE IF EXISTS conversation_group_assignments;
+    DROP TABLE IF EXISTS conversation_group_contexts;
     DROP TABLE IF EXISTS project_profile_projects;
     DROP TABLE IF EXISTS project_profiles;
     DROP TABLE IF EXISTS conversation_erp_build_policies;

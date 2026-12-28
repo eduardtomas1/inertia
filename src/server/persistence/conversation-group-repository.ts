@@ -10,6 +10,8 @@ import {
 } from "../../shared/conversation-groups";
 import { conversationGroupSchema } from "../../shared/conversation-group-schemas";
 import type { ConversationSelectionAnchor } from "../../shared/conversation-selection";
+import { ConversationGroupContextRepository } from "./conversation-group-context-repository";
+import { ConversationGroupContextUndo } from "./conversation-group-context-undo";
 import { requireRow } from "./required-row";
 import type { ConversationRow } from "./rows";
 import { cachedStatement } from "./statement-cache";
@@ -58,9 +60,15 @@ function ownPlace(row: ConversationRow): ConversationGroupRoster | null {
 }
 
 export class ConversationGroupRepository {
-  constructor(private readonly database: Database.Database) {}
+  readonly context: ConversationGroupContextRepository;
+  readonly contextUndo: ConversationGroupContextUndo;
 
-  set(input: SetConversationGroupInput): ConversationGroupWrite {
+  constructor(private readonly database: Database.Database) {
+    this.context = new ConversationGroupContextRepository(database);
+    this.contextUndo = new ConversationGroupContextUndo(database);
+  }
+
+  set(input: SetConversationGroupInput, source: "sidebar" | "agent" = "sidebar"): ConversationGroupWrite {
     const group = input.group === null ? null : conversationGroupSchema.parse(input.group);
     return this.database.transaction((): ConversationGroupWrite => {
       const current = this.shareable(input.conversationId);
@@ -74,12 +82,18 @@ export class ConversationGroupRepository {
       }
       if (group === null) {
         if (currentGroupId === null) return UNCHANGED;
-        this.clear([current.id]);
-        return { changed: [current.id], snoozed: null, previous: ownPlace(current), current: null };
+        if (source === "agent" && this.context.removalWouldLoseNotes(current.id, currentGroupId)) {
+          throw new ConversationGroupRefusal("This change needs to be made in the sidebar to protect saved group notes.");
+        }
+        return this.rememberMove([current.id], null, () => {
+          this.clear([current.id]);
+          return { changed: [current.id], snoozed: null, previous: ownPlace(current), current: null };
+        });
       }
       if (currentGroupId === group.id && input.beforeConversationId === undefined) return UNCHANGED;
       this.refuseWatcher(current.id);
-      return this.move(current, this.stored(group), input.beforeConversationId ?? null, input.now);
+      const move = () => this.move(current, this.stored(group), input.beforeConversationId ?? null, input.now);
+      return !currentGroupId || currentGroupId === group.id ? move() : this.rememberMove([current.id], group.id, move);
     })();
   }
 
@@ -155,11 +169,13 @@ export class ConversationGroupRepository {
         const changed = this.renameMembers(group.id, group.name);
         return changed.length === 0 ? UNCHANGED : { changed, snoozed: null, previous, current: group };
       }
-      const { changed, snoozed } = this.move(this.require(listed.id), namesake, null, now);
-      const followed = members
-        .filter(({ archived_at }) => archived_at !== null)
-        .flatMap(({ id }) => this.place(id, namesake, null));
-      return { changed: [...new Set([...changed, ...followed])], snoozed, previous, current: namesake };
+      return this.rememberMove(members.map(({ id }) => id), namesake.id, () => {
+        const { changed, snoozed } = this.move(this.require(listed.id), namesake, null, now);
+        const followed = members
+          .filter(({ archived_at }) => archived_at !== null)
+          .flatMap(({ id }) => this.place(id, namesake, null));
+        return { changed: [...new Set([...changed, ...followed])], snoozed, previous, current: namesake };
+      });
     })();
   }
 
@@ -168,14 +184,23 @@ export class ConversationGroupRepository {
       const previous = this.roster(groupId);
       if (!previous) return UNCHANGED;
       const changed = previous.members.map(({ conversationId }) => conversationId);
-      this.clear(changed);
-      return { changed, snoozed: null, previous, current: null };
+      return this.rememberMove(changed, null, () => {
+        this.clear(changed);
+        return { changed, snoozed: null, previous, current: null };
+      });
     })();
   }
 
-  restore({ group, members }: ConversationGroupRoster, leavingGroupId: string | null): ConversationGroupWrite {
+  private rememberMove(ids: string[], destination: string | null, move: () => ConversationGroupWrite): ConversationGroupWrite {
+    const snapshot = this.contextUndo.capture(ids, destination);
+    const result = move();
+    if (result.previous) Object.assign(result.previous, this.contextUndo.remember(snapshot));
+    return result;
+  }
+
+  restore({ group, members, contextUndoId }: ConversationGroupRoster, leavingGroupId: string | null): ConversationGroupWrite {
     const { id, name } = conversationGroupSchema.parse(group);
-    return this.database.transaction((): ConversationGroupWrite => {
+    return this.database.transaction((): ConversationGroupWrite => this.contextUndo.restore(contextUndoId, () => {
       const inPlace = id === leavingGroupId;
       const current = inPlace ? { id, name } : this.stored({ id, name });
       const renamed = inPlace ? this.renameMembers(id, name) : [];
@@ -189,7 +214,7 @@ export class ConversationGroupRepository {
         .map(({ conversationId }) => conversationId);
       const changed = [...new Set([...renamed, ...placed])];
       return changed.length === 0 ? UNCHANGED : { changed, snoozed: null, previous: null, current };
-    })();
+    }))();
   }
 
   step(conversationId: string, offset: -1 | 1, amongConversationIds: readonly string[]): ConversationGroupWrite {

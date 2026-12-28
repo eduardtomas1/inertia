@@ -319,6 +319,7 @@ export class RuntimeStore {
     this.compactionManager.stop();
     this.backupManager.stop();
     this.conversationWork.clear();
+    this.conversationGroups.contextUndo.clear();
     if (this.database.open) this.database.close();
   }
 

@@ -1007,6 +1007,11 @@
       "version": 139,
       "name": "PersistProjectProfiles",
       "digest": "b9869b282fc5513148a68074d90849a0415397241d87e5bfc9caf1d26b778c2f"
+    },
+    {
+      "version": 140,
+      "name": "PersistConversationGroupContext",
+      "digest": "55290b5fcb60e0e9157c440804354806ff21f43add4174358afc266e859855c1"
     }
   ]
 }

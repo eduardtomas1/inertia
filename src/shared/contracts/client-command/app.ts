@@ -9,6 +9,11 @@ import {
 } from "../../conversation-group-schemas";
 import { CONVERSATION_GROUP_MEMBERS_MAX } from "../../conversation-groups";
 import {
+  groupContextDraftSchema,
+  groupContextReadSchema,
+  groupContextSaveSchema,
+} from "../../conversation-group-context-schemas";
+import {
   conversationSelectionChangePayloadSchema,
   conversationSelectionRestorePayloadSchema,
 } from "../../conversation-selection";
@@ -407,6 +412,9 @@ export const appCommandSchemas = [
         .strict(),
     })
     .strict(),
+  z.strictObject({ ...requestBase, type: z.literal("conversation.group.context.get"), payload: groupContextReadSchema }),
+  z.strictObject({ ...requestBase, type: z.literal("conversation.group.context.save"), payload: groupContextSaveSchema }),
+  z.strictObject({ ...requestBase, type: z.literal("conversation.group.context.draft"), payload: groupContextDraftSchema }),
   z.strictObject({
     ...requestBase,
     type: z.literal("conversation.group.set"),

@@ -19,6 +19,7 @@ import { SCHEDULED_TASKS_SCHEMA_VERSION } from "../../src/server/persistence/mig
 import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-subagent-lineage";
 import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-erp-build-policies";
 import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-groups";
+import { CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-group-context";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/project-profiles";
 import { removeDelegatedTasksFromFixture } from "../support/legacy-project-settings-schema";
 import { CUSTOM_AGENTS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/custom-agents";
@@ -104,6 +105,16 @@ const queueItemColumns = [
 ];
 
 function labelSchema(database: Database.Database, version: number): void {
+  if (version < CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION) {
+    database.exec(`
+      DROP TRIGGER conversation_group_context_insert;
+      DROP TRIGGER conversation_group_context_join;
+      DROP TRIGGER conversation_group_context_leave;
+      DROP TRIGGER conversation_group_context_delete;
+      DROP TABLE conversation_group_assignments;
+      DROP TABLE conversation_group_contexts;
+    `);
+  }
   if (version < PROJECT_PROFILES_SCHEMA_VERSION) {
     database.exec("DROP TABLE project_profile_projects; DROP TABLE project_profiles;");
   }
@@ -343,6 +354,13 @@ describe("database health check for settings and subagent columns", () => {
     { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP INDEX project_profiles_position_idx" },
     { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP INDEX project_profile_projects_project_idx" },
     { version: PROJECT_PROFILES_SCHEMA_VERSION, sql: "DROP TRIGGER project_profiles_count_limit" },
+    { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "ALTER TABLE conversation_group_contexts DROP COLUMN decisions" },
+    { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "ALTER TABLE conversation_group_assignments DROP COLUMN owner" },
+    { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "DROP INDEX conversation_group_assignments_group_idx" },
+    { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "DROP TRIGGER conversation_group_context_insert" },
+    { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "DROP TRIGGER conversation_group_context_join" },
+    { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "DROP TRIGGER conversation_group_context_leave" },
+    { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "DROP TRIGGER conversation_group_context_delete" },
   ])("skips a schema $version backup after $sql", async ({ version, sql }) => {
     const { older, report, messages } = await backups(version, (database) => database.exec(sql));
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: older.filename, invalidBackupsSkipped: 1 });
@@ -351,7 +369,9 @@ describe("database health check for settings and subagent columns", () => {
 
   it.each([...Array.from({ length: AGENT_SECRET_REQUESTS_SCHEMA_VERSION - 87 }, (_, index) => 87 + index), 129,
     ORCHESTRATION_V2_RECEIPT_STATUS_SCHEMA_VERSION, QUEUE_ITEMS_SCHEMA_VERSION, SCHEDULED_TASKS_SCHEMA_VERSION,
-    CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, CONVERSATION_GROUPS_SCHEMA_VERSION, PROJECT_PROFILES_SCHEMA_VERSION])("restores a complete schema %i backup and upgrades it", async (version) => {
+    CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, CONVERSATION_GROUPS_SCHEMA_VERSION, PROJECT_PROFILES_SCHEMA_VERSION,
+    CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION,
+  ])("restores a complete schema %i backup and upgrades it", async (version) => {
     const { databasePath, newer, report, messages } = await backups(version, () => undefined);
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: newer.filename, invalidBackupsSkipped: 0 });
     expect(messages).toEqual(["coherent schema", "malformed schema"]);

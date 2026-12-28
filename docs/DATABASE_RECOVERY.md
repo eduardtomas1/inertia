@@ -85,7 +85,9 @@ text and timestamps. It deliberately excludes:
 - credentials, tokens, secret references, and credential-vault data;
 - provider sessions and continuation identities;
 - attachment metadata and bytes;
-- execution manifests, source context, Git patches, and diagnostics.
+- execution manifests, source context, Git patches, and diagnostics
+- private group briefs, decisions and assignments. These stay in the local
+  database and its SQLite backups. Portable exports preserve group membership.
 
 Import validates the complete document before a transaction begins and asks the
 user to authorize a destination folder separately from the recovery file.

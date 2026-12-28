@@ -16,6 +16,7 @@ const MISSING = "One of those chats is no longer in the list. Nothing was change
 const BUSY = "One of those chats is working or waiting for you. Nothing was changed.";
 
 export interface ConversationSelectionWrite {
+  contextUndoId?: string;
   previous: ConversationPlace[];
   snoozedWithGroup: string | null;
 }
@@ -38,7 +39,7 @@ export class ConversationSelectionRepository {
   constructor(
     private readonly database: Database.Database,
     private readonly conversations: Pick<ConversationRepository, "settle" | "restoreSettled" | "update">,
-    private readonly groups: Pick<ConversationGroupRepository, "moveAll" | "putBack">,
+    private readonly groups: Pick<ConversationGroupRepository, "moveAll" | "putBack" | "contextUndo">,
   ) {}
 
   change(
@@ -62,9 +63,11 @@ export class ConversationSelectionRepository {
       if (change.kind === "group") {
         const selected = new Set(conversationIds);
         const neighbours = this.members(change.group?.id ?? null).filter(({ id }) => !selected.has(id));
+        const snapshot = this.groups.contextUndo.capture(conversationIds, change.group?.id ?? null);
         const { changed, snoozedWithGroup } = this.groups.moveAll(conversationIds, change.group, change.anchor, now);
         const moved = new Set(changed);
-        return { previous: [...rows, ...neighbours].filter(({ id }) => moved.has(id)).map(placeOf), snoozedWithGroup };
+        return { previous: [...rows, ...neighbours].filter(({ id }) => moved.has(id)).map(placeOf), snoozedWithGroup,
+          ...this.groups.contextUndo.remember(snapshot) };
       }
       const changed = rows.filter((row) => !this.applied(row, change));
       for (const { id } of changed) {
@@ -77,8 +80,9 @@ export class ConversationSelectionRepository {
     })();
   }
 
-  restore({ change, previous, snoozedWithGroup }: ConversationSelectionRestore): string[] {
-    return this.database.transaction((): string[] => {
+  restore({ change, previous, snoozedWithGroup, contextUndoId }: ConversationSelectionRestore): string[] {
+    const undoId = change.kind === "group" ? contextUndoId : undefined;
+    return this.database.transaction((): string[] => this.groups.contextUndo.restore(undoId, () => {
       const places = previous.filter(({ conversationId }) => {
         const row = this.find(conversationId);
         return row !== undefined && row.archived_at === null && this.applied(row, change);
@@ -96,7 +100,7 @@ export class ConversationSelectionRepository {
         }
       }
       return places.map(({ conversationId }) => conversationId);
-    })();
+    }))();
   }
 
   private find(conversationId: string): ConversationRow | undefined {

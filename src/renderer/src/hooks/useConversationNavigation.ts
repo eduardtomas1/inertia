@@ -171,5 +171,5 @@ export function useConversationNavigation({
       return false;
     });
   }, [snapshot, conversationSelectionGenerationRef, detachedChats, request, selectConversationInMain, setActionError]);
-  return { selectConversation, selectMessage, openAssistantCitation };
+  return { selectConversation, selectConversationInMain, selectMessage, openAssistantCitation };
 }

@@ -22,7 +22,7 @@ export const groupConversationSchema = z.object({
 
 export const GROUP_CONVERSATION_TOOL_DEFINITION: ProviderHostToolDefinition = {
   name: GROUP_CONVERSATION_TOOL_NAME,
-  description: "Put a top-level chat of this project in a sidebar group, or take it out with `group: null`. Join a group with its `id` from inertia_list_conversations, or start one with a new id and a short topic name. Take a chat out of its group before moving it. Never asks for approval.",
+  description: "Group a top-level chat in this project. Use a group id from inertia_list_conversations or a new id and short topic name. Remove with `group: null` before moving. Use the sidebar if removal would delete notes or assignments.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -76,7 +76,7 @@ export function groupConversationForAgent(
         conversationId: target.id,
         group: null,
         expectedGroupId: currentGroupId,
-      }).changed,
+      }, "agent").changed,
     };
   }
   if (currentGroupId !== null && currentGroupId !== requested.id) {

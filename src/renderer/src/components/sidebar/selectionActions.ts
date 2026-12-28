@@ -78,7 +78,7 @@ export async function changeSelection(
     revert: () => {
       void actions.send({
         type: "conversation.selection.restore",
-        payload: { change, snoozedWithGroup, previous },
+        payload: { change, snoozedWithGroup, previous, ...(result.contextUndoId ? { contextUndoId: result.contextUndoId } : {}) },
       }).catch(() => undefined);
     },
   });

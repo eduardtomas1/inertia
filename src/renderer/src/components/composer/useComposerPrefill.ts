@@ -6,8 +6,12 @@ import {
 } from "react";
 
 import type { AssistantCitation } from "@shared/assistant-citations";
+import type { Conversation } from "@shared/contracts";
+import { groupContextIdentity, sameGroupIdentity } from "@shared/conversation-group-context";
+import type { GroupContextDraftResult } from "@shared/conversation-group-context-schemas";
+import { MAX_CHAT_MESSAGE_CHARS } from "@shared/diff-review";
 import type { AssistantCitationSourceAnchor } from "../../utils/assistantTextSelection";
-import { registerComposerPrefillTarget } from "../../utils/composerPrefill";
+import { registerComposerPrefillTarget, type GroupDraftDelivery } from "../../utils/composerPrefill";
 import { insertComposerSkillToken } from "../../utils/composerSkillToken";
 
 interface CurrentValue<T> {
@@ -15,6 +19,9 @@ interface CurrentValue<T> {
 }
 
 interface ComposerPrefillOptions {
+  conversation: Conversation;
+  groupDraftBusy: boolean;
+  flushDraftPersistence: () => void;
   conversationIdRef: CurrentValue<string>;
   draftValueRef: CurrentValue<string>;
   markEditorChanged: (conversationId: string) => void;
@@ -43,6 +50,9 @@ function mergeComposerPrefill(current: string, text: string): string {
 }
 
 export function useComposerPrefill({
+  conversation,
+  groupDraftBusy,
+  flushDraftPersistence,
   conversationIdRef,
   draftValueRef,
   markEditorChanged,
@@ -72,9 +82,34 @@ export function useComposerPrefill({
     sourceAnchor: AssistantCitationSourceAnchor | null,
   ): boolean => receiveCitation?.(citation, sourceAnchor) ?? false);
 
+  const appendGroupDraft = useEffectEvent((draft: GroupContextDraftResult): GroupDraftDelivery => {
+    if (conversationIdRef.current !== conversation.id || conversation.archivedAt !== null
+      || conversation.group?.id !== draft.groupId || !sameGroupIdentity(groupContextIdentity(conversation), draft.target)) {
+      return "changed";
+    }
+    if (groupDraftBusy || skipDraftPersistenceRef?.current || !textareaRef.current || textareaRef.current.disabled) return "busy";
+    const previous = draftValueRef.current;
+    const next = previous ? previous + "\n\n" + draft.text : draft.text;
+    if (next.length > MAX_CHAT_MESSAGE_CHARS) return "too-long";
+    markEditorChanged(conversation.id);
+    draftValueRef.current = next;
+    persistDraftChange(conversation.id, previous, next);
+    flushDraftPersistence();
+    setMessage(next);
+    window.requestAnimationFrame(() => {
+      const field = textareaRef.current;
+      if (field && conversationIdRef.current === conversation.id) {
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+      }
+    });
+    return "inserted";
+  });
+
   useEffect(() => registerComposerPrefillTarget({
-    conversationId: () => conversationIdRef.current,
+    conversationId: () => conversation.id,
     receive: (text) => applyPrefill(text),
+    receiveGroupDraft: (draft) => conversation.id === draft.target.conversationId ? appendGroupDraft(draft) : "changed",
     receiveCitation: (citation, sourceAnchor) => applyCitation(citation, sourceAnchor),
-  }), [conversationIdRef]);
+  }), [conversation.id]);
 }

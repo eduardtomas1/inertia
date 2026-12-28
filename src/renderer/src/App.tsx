@@ -301,7 +301,7 @@ export default function App(): React.JSX.Element {
 
   // Navigation actions retain their identity across overlay state changes,
   // while dispatching against the latest workspace and draft ownership.
-  const { selectConversation, selectMessage, openAssistantCitation } = useStableActions(useConversationNavigation({
+  const { selectConversation, selectConversationInMain, selectMessage, openAssistantCitation } = useStableActions(useConversationNavigation({
     snapshot, conversation, splitConversation: split.splitConversation, detachedChats, exitGlobalChat,
     conversationSelectionGenerationRef: authority.selectionGenerationRef,
     splitSelectionTransitionsRef: split.splitSelectionTransitionsRef,
@@ -571,7 +571,14 @@ export default function App(): React.JSX.Element {
     <WatcherAttachHost target={watchers.attach.target} snapshot={snapshot} settings={settings} request={request}
       onClose={watchers.attach.close} onAttached={watchers.attach.attached}
       onOpenProviderSetup={openProviderSetup} onOpenBackendSetup={openBackendSetup} />
-    <SidebarGroupActionsProvider snapshot={snapshot} run={run} createConversation={createConversation}>
+    <SidebarGroupActionsProvider snapshot={snapshot} run={run} createConversation={createConversation}
+      online={online} detached={detachedChats.conversationIds}
+      openDraft={async (target) => {
+        if (detachedChats.conversationIds.has(target.id)) return false;
+        if (await selectConversationInMain(target, { preserveDraft: true, focusComposer: false }) === false) return false;
+        showWorkspace();
+        return true;
+      }}>
     <SidebarProfilesContext.Provider value={profiles}>
     <RuntimeConnectionProvider connection={connection}>
     <AppLayout

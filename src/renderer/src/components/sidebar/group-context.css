@@ -1,0 +1,203 @@
+.dialog-shell.group-brief {
+  --dialog-width: 640px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-chrome);
+  overflow-wrap: anywhere;
+}
+
+.group-brief .dialog-shell-heading > h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-brief .dialog-shell-footer {
+  flex-wrap: wrap;
+}
+
+.group-brief-content,
+.group-brief-choices,
+.group-brief-chats {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+
+.group-brief-content > .dialog-field:first-child {
+  margin-top: 4px;
+}
+
+.group-brief-content .dialog-field {
+  min-width: 0;
+  margin-top: 12px;
+}
+
+.group-brief h3,
+.group-brief-choices > legend {
+  margin: 18px 0 6px;
+  padding: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.group-brief-chat {
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.group-brief-chat-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-brief-chat-line > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.group-brief-chat-line > div > span,
+.group-brief-source,
+.group-brief-hint,
+.group-brief-facts,
+.group-brief-confirm {
+  display: block;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.group-brief .text-button {
+  min-height: 26px;
+  padding: 1px 6px;
+  color: var(--accent);
+  font-size: var(--text-xs);
+  white-space: normal;
+}
+
+.group-brief-facts,
+.group-brief-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.group-brief-facts {
+  min-height: 26px;
+  margin: 4px 0 0 32px;
+}
+
+.group-brief-facts > button {
+  padding-inline: 0;
+}
+
+.group-brief-facts > :is(span, button) {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+
+.group-brief-facts svg {
+  flex: 0 0 auto;
+}
+
+.group-brief-facts small {
+  color: var(--text-faint);
+  font-size: inherit;
+}
+
+.group-brief-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: 12px;
+}
+
+.group-brief-fields .dialog-field:last-child {
+  grid-column: 1 / -1;
+}
+
+.group-brief [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.group-brief-choices {
+  margin-top: 16px;
+}
+
+.group-brief-options label,
+.group-brief-confirm label {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 4px 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.group-brief input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--accent-fill);
+}
+
+.group-brief-source {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.group-brief-source strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.group-brief-preview {
+  max-height: min(220px, 28dvh);
+  overflow: auto;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  font: inherit;
+  line-height: var(--leading-prose);
+  white-space: pre-wrap;
+}
+
+.group-brief-confirm {
+  margin-top: 12px;
+}
+
+.group-brief-error {
+  display: flex;
+  flex: 0 0 100%;
+  order: -1;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+}
+
+.group-brief-error > span {
+  flex: 1;
+}
+
+.group-brief :is(button, input[type="checkbox"], pre):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+@media (max-width: 520px) {
+  .group-brief-fields { grid-template-columns: minmax(0, 1fr); }
+  .group-brief .dialog-shell-footer-start { flex-basis: 100%; }
+  .group-brief-error { flex-wrap: wrap; }
+  .group-brief-error > span { flex-basis: 100%; }
+}

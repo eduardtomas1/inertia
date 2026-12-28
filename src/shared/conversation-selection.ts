@@ -61,12 +61,14 @@ export const conversationSelectionChangePayloadSchema = z.strictObject({
 );
 
 export const conversationSelectionRestorePayloadSchema = z.strictObject({
+  contextUndoId: z.uuid().optional(),
   change: conversationSelectionChangeSchema,
   snoozedWithGroup: instantSchema.nullable(),
   previous: conversationPlacesSchema.min(1),
 });
 
 export const conversationSelectionResultSchema = z.strictObject({
+  contextUndoId: z.uuid().optional(),
   kind: z.literal("conversation.selection.changed"),
   change: conversationSelectionChangeSchema,
   snoozedWithGroup: instantSchema.nullable(),

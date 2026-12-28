@@ -142,7 +142,7 @@ Choose a chat without a key held, or press Escape, to clear the selection. Chats
 
 A group keeps related chats together in the sidebar under one heading. The heading shows the group's name and how many chats it holds; choose it to fold the group away or open it again. A folded group still shows a dot when one of its chats needs you, failed, has something unread or is working, in that order. Searching the sidebar finds chats by their group's name too, and opens the groups it finds; folding one then lasts for that search.
 
-A group is only a way of arranging chats. It holds nothing of its own, a chat is in one group at a time, and the group ends when its last chat leaves.
+A chat belongs to one group at a time. A group can keep a local brief and ends when its last chat leaves.
 
 **Where a group is listed.** A group's open chats stay together: the group sits in **Needs you** while one of them needs you and in **Idle** otherwise, also while one of them is working. The number beside **Needs you** counts only the chats that need you, not the others listed with them. Its snoozed and settled chats are listed under the same heading in **Snoozed** and **Settled**. In **Idle** and **Settled** a group counts as one entry, so **Show more** brings in a whole group and never part of one.
 
@@ -165,6 +165,7 @@ A group marked **Snoozed** in the list is asleep: a chat you add to it is snooze
 **Act on the whole group.** Open the group's menu with the **⋯** button on its heading, by right-clicking the heading, or by focusing it and pressing Shift+F10 or the Menu key:
 
 - **New chat in group** starts a chat that joins the group. When the group's chats come from several projects, choose which one; chats that belong to no project are listed as **Chat folder**.
+- **Group brief…** opens the group's notes, decisions and chat assignments. See [Share a group brief](#share-a-group-brief).
 - **Pin group** or **Unpin group**, **Settle group**, **Reopen group** and **Snooze group** act on every chat in the group, including chats listed in another section or hidden by the current profile or project. Archived chats are left as they are, and a chat that is working or waiting for you is not settled or snoozed.
 - **Rename group** changes the name for every chat in it. Giving a group that lists a single chat the name of another open group moves that chat into the other group, and the group's archived chats go with it; the sidebar then says which group it joined. Otherwise two groups can share a name. **Undo** gives the group its old name back, and takes joined groups apart again.
 - **Ungroup chats** takes every chat out, archived ones included, and ends the group. The chats themselves are not changed.
@@ -174,6 +175,18 @@ After **Settle group**, **Reopen group**, **Snooze group**, **Pin group**, **Unp
 **When a group is only partly listed.** A profile, a project filter or a search lists only the matching chats of a group, and its snoozed and settled chats are listed in their own sections. The heading then counts both, such as **2 of 5**, without archived chats, and the group's menu says how many chats its actions apply to. Moving a chat up or down steps over the chats listed with it.
 
 **What agents do.** Inertia never groups chats on its own. An agent with Inertia's tools can start a group, put a chat into one, or take a chat out, when its work calls for it. A chat an agent starts from a chat that is in a group joins that group, and so does a fork of a grouped chat; started from a chat without a group, the new chat has none either. A chat you take out of a group stays out.
+
+### Share a group brief
+
+Open **⋯** on a group heading and choose **Group brief…**. Write the goal in **Brief** and record agreements under **Decisions**. Choose **Edit** beside a chat to set its owner, branch or GitHub pull request. **From chat** shows a branch suggestion. Choose **Use … from chat** to save that branch with the assignment. Paste a link like `https://github.com/owner/repo/pull/42`. Choose **Save changes**. Clearing a field and saving removes its value.
+
+The brief is local to the group. It covers its unarchived chats, including chats hidden by a project filter or profile. Inertia never fills it from messages or sends it to a chat automatically.
+
+1. Choose **Use in a chat…** and select a destination in the group. Dock a detached chat first.
+2. Select the brief, decisions or individual assignment details to include. Check the preview, especially when the group spans projects. Changing the destination clears the selection.
+3. Check the destination project and account, confirm, then choose **Add to draft**. Inertia appends the preview to the existing draft. You can edit or remove it before sending.
+
+If the group, account or saved brief changes while you edit, use **Copy mine** to keep your edits and **Reload** to get the latest version. A rename keeps the brief. Moving a chat removes its assignment from the old group. Ungrouping or joining another group ends the old brief. **Undo** can recover it during the sidebar's undo period if the original chats and group are still unchanged.
 
 ## Profiles
 

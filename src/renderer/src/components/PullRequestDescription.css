@@ -1,0 +1,133 @@
+.dialog-shell.pull-request-shell:has(.pr-draft-editor) {
+  --dialog-width: 640px;
+}
+
+.pull-request-shell .dialog-shell-footer {
+  flex-wrap: wrap;
+}
+
+.pr-draft-editor {
+  container-type: inline-size;
+}
+
+.pr-draft-actions,
+.pr-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.pr-draft-actions .text-button {
+  min-height: var(--control-height-small);
+  gap: 4px;
+  padding: 0 7px;
+  font-size: var(--text-sm);
+}
+
+.pr-view-switch {
+  margin-left: auto;
+  gap: 2px;
+}
+
+.pr-view-switch [aria-pressed="true"] {
+  color: var(--text);
+  background: var(--fill);
+}
+
+.pr-draft-editor .pr-final-body {
+  font: var(--text-sm)/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.pr-evidence-heading {
+  margin-top: 10px;
+}
+
+.pr-evidence-heading > button:first-child {
+  margin-left: -7px;
+}
+
+.pr-evidence-heading > button:first-child ~ .pr-source {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.pr-evidence-heading > button:first-child ~ .text-button {
+  margin-left: auto;
+}
+
+.pr-evidence-heading [aria-expanded] {
+  color: var(--text);
+}
+
+.pr-source,
+.pr-draft-actions .commit-review-warning {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-chrome);
+}
+
+.pr-source {
+  color: var(--text-muted);
+}
+
+.pr-evidence-heading + .commit-stage-note {
+  margin-top: 2px;
+}
+
+.pr-draft-editor .pr-capture-row,
+.pr-draft-editor .pr-measure-row {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.pr-capture-row {
+  align-items: center;
+  grid-template-columns: minmax(7.5rem, auto) minmax(5rem, auto) minmax(0, 1fr) auto;
+}
+
+.pr-measure-row {
+  align-items: end;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+}
+
+.pr-measure-row label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.pr-measure-row label input {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 460px) {
+  .pr-capture-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .pr-capture-row input {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .pr-measure-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  }
+
+  .pr-measure-row label:first-child {
+    grid-column: 1 / 4;
+  }
+
+  .pr-measure-row .icon-button {
+    grid-area: 1 / 4;
+  }
+}

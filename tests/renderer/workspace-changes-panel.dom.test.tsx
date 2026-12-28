@@ -1942,11 +1942,34 @@ describe("WorkspaceChangesPanel repository scope", () => {
       target: { value: "Draft bound to opening authority" },
     });
 
+    const reordered = structuredClone(initial);
+    reordered.repositories.reverse();
+    reordered.repositories.find(({ repositoryPath }) => repositoryPath === "modules/alpha")!.truncated = true;
+    view.rerender(<WorkspaceChangesPanel {...props} snapshot={reordered} />);
+    expect(screen.getByRole("dialog", { name: "Create GitHub pull request" })).toBe(dialog);
+    const unavailable = structuredClone(reordered);
+    const index = unavailable.repositories.findIndex(({ repositoryPath }) => repositoryPath === "modules/alpha");
+    unavailable.repositories[index] = {
+      ...unavailable.repositories.find(({ repositoryPath }) => repositoryPath === "modules/unavailable")!,
+      repositoryPath: "modules/alpha",
+    };
+    view.rerender(<WorkspaceChangesPanel {...props} snapshot={unavailable} />);
+    expect(screen.getByRole("dialog", { name: "Create GitHub pull request" })).toBe(dialog);
+    expect(within(dialog).getByRole("button", { name: "Create pull request" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Open browser flow" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Description" }), {
+      target: { value: "Preserved through interrupted status" },
+    });
+    const ahead = structuredClone(initial);
+    ahead.repositories.find(({ repositoryPath }) => repositoryPath === "modules/alpha")!.ahead = 1;
+    view.rerender(<WorkspaceChangesPanel {...props} snapshot={ahead} />);
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Draft bound to opening authority");
     const refreshed = structuredClone(initial);
-    refreshed.repositories.find(
-      ({ repositoryPath }) => repositoryPath === "modules/alpha",
-    )!.authorityRef = "44444444-4444-4444-8444-444444444444";
+    const pushed = refreshed.repositories.find(({ repositoryPath }) => repositoryPath === "modules/alpha")!;
+    pushed.ahead = 0;
+    pushed.authorityRef = "44444444-4444-4444-8444-444444444444";
     view.rerender(<WorkspaceChangesPanel {...props} snapshot={refreshed} />);
+    expect(screen.getByRole("dialog", { name: "Create GitHub pull request" })).toBe(dialog);
     fireEvent.click(within(dialog).getByRole("button", {
       name: "Create pull request",
     }));
@@ -1959,7 +1982,7 @@ describe("WorkspaceChangesPanel repository scope", () => {
         repositoryPath: "modules/alpha",
         authorityRef: openingAuthority,
         title: "Draft bound to opening authority",
-        body: "",
+        body: "Preserved through interrupted status",
         draft: true,
       },
     }));
@@ -2035,7 +2058,7 @@ describe("WorkspaceChangesPanel repository scope", () => {
     expect(props.run).not.toHaveBeenCalled();
   });
 
-  it("closes a pull request dialog when the same-path branch changes", async () => {
+  it.each(["same-path branch", "remote", "repository"])("closes a pull request dialog when the %s changes", async (change) => {
     const initial = structuredClone(snapshot);
     const nested = initial.repositories.find(
       ({ repositoryPath }) => repositoryPath === "modules/alpha",
@@ -2091,14 +2114,20 @@ describe("WorkspaceChangesPanel repository scope", () => {
       name: "Create GitHub pull request",
     })).toBeInTheDocument();
 
-    const changedBranch = structuredClone(initial);
-    const changedNested = changedBranch.repositories.find(
-      ({ repositoryPath }) => repositoryPath === "modules/alpha",
-    )!;
-    changedNested.branch = "feature/replacement";
-    changedNested.upstream = "origin/feature/replacement";
-    changedNested.authorityRef = "44444444-4444-4444-8444-444444444444";
-    view.rerender(<WorkspaceChangesPanel {...props} snapshot={changedBranch} />);
+    if (change === "repository") {
+      fireEvent.change(screen.getByRole("combobox", { name: "Repository scope" }), { target: { value: "." } });
+    } else {
+      const changed = structuredClone(initial);
+      const changedNested = changed.repositories.find(({ repositoryPath }) => repositoryPath === "modules/alpha")!;
+      if (change === "remote") {
+        changedNested.pullRequest!.remoteName = "replacement";
+      } else {
+        changedNested.branch = "feature/replacement";
+        changedNested.upstream = "origin/feature/replacement";
+      }
+      changedNested.authorityRef = "44444444-4444-4444-8444-444444444444";
+      view.rerender(<WorkspaceChangesPanel {...props} snapshot={changed} />);
+    }
 
     await waitFor(() => expect(screen.queryByRole("dialog", {
       name: "Create GitHub pull request",

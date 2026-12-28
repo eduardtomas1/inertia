@@ -995,6 +995,7 @@ function gitCommands(scope: WorkspaceScope): ClientCommand[] {
     },
     { type: "git.pr.open", requestId: REQUEST, payload: scope },
     { type: "git.pr.confidence", requestId: REQUEST, payload: nested },
+    { type: "git.pr.prepare", requestId: REQUEST, payload: { ...nested, includeTemplate: true } },
     { type: "git.pr.create", requestId: REQUEST, payload: { ...scope, title: "Change", body: "", draft: true } },
     { type: "review.selection.ask", requestId: REQUEST, payload: { ...selection, conversationId: scope.conversationId ?? "" } },
     { type: "review.selection.revise", requestId: REQUEST, payload: { ...selection, conversationId: scope.conversationId ?? "", comment: "Smaller" } },

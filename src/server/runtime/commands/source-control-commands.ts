@@ -47,6 +47,7 @@ import {
 import { reconcileReviews } from "./review-support";
 import { handleBranchListCommand } from "./source-control-branch-list";
 import { handleStagingCommand } from "./source-control-staging-command";
+import { handlePullRequestDraftCommand } from "./pull-request-draft-command";
 import { handlePreMergeConfidenceCommand } from "./pre-merge-confidence-command";
 import { GIT_HISTORY_COMMAND_TYPES, handleGitHistoryCommand } from "./git-history-commands";
 import {
@@ -257,6 +258,7 @@ export function createSourceControlCommandHandler(
     "git.unstage",
     "git.push",
     "git.pr.open",
+    "git.pr.prepare",
     "git.pr.confidence",
     "git.pr.create",
     ...GIT_HISTORY_COMMAND_TYPES,
@@ -1140,21 +1142,12 @@ export function createSourceControlCommandHandler(
       }
       case "git.log": case "git.commit.show": case "git.blame":
         return await handleGitHistoryCommand({ socket, command, resolveRepository: resolveCommandRepository, runVerified: runVerifiedRepositoryOperation, send: dependencies.send });
-      case "git.pr.confidence": {
-        return await handlePreMergeConfidenceCommand({
-          socket,
-          command,
-          resolveRepository: resolveCommandRepository,
-          runVerified: runVerifiedRepositoryOperation,
-          send: dependencies.send,
-        });
-      }
+      case "git.pr.confidence":
+        return await handlePreMergeConfidenceCommand({ socket, command, resolveRepository: resolveCommandRepository, runVerified: runVerifiedRepositoryOperation, send: dependencies.send });
+      case "git.pr.prepare":
+        return await handlePullRequestDraftCommand({ socket, command, resolveRepository: resolveCommandRepository, runVerified: runVerifiedRepositoryOperation, send: dependencies.send });
       case "git.pr.open": {
-        const repository = await resolveCommandRepository(
-          socket,
-          command.payload,
-          { requireAuthority: true },
-        );
+        const repository = await resolveCommandRepository(socket, command.payload, { requireAuthority: true });
         const url = await dependencies.workspaceRuns.trackSourceControl(
           "Prepare pull request",
           command.payload.projectId,
@@ -1179,11 +1172,7 @@ export function createSourceControlCommandHandler(
         return "handled";
       }
       case "git.pr.create": {
-        const repository = await resolveCommandRepository(
-          socket,
-          command.payload,
-          { requireAuthority: true },
-        );
+        const repository = await resolveCommandRepository(socket, command.payload, { requireAuthority: true });
         const url = await dependencies.workspaceRuns.trackSourceControl(
           "Create pull request",
           command.payload.projectId,
@@ -1192,7 +1181,9 @@ export function createSourceControlCommandHandler(
           command.requestId,
           async () => await runVerifiedRepositoryOperation(
             repository,
-            async (root) => await createGitHubPullRequest(root, command.payload),
+            async (root) => await createGitHubPullRequest(root, command.payload, {
+              verifyRepository: async () => await verifyCommandRepository(repository.secureRoot, repository.metadataMarkerIdentity),
+            }),
           ),
           trackedRepositoryOptions(repository),
         );

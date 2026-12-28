@@ -324,29 +324,29 @@ the reading turn.
 
 ### Chat groups
 
-Pack revision 10 lets an agent organize the sidebar's chat groups. A group is
-a label, `{ id, name }`, carried by each member chat; there is no separate
-group record, and a group ends when its last member leaves.
+Pack revision 10 lets an agent organize the sidebar's chat groups. Each
+member carries the group's label, `{ id, name }`. Its private brief, decisions
+and assignments stay in the local database until the last member leaves.
+These notes stay out of agent tools and conversation snapshots. Users can
+preview selected fields and add them to an unsent draft in the main window.
 `inertia_list_conversations`, `inertia_inspect_conversation` and
 `inertia_read_conversation` return a chat's `group` when it has one.
 `inertia_group_conversation` takes `group` and an optional `conversationId`,
 which defaults to the calling chat and otherwise names a top-level chat of the
 same project. Passing a group's `id` from the list joins that group and keeps
 its current name; passing a new id with a short topic name starts a group.
-`group: null` takes the chat out. A chat that is already in a different group
+`group: null` takes the chat out unless that would delete an assignment or
+the group's notes. Those removals require a user action in the sidebar.
+A chat that is already in a different group
 is refused until it has been taken out. Sub-agent and delegated chats cannot be
 grouped, and neither can a watcher until it stops watching, because the sidebar
 lists it under the chat it watches. The call returns
 `{ conversationId, group, changed }`.
 
-The tool changes nothing but the sidebar label, so it does not go through the
-approval gate that guards sends, stops and archives, and it does not use that
-gate's per-turn mutation budget: it runs without asking in every access mode,
-like the tools of `inertia.visual-replies`. It still requires the exact active
-source turn and the turn's current-project authority, its arguments pass the
-stored-secret check, and delegated agents are not offered it. The alternative,
-an approval prompt for each change, was rejected because a group can be undone
-from the sidebar in one step and holds no content.
+The tool changes sidebar membership without using the approval gate or
+its per-turn mutation budget. It requires the exact active source turn and
+the turn's current-project authority. The stored-secret check applies to its
+arguments. Delegated agents cannot use it.
 
 No chat is grouped unless the user or a call to `inertia_group_conversation`
 asks for it. A chat only inherits a group that already exists: a chat an agent

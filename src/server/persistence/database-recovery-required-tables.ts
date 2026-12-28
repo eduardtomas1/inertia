@@ -16,6 +16,7 @@ import { SENT_TO_USER_MESSAGES_SCHEMA_VERSION } from "./migrations/sent-to-user-
 import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "./migrations/conversation-subagent-lineage";
 import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "./migrations/conversation-erp-build-policies";
 import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "./migrations/conversation-groups";
+import { CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION } from "./migrations/conversation-group-context";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "./migrations/project-profiles";
 
 export type DatabaseRequiredTables = readonly (
@@ -328,6 +329,19 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
     "project_id",
     "position",
   ]],
+  [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_contexts", [
+    "group_id",
+    "revision",
+    "brief",
+    "decisions",
+  ]],
+  [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_assignments", [
+    "conversation_id",
+    "group_id",
+    "owner",
+    "branch",
+    "pull_request_url",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
@@ -383,6 +397,7 @@ export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
   [SCHEDULED_TASKS_SCHEMA_VERSION, ["scheduled_tasks", "scheduled_task_runs"]],
   [CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION, ["conversation_erp_build_policies"]],
   [PROJECT_PROFILES_SCHEMA_VERSION, ["project_profiles", "project_profile_projects"]],
+  [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, ["conversation_group_contexts", "conversation_group_assignments"]],
 ];
 
 export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
@@ -437,6 +452,7 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [CONVERSATION_GROUPS_SCHEMA_VERSION, "conversations_group_idx"],
     [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles_position_idx"],
     [PROJECT_PROFILES_SCHEMA_VERSION, "project_profile_projects_project_idx"],
+    [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_assignments_group_idx"],
   ],
   triggers: [
     [99, "watcher_links_active_limit", [
@@ -493,6 +509,28 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
       "before insert on project_profiles",
       "(select count(*) from project_profiles) >= 24",
       "raise(abort,",
+    ]],
+    [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_context_insert", [
+      "after insert on conversations",
+      "insert into conversation_group_contexts(group_id) values(new.group_id)",
+      "on conflict(group_id) do update set revision",
+    ]],
+    [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_context_join", [
+      "after update of group_id on conversations",
+      "new.group_id is not old.group_id",
+      "insert into conversation_group_contexts(group_id) values(new.group_id)",
+      "on conflict(group_id) do update set revision",
+    ]],
+    [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_context_leave", [
+      "after update of group_id, project_id on conversations",
+      "delete from conversation_group_assignments where conversation_id = old.id",
+      "delete from conversation_group_contexts where group_id = old.group_id",
+      "update conversation_group_contexts set revision",
+    ]],
+    [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_context_delete", [
+      "after delete on conversations",
+      "delete from conversation_group_contexts where group_id = old.group_id",
+      "update conversation_group_contexts set revision",
     ]],
   ],
 };

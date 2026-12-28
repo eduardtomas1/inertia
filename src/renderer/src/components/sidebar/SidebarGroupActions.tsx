@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useMemo, useState, type ReactNode } from "react";
 import type { AppSnapshot, Conversation, Project, ServerEvent, WorkspaceRun } from "@shared/contracts";
+import type { GroupContextRead } from "@shared/conversation-group-context-schemas";
 import {
   conversationGroupNameFromTitle,
   type ConversationGroup,
@@ -11,6 +12,12 @@ import type { NewConversationLocation } from "../../lib/newConversation";
 import type { CommandWithoutId } from "../../lib/runtimeCommands";
 import { attachedWatcherIds } from "../../utils/attachedWatchers";
 import { sameInstant, stillAhead } from "../../utils/snoozeTimes";
+import { lazySurface } from "../lazySurface";
+import { failedDialog } from "../surfaceFailure";
+
+const GroupContextDialog = lazySurface(async () => ({
+  default: (await import("./GroupContextDialog")).GroupContextDialog,
+}), failedDialog("Group brief"));
 
 export type GroupChatState = Pick<
   Conversation,
@@ -39,6 +46,7 @@ export interface SidebarGroupActions {
   start: (conversation: Conversation) => void;
   starting: (groupId: string, conversationId: string, work: Promise<unknown>) => void;
   rename: (group: ConversationGroup, name: string) => void;
+  openBrief: (anchor: GroupContextRead, restoreFocus: () => void) => void;
   createChat: (project: Project, group: ConversationGroup) => void;
   move: (conversation: Conversation, offset: -1 | 1, among: readonly Pick<Conversation, "id">[]) => void;
   chats: () => { conversations: readonly Conversation[]; runs: readonly WorkspaceRun[] };
@@ -72,10 +80,16 @@ export function SidebarGroupActionsProvider({
   snapshot,
   run,
   createConversation,
+  online = true,
+  detached,
+  openDraft,
   children,
 }: {
   snapshot: AppSnapshot | null;
-  run: (key: string, command: CommandWithoutId, options?: { passive?: boolean }) => Promise<ServerEvent>;
+  online?: boolean;
+  detached?: ReadonlySet<string>;
+  openDraft?: (target: Conversation) => Promise<boolean>;
+  run: (key: string, command: CommandWithoutId, options?: { passive?: boolean; reportError?: boolean }) => Promise<ServerEvent>;
   createConversation: (
     project?: Project | null,
     location?: NewConversationLocation,
@@ -84,6 +98,7 @@ export function SidebarGroupActionsProvider({
   children: ReactNode;
 }): React.JSX.Element {
   const [listeners] = useState(() => new Set<(event: SidebarGroupEvent) => void>());
+  const [brief, setBrief] = useState<{ anchor: GroupContextRead; restoreFocus: () => void } | null>(null);
   const all = snapshot?.conversations;
   const watchers = snapshot?.watchers;
   const conversations = useMemo<readonly Conversation[]>(() => {
@@ -93,7 +108,8 @@ export function SidebarGroupActionsProvider({
   const emit = (event: SidebarGroupEvent): void => {
     for (const listener of listeners) listener(event);
   };
-  const send = (command: CommandWithoutId): Promise<ServerEvent> => run(command.type, command, { passive: true });
+  const send = (command: CommandWithoutId): Promise<ServerEvent> => run(command.type, command,
+    command.type.startsWith("conversation.group.context.") ? { passive: true, reportError: false } : { passive: true });
   const quietly = (work: Promise<unknown>): void => {
     void work.catch(() => undefined);
   };
@@ -158,6 +174,7 @@ export function SidebarGroupActionsProvider({
         .then((response) => offerUndo(response, [conversation], true)));
     },
     starting,
+    openBrief: (anchor, restoreFocus) => setBrief({ anchor, restoreFocus }),
     rename: ({ id: groupId }, name) => {
       const members = conversations.filter(({ archivedAt, group }) => archivedAt === null && group?.id === groupId);
       quietly(send({ type: "conversation.group.rename", payload: { groupId, name } })
@@ -186,6 +203,12 @@ export function SidebarGroupActionsProvider({
     <SidebarGroupActionsContext.Provider value={actions}>
       <SidebarGroupConversationsContext.Provider value={conversations}>
         {children}
+        {brief && snapshot && (
+          <Suspense fallback={null}>
+            <GroupContextDialog {...brief} snapshot={snapshot} online={online} send={actions.send}
+              detached={detached} openDraft={openDraft} onClose={() => setBrief(null)} />
+          </Suspense>
+        )}
       </SidebarGroupConversationsContext.Provider>
     </SidebarGroupActionsContext.Provider>
   );

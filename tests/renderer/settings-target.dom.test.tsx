@@ -194,7 +194,7 @@ describe("Settings external section targets", () => {
     expect(document.querySelector('[data-setting-id="database-backup"] time')).not.toHaveAttribute("title");
     expect(screen.getByText("Portable conversation recovery export"))
       .toBeVisible();
-    expect(screen.getByText("Projects, chats, groups and profiles as JSON, or optionally bundled with retained attachments. Imports create new supervised identities."))
+    expect(screen.getByText("Export projects, chats, group membership and profiles as JSON, optionally with attachments. Private group notes stay local. Imports create new supervised identities."))
       .toBeVisible();
     expect(screen.queryByText(/Provider credentials stay outside Inertia/u)).toBeNull();
   });

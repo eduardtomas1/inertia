@@ -374,7 +374,7 @@ export function DataSettings({
           id="recovery-export"
           className="runtime-log-setting"
           title="Portable conversation recovery export"
-          description="Projects, chats, groups and profiles as JSON, or optionally bundled with retained attachments. Imports create new supervised identities."
+          description="Export projects, chats, group membership and profiles as JSON, optionally with attachments. Private group notes stay local. Imports create new supervised identities."
           notice={recovery.notice}
           actions={(
             <>

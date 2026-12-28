@@ -6,7 +6,7 @@ import { isPreferredEditor } from "../editor-ids";
 import { isDatabaseStorageResult } from "../database-storage";
 import { authoritativeRunState } from "./run-state-schema";
 import { conversationHistoryCursorSchema } from "../conversation-history";
-import { conversationGroupRosterSchema, conversationGroupSchema } from "../conversation-group-schemas";
+import { conversationGroupResultValidators } from "./conversation-group-results-schema";
 import { isConversationGroupMembership } from "../conversation-groups";
 import { conversationSelectionResultSchema } from "../conversation-selection";
 import { isConversationAttachmentGallery } from "../conversation-attachment-gallery";
@@ -1088,11 +1088,7 @@ const REQUEST_RESULT_VALIDATORS = {
   "conversation.archived": archivedConversationsPage,
   "activity.detail": activityDetailReadResult,
   "conversation.created": (value) => stringField(value, "conversationId"),
-  "conversation.group.changed": (value) => (
-    value.snoozed === null || recordWithStrings(value.snoozed, "conversationId", "groupId", "until")
-  )
-    && (value.previous === null || conversationGroupRosterSchema.safeParse(value.previous).success)
-    && (value.current === null || conversationGroupSchema.safeParse(value.current).success),
+  ...conversationGroupResultValidators,
   "conversation.selection.changed": (value) => conversationSelectionResultSchema.safeParse(value).success,
   "conversation.fork.history": (value) => forkHistoryResultSchema.safeParse(value).success,
   "conversation.rollback": (value) => conversationRollbackResultSchema.safeParse(value).success,

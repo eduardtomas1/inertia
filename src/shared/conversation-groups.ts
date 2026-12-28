@@ -19,6 +19,7 @@ export interface ConversationGroupMembership extends ConversationGroup {
 
 export interface ConversationGroupRoster {
   group: ConversationGroup;
+  contextUndoId?: string;
   members: { conversationId: string; order: number }[];
 }
 

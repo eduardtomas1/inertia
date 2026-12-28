@@ -1,6 +1,6 @@
 {
   "colorThemesCss": 17775,
-  "coreJavaScript": 3077953,
+  "coreJavaScript": 3078871,
   "deferredAttachmentPreviewJavaScript": 10169,
   "deferredAttachmentStorageSettingsJavaScript": 6020,
   "deferredBackgroundTasksJavaScript": 21781,
@@ -59,7 +59,7 @@
   "mascotSettingsJavaScript": 8008,
   "morphiconsJavaScript": 21244,
   "morphingIconFeedbackJavaScript": 6292,
-  "preMergeConfidenceJavaScript": 25779,
+  "preMergeConfidenceJavaScript": 27329,
   "settingsJavaScript": 116499,
   "transcriptJavaScript": 783709
 }

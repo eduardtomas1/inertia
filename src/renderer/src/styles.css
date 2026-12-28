@@ -6271,15 +6271,6 @@ button.header-breadcrumb-project:hover {
   font-weight: 500;
 }
 
-.pre-merge-source-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 0 20px 12px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
 .pre-merge-source {
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -6288,28 +6279,6 @@ button.header-breadcrumb-project:hover {
 
 .pre-merge-source.is-claim {
   color: var(--warning);
-}
-
-.pre-merge-alert,
-.pre-merge-loading {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 20px;
-  border-bottom: 1px solid var(--line-soft);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-chrome);
-}
-
-.pre-merge-alert { color: var(--danger); }
-.pre-merge-alert > svg { flex: 0 0 auto; }
-
-.pre-merge-loading {
-  min-height: 180px;
-  justify-content: center;
-  border-bottom: 0;
 }
 
 .pre-merge-section {
@@ -6323,7 +6292,7 @@ button.header-breadcrumb-project:hover {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: start;
   gap: 8px;
   margin-bottom: 8px;
 }
@@ -6342,27 +6311,19 @@ button.header-breadcrumb-project:hover {
   line-height: var(--leading-chrome);
 }
 
-.pre-merge-state,
-.pre-merge-readiness-row > span {
+.pre-merge-state {
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-style: normal;
 }
 
-.pre-merge-state.is-exact,
-.pre-merge-readiness-row > span[data-state="ready"] {
+.pre-merge-state.is-exact {
   color: var(--status-completed);
 }
 
 .pre-merge-state.is-mismatch,
-.pre-merge-state.is-changed,
-.pre-merge-readiness-row > span[data-state="blocked"] {
+.pre-merge-state.is-changed {
   color: var(--danger);
-}
-
-.pre-merge-readiness-row > span[data-state="pending"],
-.pre-merge-readiness-row > span[data-state="not-proven"] {
-  color: var(--warning);
 }
 
 .pre-merge-identity-grid {
@@ -6533,15 +6494,6 @@ button.header-breadcrumb-project:hover {
 }
 .pre-merge-platforms strong { font-size: var(--text-sm); }
 .pre-merge-platforms span { color: var(--text-muted); font-size: var(--text-sm); }
-.pre-merge-platforms small {
-  grid-column: 2 / -1;
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .pre-merge-evidence-row {
   display: grid;
   min-width: 0;
@@ -6555,16 +6507,6 @@ button.header-breadcrumb-project:hover {
 .pre-merge-evidence-row:last-child { border-bottom: 0; }
 .pre-merge-evidence-row > span:not(.pre-merge-source) { min-width: 0; color: var(--text-muted); line-height: var(--leading-chrome); overflow-wrap: anywhere; }
 .pre-merge-evidence-note { grid-column: 3; margin: 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-chrome); }
-
-.pre-merge-readiness-row {
-  display: flex;
-  min-height: 36px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid var(--line-soft);
-  font-size: var(--text-sm);
-}
 
 .pre-merge-blockers { padding: 8px 0 8px 16px; list-style: disc; }
 .pre-merge-blockers li,
@@ -6582,17 +6524,15 @@ button.header-breadcrumb-project:hover {
 .pre-merge-caution { color: var(--warning); }
 
 .pre-merge-details {
-  margin-top: 8px;
+  margin-top: 4px;
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
 .pre-merge-details > summary {
   width: max-content;
   max-width: 100%;
-  border-radius: var(--radius-xs);
   color: var(--text);
   font-weight: 500;
-  cursor: pointer;
 }
 .pre-merge-details > ul { margin-top: 4px; }
 .pre-merge-details li { padding: 4px 0; }
@@ -6617,7 +6557,6 @@ button.header-breadcrumb-project:hover {
   .pre-merge-evidence-row { grid-template-columns: minmax(90px, auto) minmax(0, 1fr); }
   .pre-merge-evidence-row > span:not(.pre-merge-source),
   .pre-merge-evidence-note { grid-column: 2; }
-  .pre-merge-dialog .dialog-shell-footer-start { display: none; }
 }
 .release-info-status { margin-top: 12px; }
 .commit-path-heading { display: flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--text); font-size: var(--text-sm); font-weight: 500; }

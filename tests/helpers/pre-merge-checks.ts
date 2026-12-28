@@ -1,0 +1,41 @@
+const passed = [
+  "merge-ready",
+  "Windows x64 Electron (isolated 2/2)",
+  "Linux x64 Electron (display-sensitive)",
+  "Windows x64 Electron (display-sensitive)",
+  "macOS arm64 Electron (display-sensitive)",
+  "Linux x64 Electron (isolated)",
+  "macOS arm64 Electron (isolated)",
+  "Windows unit tests (2/4)",
+  "Windows x64 Electron (isolated 1/2)",
+  "Windows unit tests (4/4)",
+  "Linux x64",
+  "macOS x64",
+  "Windows unit tests (3/4)",
+  "Windows unit tests (1/4)",
+  "Linux ARM64",
+  "Windows ARM64",
+  "macOS arm64",
+  "macOS x64 unit tests (2/2)",
+  "Windows x64",
+  "macOS x64 unit tests (1/2)",
+  "Node 22.13 minimum runtime",
+  "Quality gate",
+  "Classify change evidence",
+];
+const skipped = [
+  "Report nightly certification",
+  "macOS arm64 lifecycle sentinel",
+  "Linux interaction and lifecycle",
+  "AutoCAD bridge (PowerShell)",
+  "SketchUp bridge (Ruby)",
+  "Linux core and portable conformance",
+  "Windows x64 lifecycle sentinel",
+];
+
+export const mixedPreMergeChecks = [...passed, ...skipped].map((name) => ({
+  name,
+  workflowName: "CI",
+  status: "COMPLETED",
+  conclusion: skipped.includes(name) ? "SKIPPED" : "SUCCESS",
+}));

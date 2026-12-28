@@ -15,6 +15,7 @@ import {
   type runRestrictedCli,
 } from "../../src/server/restricted-cli-runner";
 import { GitError } from "../../src/server/git/types";
+import { mixedPreMergeChecks } from "../helpers/pre-merge-checks";
 
 const execFileAsync = promisify(execFile);
 const directories: string[] = [];
@@ -48,96 +49,150 @@ afterEach(async () => {
   }));
 });
 
+const pullRequestIdentity = {
+  headRepository: { nameWithOwner: "openai/codex" },
+  baseRefOid: "b".repeat(40),
+};
+
+const platformChecks = ["Linux x64", "Windows x64", "macOS arm64"].map((name) => ({
+  name, workflowName: "CI", status: "COMPLETED", conclusion: "SUCCESS",
+}));
+
+async function inspectFixture(options: {
+  headRepository?: string;
+  number?: number;
+  required?: string | null;
+  checks?: typeof platformChecks;
+  reviewTruncated?: boolean;
+  unresolved?: boolean;
+  accessFailure?: RestrictedCliError;
+  finalFailure?: RestrictedCliError;
+  prOverrides?: Record<string, unknown>;
+  finalOverrides?: Record<string, unknown>;
+  reviewOverrides?: Record<string, unknown>;
+  onRevalidate?: (root: string) => Promise<void>;
+} = {}) {
+  const { root, head } = await repository();
+  const headRepository = options.headRepository ?? "openai/codex";
+  if (options.headRepository) {
+    await execFileAsync("git", [
+      "remote", "set-url", "origin", `https://github.com/${headRepository}.git`,
+    ], { cwd: root });
+  }
+  const number = options.number ?? 42;
+  const required = options.required === undefined ? "Linux x64" : options.required;
+  const checks = options.checks ?? platformChecks;
+  const identity = {
+    number,
+    headRepository: { nameWithOwner: headRepository },
+    headRefName: "feature/confidence",
+    headRefOid: head,
+    baseRefName: "main",
+    baseRefOid: pullRequestIdentity.baseRefOid,
+    state: "OPEN",
+    updatedAt: "2026-08-22T15:00:00Z",
+  };
+  const pullRequest = {
+    ...identity,
+    url: `https://github.com/openai/codex/pull/${number}`,
+    title: "Add exact-head confidence",
+    isDraft: false,
+    mergeStateStatus: "CLEAN",
+    reviewDecision: "APPROVED",
+    changedFiles: 3,
+    body: "## Verification\n\nAuthor-entered claim",
+    files: [
+      { path: "src/server/git/github-pre-merge.ts", additions: 10, deletions: 2 },
+      { path: "tests/server/github-pre-merge.test.ts", additions: 8, deletions: 0 },
+      { path: "src/renderer/src/components/PreMergeConfidenceDialog.tsx", additions: 12, deletions: 1 },
+    ],
+    statusCheckRollup: checks,
+    ...options.prOverrides,
+  };
+  const associated = [{
+    number,
+    state: "open",
+    head: { ref: identity.headRefName, sha: head, repo: { full_name: headRepository } },
+    base: {
+      ref: "main",
+      repo: { full_name: "openai/codex", html_url: "https://github.com/openai/codex" },
+    },
+  }];
+  const contexts = required ? [required] : [];
+  const protection = { required_status_checks: {
+    contexts,
+    checks: contexts.map((context) => ({ context, app_id: 77 })),
+  } };
+  const nodes = checks.map((check) => ({
+    ...check, __typename: "CheckRun", isRequired: check.name === required,
+    checkSuite: { app: { databaseId: 77 } }, pendingDeploymentRequest: null,
+  }));
+  const reviews = options.unresolved ? [{
+    id: "thread", path: "src/server/file.ts", isResolved: false, isOutdated: false,
+    comments: { nodes: [{ author: { login: "reviewer" }, body: "Please address this." }] },
+  }] : [];
+  const graph = { data: { repository: {
+    nameWithOwner: "openai/codex",
+    pullRequest: {
+      ...identity,
+      baseRef: {
+        name: "main", refUpdateRule: { requiredStatusCheckContexts: contexts },
+        rules: { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false } },
+      },
+      commits: { nodes: [{ commit: { oid: head, statusCheckRollup: {
+        contexts: { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false } },
+      } } }] },
+      potentialMergeCommit: null,
+    },
+  } } };
+  const review = { data: { repository: {
+    nameWithOwner: "openai/codex",
+    pullRequest: {
+      ...identity, ...options.reviewOverrides,
+      reviewThreads: {
+        nodes: reviews, totalCount: reviews.length, pageInfo: { hasNextPage: Boolean(options.reviewTruncated) },
+      },
+    },
+  } } };
+  let views = 0;
+  const runCli = vi.fn<typeof runRestrictedCli>(async (_executable, args, cliOptions) => {
+    const response = (value: unknown) => ({ stdout: JSON.stringify(value), stderr: "" });
+    if (args[0] === "pr") {
+      views += 1;
+      if (views === 2) {
+        if (options.finalFailure) throw options.finalFailure;
+        await options.onRevalidate?.(root);
+        return response({ ...pullRequest, ...options.finalOverrides });
+      }
+      return response(pullRequest);
+    }
+    if (args[1] === "graphql") return response(cliOptions.input?.includes("reviewThreads") ? review : graph);
+    if (args[3]?.includes("/branches/")) {
+      if (options.accessFailure) throw options.accessFailure;
+      return response({ name: "main", protected: true, commit: { sha: identity.baseRefOid }, protection });
+    }
+    return response(associated);
+  });
+  const signal = new AbortController().signal;
+  const confidence = await inspectGitHubPreMergeConfidence(root, { signal }, {
+    now: () => new Date(views === 2 ? "2026-08-22T15:02:30Z" : "2026-08-22T15:00:00Z"),
+    environment: async () => ({ env: { PATH: "/fake" }, pathEntries: ["/fake"] }),
+    executableCandidates: async () => ["/fake/gh"],
+    runCli,
+  });
+  return { confidence, root, head, signal, runCli };
+}
+
 describe("GitHub pre-merge confidence", () => {
   it("marks only a stable exact head with clean reviews and complete platforms ready", async () => {
-    const { root, head } = await repository();
-    const pullRequest = {
-      number: 42,
-      url: "https://github.com/openai/codex/pull/42",
-      title: "Add exact-head confidence",
-      state: "OPEN",
-      isDraft: false,
-      headRefName: "feature/confidence",
-      headRefOid: head,
-      baseRefName: "main",
-      mergeStateStatus: "CLEAN",
-      reviewDecision: "APPROVED",
-      updatedAt: "2026-08-22T15:00:00Z",
-      changedFiles: 3,
-      body: "## Verification\n\nAuthor-entered claim",
-      files: [
-        { path: "src/server/git/github-pre-merge.ts", additions: 10, deletions: 2 },
-        { path: "tests/server/github-pre-merge.test.ts", additions: 8, deletions: 0 },
-        { path: "src/renderer/src/components/PreMergeConfidenceDialog.tsx", additions: 12, deletions: 1 },
-      ],
-      statusCheckRollup: [
-        { name: "Linux x64", workflowName: "CI", status: "COMPLETED", conclusion: "SUCCESS" },
-        { name: "Windows x64", workflowName: "CI", status: "COMPLETED", conclusion: "SUCCESS" },
-        { name: "macOS arm64", workflowName: "CI", status: "COMPLETED", conclusion: "SUCCESS" },
-      ],
-    };
-    const associated = [{
-      number: 42,
-      state: "open",
-      head: {
-        ref: "feature/confidence",
-        sha: head,
-        repo: { full_name: "openai/codex" },
-      },
-      base: {
-        ref: "main",
-        repo: {
-          full_name: "openai/codex",
-          html_url: "https://github.com/openai/codex",
-        },
-      },
-    }];
-    let collectionComplete = false;
-    let pullRequestViews = 0;
-    const runCli = vi.fn<typeof runRestrictedCli>(async (_executable, args) => {
-      if (args[0] === "pr") {
-        pullRequestViews += 1;
-        if (pullRequestViews === 2) collectionComplete = true;
-      }
-      return {
-        stdout: args[0] === "api" && args[1] === "--method"
-          ? JSON.stringify(associated)
-          : args[0] === "pr" && args[1] === "view"
-            ? JSON.stringify(pullRequest)
-            : JSON.stringify({
-              data: {
-                repository: {
-                  pullRequest: {
-                    number: 42,
-                    headRefOid: head,
-                    updatedAt: pullRequest.updatedAt,
-                    reviewThreads: {
-                      nodes: [],
-                      pageInfo: { hasNextPage: false },
-                    },
-                  },
-                },
-              },
-            }),
-        stderr: "",
-      };
-    });
-
-    const confidence = await inspectGitHubPreMergeConfidence(root, {}, {
-      now: () => new Date(collectionComplete
-        ? "2026-08-22T15:02:30Z"
-        : "2026-08-22T15:00:00Z"),
-      environment: async () => ({ env: { PATH: "/fake" }, pathEntries: ["/fake"] }),
-      executableCandidates: async () => ["/fake/gh"],
-      runCli,
-    });
-
+    const { confidence, head, signal, root, runCli } = await inspectFixture();
     expect(confidence).toMatchObject({
       state: "ready",
       generatedAt: "2026-08-22T15:02:30.000Z",
       local: { branch: "feature/confidence", head, dirty: false },
       github: { number: 42, head, repository: "openai/codex" },
       identity: { state: "exact" },
+      requiredChecks: { state: "passed", checks: [{ name: "Linux x64", sourceAppId: 77 }] },
       platforms: [
         { platform: "Linux", state: "passed" },
         { platform: "Windows", state: "passed" },
@@ -148,86 +203,92 @@ describe("GitHub pre-merge confidence", () => {
       releaseReadiness: { state: "not-proven" },
       authorClaim: { source: "pull-request-body" },
     });
-    expect(confidence.changedTestFiles).toEqual([
-      "tests/server/github-pre-merge.test.ts",
-    ]);
-    expect(runCli).toHaveBeenCalledTimes(4);
-    expect(runCli.mock.calls[0]?.[1]).toEqual([
-      "api", "--method", "GET",
-      `repos/openai/codex/commits/${head}/pulls?per_page=100`,
-    ]);
-    expect(runCli.mock.calls[2]?.[1]).toEqual([
-      "api", "graphql", "--input", "-",
-    ]);
-    expect(runCli.mock.calls[2]?.[2].input).not.toContain("token");
-    expect(runCli.mock.calls[3]?.[1].slice(0, 3)).toEqual([
-      "pr", "view", "42",
+    expect(confidence.changedTestFiles).toEqual(["tests/server/github-pre-merge.test.ts"]);
+    expect(runCli).toHaveBeenCalledTimes(6);
+    for (const [executable, args, options] of runCli.mock.calls) {
+      expect(executable).toBe("/fake/gh");
+      expect(options).toMatchObject({ cwd: root, signal, timeoutMs: 30_000, maxOutputBytes: 1024 * 1024 });
+      if (args[1] === "graphql") {
+        expect(args).toEqual(["api", "graphql", "--input", "-"]);
+        expect(options.input).not.toContain("token");
+        expect(JSON.parse(options.input ?? "{}").query).toContain("query");
+      } else if (args[0] === "api") {
+        expect(args.slice(0, 3)).toEqual(["api", "--method", "GET"]);
+      } else {
+        expect(args.slice(0, 3)).toEqual(["pr", "view", "42"]);
+        expect(args.at(-1)).toContain("headRepository");
+      }
+    }
+    expect(runCli.mock.calls[0]?.[1][3]).toBe(`repos/openai/codex/commits/${head}/pulls?per_page=100`);
+    expect(runCli.mock.calls[5]?.[1].slice(0, 3)).toEqual(["pr", "view", "42"]);
+  });
+
+  it("separates the required result from 23 passed and 7 skipped jobs across the three platforms", async () => {
+    const { confidence } = await inspectFixture({ number: 834, required: "merge-ready", checks: mixedPreMergeChecks });
+    expect(confidence).toMatchObject({
+      state: "ready",
+      requiredChecks: { state: "passed", checks: [{ name: "merge-ready", state: "passed" }] },
+      mergeReadiness: { state: "blocked", blockers: ["7 checks are skipped."] },
+      releaseReadiness: { state: "not-proven" },
+    });
+    const counts = (checks: { state: string }[]) => ["passed", "skipped"].map((state) =>
+      checks.filter((check) => check.state === state).length);
+    expect(counts(confidence.checks)).toEqual([23, 7]);
+    expect(confidence.platforms.map((platform) => [platform.platform, ...counts(platform.checks)])).toEqual([
+      ["Linux", 4, 2], ["Windows", 9, 1], ["macOS", 6, 1],
     ]);
   });
 
-  it("withholds green when GitHub reports more review threads than the bounded page", async () => {
-    const { root, head } = await repository();
-    const pullRequest = {
-      number: 42,
-      url: "https://github.com/openai/codex/pull/42",
-      state: "OPEN",
-      isDraft: false,
-      headRefName: "feature/confidence",
-      headRefOid: head,
-      baseRefName: "main",
-      mergeStateStatus: "CLEAN",
-      reviewDecision: "APPROVED",
-      updatedAt: "2026-08-22T15:00:00Z",
-      changedFiles: 1,
-      files: [{ path: "src/server/git/github-pre-merge.ts", additions: 1, deletions: 0 }],
-      statusCheckRollup: [
-        { name: "Linux x64", status: "COMPLETED", conclusion: "SUCCESS" },
-        { name: "Windows x64", status: "COMPLETED", conclusion: "SUCCESS" },
-        { name: "macOS arm64", status: "COMPLETED", conclusion: "SUCCESS" },
-      ],
-    };
-    const associated = [{
-      number: 42,
-      state: "open",
-      head: {
-        ref: "feature/confidence",
-        sha: head,
-        repo: { full_name: "openai/codex" },
-      },
-      base: {
-        ref: "main",
-        repo: {
-          full_name: "openai/codex",
-          html_url: "https://github.com/openai/codex",
-        },
-      },
-    }];
-    const runCli = vi.fn<typeof runRestrictedCli>(async (_executable, args) => ({
-      stdout: args[0] === "api" && args[1] === "--method"
-        ? JSON.stringify(associated)
-        : args[0] === "pr"
-          ? JSON.stringify(pullRequest)
-        : JSON.stringify({
-          data: { repository: { pullRequest: {
-            number: 42,
-            headRefOid: head,
-            updatedAt: pullRequest.updatedAt,
-            reviewThreads: { nodes: [], pageInfo: { hasNextPage: true } },
-          } } },
-        }),
-      stderr: "",
-    }));
-
-    const confidence = await inspectGitHubPreMergeConfidence(root, {}, {
-      environment: async () => ({ env: { PATH: "/fake" }, pathEntries: ["/fake"] }),
-      executableCandidates: async () => ["/fake/gh"],
-      runCli,
+  it("keeps local edits, draft state, optional failures, missing platforms and reviews visible", async () => {
+    const { confidence } = await inspectFixture({
+      unresolved: true,
+      prOverrides: { isDraft: true, reviewDecision: "CHANGES_REQUESTED" },
+      checks: [platformChecks[0]!, { ...platformChecks[1]!, conclusion: "FAILURE" }],
+      onRevalidate: async (root) => await writeFile(join(root, "dirty.txt"), "changed"),
     });
+    expect(confidence.requiredChecks.state).toBe("passed");
+    expect(confidence.mergeReadiness.state).toBe("blocked");
+    expect(confidence.mergeReadiness.blockers).toEqual(expect.arrayContaining([
+      "The local repository has changes that are not represented by the PR head.",
+      "The pull request is still a draft.",
+      "1 check failed.",
+      "macOS coverage is missing.",
+      "1 actionable review thread remains.",
+      "GitHub records changes requested.",
+    ]));
+  });
 
+  it("shows unknown when rule access fails without erasing independently verified check results", async () => {
+    const { confidence } = await inspectFixture({
+      accessFailure: new RestrictedCliError("failed", "private response", undefined, "repository"),
+    });
+    expect(confidence).toMatchObject({
+      state: "unavailable",
+      requiredChecks: { state: "unknown", checks: [], detail: expect.stringContaining("access") },
+      identity: { state: "exact" },
+    });
+    expect(confidence.checks).toHaveLength(3);
+    expect(JSON.stringify(confidence)).not.toContain("private response");
+  });
+
+  it("propagates process cleanup failures from the required read", async () => {
+    const failure = new RestrictedCliError("cleanup", "cleanup failed");
+    await expect(inspectFixture({ accessFailure: failure })).rejects.toBe(failure);
+  });
+
+  it("keeps missing required work separate from a checkout with no reported checks", async () => {
+    const { confidence } = await inspectFixture({ checks: [] });
+    expect(confidence.requiredChecks).toMatchObject({ state: "missing", checks: [{ name: "Linux x64" }] });
+    expect(confidence.mergeReadiness.blockers).toContain("GitHub reported no checks for this head.");
+  });
+
+  it("withholds green when GitHub reports more review threads than the bounded page", async () => {
+    const { confidence } = await inspectFixture({ reviewTruncated: true });
     expect(confidence).toMatchObject({
       state: "unavailable",
       unavailableReason: "GitHub review-thread evidence is truncated.",
       reviewThreadsTruncated: true,
+      requiredChecks: { state: "unknown" },
       mergeReadiness: {
         state: "blocked",
         blockers: expect.arrayContaining(["GitHub evidence is incomplete or truncated."]),
@@ -235,87 +296,57 @@ describe("GitHub pre-merge confidence", () => {
     });
   });
 
-  it("discovers a fork branch pull request in its authoritative base repository", async () => {
-    const { root, head } = await repository();
-    await execFileAsync("git", [
-      "remote", "set-url", "origin", "https://github.com/contributor/codex.git",
-    ], { cwd: root });
-    const pullRequest = {
-      number: 73,
-      url: "https://github.com/openai/codex/pull/73",
-      title: "Cross-repository confidence",
-      state: "OPEN",
-      isDraft: false,
-      headRefName: "feature/confidence",
-      headRefOid: head,
-      baseRefName: "main",
-      mergeStateStatus: "CLEAN",
-      reviewDecision: "APPROVED",
-      updatedAt: "2026-08-22T15:00:00Z",
-      changedFiles: 1,
-      body: "",
-      files: [{ path: "src/server/git/github-pre-merge.ts", additions: 4, deletions: 1 }],
-      statusCheckRollup: [
-        { name: "Linux x64", status: "COMPLETED", conclusion: "SUCCESS" },
-        { name: "Windows x64", status: "COMPLETED", conclusion: "SUCCESS" },
-        { name: "macOS arm64", status: "COMPLETED", conclusion: "SUCCESS" },
-      ],
-    };
-    const associated = [{
-      number: 73,
-      state: "open",
-      head: {
-        ref: "feature/confidence",
-        sha: head,
-        repo: { full_name: "contributor/codex" },
-      },
-      base: {
-        ref: "main",
-        repo: {
-          full_name: "openai/codex",
-          html_url: "https://github.com/openai/codex",
-        },
-      },
-    }];
-    const runCli = vi.fn<typeof runRestrictedCli>(async (_executable, args) => ({
-      stdout: args[0] === "api" && args[1] === "--method"
-        ? JSON.stringify(associated)
-        : args[0] === "pr"
-          ? JSON.stringify(pullRequest)
-          : JSON.stringify({
-            data: { repository: { pullRequest: {
-              number: 73,
-              headRefOid: head,
-              updatedAt: pullRequest.updatedAt,
-              reviewThreads: { nodes: [], pageInfo: { hasNextPage: false } },
-            } } },
-          }),
-      stderr: "",
-    }));
-
-    const confidence = await inspectGitHubPreMergeConfidence(root, {}, {
-      environment: async () => ({ env: { PATH: "/fake" }, pathEntries: ["/fake"] }),
-      executableCandidates: async () => ["/fake/gh"],
-      runCli,
-    });
-
+  it("discovers a fork pull request and checks requirements on its authoritative base", async () => {
+    const { confidence, head, runCli } = await inspectFixture({ headRepository: "contributor/codex", number: 73 });
     expect(confidence).toMatchObject({
       state: "ready",
-      github: {
-        repository: "openai/codex",
-        number: 73,
-        head,
-      },
+      github: { repository: "openai/codex", number: 73, head },
+      requiredChecks: { state: "passed" },
       identity: { state: "exact" },
     });
-    expect(runCli.mock.calls[0]?.[1]).toEqual([
-      "api", "--method", "GET",
-      `repos/contributor/codex/commits/${head}/pulls?per_page=100`,
-    ]);
+    expect(runCli.mock.calls[0]?.[1][3]).toBe(`repos/contributor/codex/commits/${head}/pulls?per_page=100`);
+    expect(runCli.mock.calls[3]?.[1][3]).toBe("repos/openai/codex/branches/main");
     expect(runCli.mock.calls[1]?.[1]).toContain("openai/codex");
-    expect(runCli.mock.calls[3]?.[1]).toContain("openai/codex");
-    expect(JSON.parse(runCli.mock.calls[2]?.[2].input ?? "{}")).toMatchObject({
-      variables: { owner: "openai", name: "codex", number: 73 },
+    expect(runCli.mock.calls[5]?.[1]).toContain("openai/codex");
+    for (const index of [2, 4]) {
+      expect(JSON.parse(runCli.mock.calls[index]?.[2].input ?? "{}")).toMatchObject({
+        variables: { owner: "openai", name: "codex", number: 73 },
+      });
+    }
+  });
+
+  it.each([
+    ["a same-named branch in another fork", { headRepository: { nameWithOwner: "other/codex" } }],
+    ["a different remote commit", { headRefOid: "d".repeat(40) }],
+    ["a different source branch", { headRefName: "new-branch" }],
+    ["a retargeted PR", { baseRefName: "release" }],
+    ["a change on the base", { baseRefOid: "d".repeat(40) }],
+    ["a changed review", { updatedAt: "2026-08-22T15:01:00Z" }],
+  ])("discards the previous verdict after %s", async (_reason, finalOverrides) => {
+    const { confidence } = await inspectFixture({ finalOverrides });
+    expect(confidence).toMatchObject({
+      state: "unavailable", github: null, identity: { state: "changed" },
+      requiredChecks: { state: "unknown", checks: [] }, checks: [], mergeReadiness: { state: "blocked" },
+    });
+  });
+
+  it("discards approvals if the review query belongs to another fork", async () => {
+    const { confidence } = await inspectFixture({
+      reviewOverrides: { headRepository: { nameWithOwner: "other/codex" } },
+    });
+    expect(confidence).toMatchObject({ github: null, identity: { state: "changed" }, requiredChecks: { state: "unknown" } });
+  });
+
+  it("does not keep a successful result if the last read fails or a check changes", async () => {
+    const failed = await inspectFixture({ finalFailure: new RestrictedCliError("timeout", "timeout") });
+    expect(failed.confidence).toMatchObject({
+      state: "unavailable", github: null, checks: [], requiredChecks: { state: "unknown", checks: [] },
+    });
+    const changed = await inspectFixture({ finalOverrides: { statusCheckRollup: [
+      { ...platformChecks[0]!, conclusion: "FAILURE" }, ...platformChecks.slice(1),
+    ] } });
+    expect(changed.confidence).toMatchObject({
+      requiredChecks: { state: "unknown", checks: [] }, mergeReadiness: { state: "blocked" },
     });
   });
 
@@ -444,82 +475,20 @@ describe("GitHub pre-merge confidence", () => {
   });
 
   it("withholds green when the selected GitHub repository changes", async () => {
-    const { root, head } = await repository();
-    const pullRequest = {
-      number: 42,
-      url: "https://github.com/openai/codex/pull/42",
-      state: "OPEN",
-      isDraft: false,
-      headRefName: "feature/confidence",
-      headRefOid: head,
-      baseRefName: "main",
-      mergeStateStatus: "CLEAN",
-      reviewDecision: "APPROVED",
-      updatedAt: "2026-08-22T15:00:00Z",
-      changedFiles: 1,
-      files: [{ path: "src/server/git/github-pre-merge.ts", additions: 1, deletions: 0 }],
-      statusCheckRollup: [
-        { name: "Linux x64", status: "COMPLETED", conclusion: "SUCCESS" },
-        { name: "Windows x64", status: "COMPLETED", conclusion: "SUCCESS" },
-        { name: "macOS arm64", status: "COMPLETED", conclusion: "SUCCESS" },
-      ],
-    };
-    const associated = [{
-      number: 42,
-      state: "open",
-      head: {
-        ref: "feature/confidence",
-        sha: head,
-        repo: { full_name: "openai/codex" },
+    const { confidence } = await inspectFixture({
+      onRevalidate: async (root) => {
+        await execFileAsync("git", [
+          "remote", "set-url", "origin", "https://github.com/other/codex.git",
+        ], { cwd: root });
       },
-      base: {
-        ref: "main",
-        repo: {
-          full_name: "openai/codex",
-          html_url: "https://github.com/openai/codex",
-        },
-      },
-    }];
-    let pullRequestViews = 0;
-    const runCli = vi.fn<typeof runRestrictedCli>(async (_executable, args) => {
-      if (args[0] === "api" && args[1] === "--method") {
-        return { stdout: JSON.stringify(associated), stderr: "" };
-      }
-      if (args[0] === "pr") {
-        pullRequestViews += 1;
-        if (pullRequestViews === 2) {
-          await execFileAsync("git", [
-            "remote", "set-url", "origin", "https://github.com/other/codex.git",
-          ], { cwd: root });
-        }
-        return { stdout: JSON.stringify(pullRequest), stderr: "" };
-      }
-      return {
-        stdout: JSON.stringify({
-          data: { repository: { pullRequest: {
-            number: 42,
-            headRefOid: head,
-            updatedAt: pullRequest.updatedAt,
-            reviewThreads: { nodes: [], pageInfo: { hasNextPage: false } },
-          } } },
-        }),
-        stderr: "",
-      };
     });
-
-    const confidence = await inspectGitHubPreMergeConfidence(root, {}, {
-      environment: async () => ({ env: { PATH: "/fake" }, pathEntries: ["/fake"] }),
-      executableCandidates: async () => ["/fake/gh"],
-      runCli,
-    });
-
     expect(confidence).toMatchObject({
       identity: { state: "changed" },
+      requiredChecks: { state: "unknown", checks: [] },
+      github: null,
       mergeReadiness: {
         state: "blocked",
-        blockers: expect.arrayContaining([
-          "The local and GitHub heads are not an exact stable match.",
-        ]),
+        blockers: expect.arrayContaining(["The local and GitHub heads are not an exact stable match."]),
       },
     });
   });
@@ -548,6 +517,8 @@ describe("GitHub pre-merge confidence", () => {
 
     expect(discovery).toEqual({
       number: 73,
+      head: "d".repeat(40),
+      baseBranch: "main",
       repositorySlug: "openai/codex",
       repositoryBaseUrl: "https://github.com/openai/codex",
     });
@@ -710,6 +681,7 @@ describe("GitHub pre-merge confidence", () => {
         state: "OPEN",
         isDraft: false,
         reviewDecision: "",
+        ...pullRequestIdentity,
         headRefName: "feature/confidence",
         baseRefName: "main",
         headRefOid: "c".repeat(40),
@@ -738,6 +710,7 @@ describe("GitHub pre-merge confidence", () => {
         state: "OPEN",
         isDraft: false,
         reviewDecision: "",
+        ...pullRequestIdentity,
         headRefName: "feature/confidence",
         baseRefName: "main",
         headRefOid: "c".repeat(40),
@@ -766,6 +739,7 @@ describe("GitHub pre-merge confidence", () => {
       state: "OPEN",
       isDraft: false,
       reviewDecision: "",
+      ...pullRequestIdentity,
       headRefName: "feature/confidence",
       baseRefName: "main",
       headRefOid: "c".repeat(40),
@@ -806,6 +780,7 @@ describe("GitHub pre-merge confidence", () => {
       state: "OPEN",
       isDraft: false,
       reviewDecision: "",
+      ...pullRequestIdentity,
       headRefName: "feature/confidence",
       baseRefName: "main",
       headRefOid: "c".repeat(40),
@@ -838,6 +813,7 @@ describe("GitHub pre-merge confidence", () => {
           state: "OPEN",
           isDraft: false,
           reviewDecision: "",
+          ...pullRequestIdentity,
           headRefName: "feature/confidence",
           baseRefName,
           headRefOid: "c".repeat(40),
@@ -860,6 +836,7 @@ describe("GitHub pre-merge confidence", () => {
         state: "OPEN",
         isDraft: "false",
         reviewDecision: "",
+        ...pullRequestIdentity,
         headRefName: "feature/confidence",
         baseRefName: "main",
         headRefOid: "c".repeat(40),
@@ -881,6 +858,7 @@ describe("GitHub pre-merge confidence", () => {
         state: "OPEN",
         isDraft: false,
         reviewDecision: "",
+        ...pullRequestIdentity,
         headRefName: "feature/confidence",
         baseRefName: "main",
         headRefOid: "c".repeat(40),
@@ -903,6 +881,7 @@ describe("GitHub pre-merge confidence", () => {
           state: "OPEN",
           isDraft: false,
           reviewDecision,
+          ...pullRequestIdentity,
           headRefName: "feature/confidence",
           baseRefName: "main",
           headRefOid: "c".repeat(40),

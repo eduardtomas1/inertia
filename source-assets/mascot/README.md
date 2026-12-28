@@ -2,6 +2,8 @@
 
 ## Orbit, Sprout and Ember
 
+[Studio render](../../docs/screenshots/mascot/companions.png) · [Desktop capture](../../docs/screenshots/mascot/companions.gif) · [Dark settings](../../docs/screenshots/mascot/characters-dark.png) · [Light settings](../../docs/screenshots/mascot/characters-light.png)
+
 [`inertia-companions.blend`](inertia-companions.blend) contains three editable character collections and a shared Cycles studio. Each figure has an articulated hierarchy for its head, eyes, arms, gloves, boots and props. The chest and laptop badges reuse the front cursor shell from Inertia study 06 below. Enable one character collection at a time for both viewport and render. The timeline markers identify each pose or loop at 24 fps.
 
 Render into a fresh directory with Blender 5.2 and encode with Python 3 and Pillow with WebP animation support. Add `--optix` after the output directory to render with a compatible NVIDIA GPU.

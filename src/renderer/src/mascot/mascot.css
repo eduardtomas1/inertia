@@ -6,9 +6,14 @@ body { user-select: none; }
 .mascot { position: absolute; left: 0; bottom: 0; width: 240px; height: 334px; }
 .mascot-drag { position: absolute; top: 230px; left: 72px; width: 96px; height: 98px; -webkit-app-region: no-drag; cursor: grab; touch-action: none; }
 .mascot[data-placement="system"] .mascot-drag { -webkit-app-region: drag; }
-.mascot img { position: absolute; inset: 0; width: 96px; height: 96px; image-rendering: pixelated; pointer-events: none; }
+.mascot img { position: absolute; inset: 0; width: 96px; height: 96px; pointer-events: none; }
+.mascot:is([data-character="classic"], [data-character="custom"]) img { image-rendering: pixelated; }
 .mascot-pickup, .mascot-lift { opacity: 0; }
-.mascot-lift { position: absolute; inset: 0; width: 96px; height: 96px; visibility: visible; pointer-events: none; image-rendering: pixelated; background: url("../assets/mascot/pickup-lift.webp?no-inline") 0px 0px / 1248px 96px no-repeat; }
+.mascot-lift { position: absolute; inset: 0; width: 96px; height: 96px; visibility: visible; pointer-events: none; background: 0 0 / 1248px 96px no-repeat; }
+.mascot[data-character="classic"] .mascot-lift { image-rendering: pixelated; background-image: url("../assets/mascot/pickup-lift.webp?no-inline"); }
+.mascot[data-character="orbit"] .mascot-lift { background-image: url("/mascot/orbit/lift.webp"); }
+.mascot[data-character="sprout"] .mascot-lift { background-image: url("/mascot/sprout/lift.webp"); }
+.mascot[data-character="ember"] .mascot-lift { background-image: url("/mascot/ember/lift.webp"); }
 .mascot[data-dragging="true"] .mascot-drag { cursor: grabbing; }
 .mascot[data-dragging="true"] .mascot-activity { opacity: 0; }
 .mascot[data-dragging="true"] .mascot-pickup { opacity: 1; }
@@ -21,7 +26,7 @@ body { user-select: none; }
 .mascot[data-motion="true"][data-dragging="true"] .mascot-lift { opacity: 1; visibility: hidden; background-position-x: -1152px; transition: background-position 400ms steps(12), opacity 80ms linear, visibility 0s linear 500ms; }
 .mascot[data-motion="true"][data-dragging="true"] .mascot-activity { transition: opacity 80ms linear; }
 .mascot[data-motion="true"][data-dragging="true"] .mascot-pickup { transition: opacity 100ms linear 400ms; }
-.mascot[data-sprites="custom"] .mascot-lift { display: none; }
+.mascot:is([data-sprites="custom"], [data-motion="false"]) .mascot-lift { display: none; }
 .mascot[data-sprites="custom"] .mascot-activity,
 .mascot[data-sprites="custom"][data-dragging="true"] .mascot-pickup { transition-delay: 0s; }
 .mascot-status { position: absolute; bottom: 124px; left: 4px; display: flex; flex-direction: column; -webkit-app-region: no-drag; width: 232px; height: 116px; border: 1px solid var(--bubble-border); border-radius: 14px; background: var(--bubble) linear-gradient(#ffffff08, #ffffff00 70%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); color: var(--text); transition: background-color 140ms ease, border-color 140ms ease; }
@@ -35,6 +40,9 @@ body { user-select: none; }
 .mascot-dot[data-tone="problem"], .mascot[data-tone="problem"] .mascot-heading .mascot-dot { background: var(--problem); }
 .mascot-dot[data-tone="auto"] { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
 .mascot-label { min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; }
+.mascot-summary { flex: none; margin-left: auto; font-size: 12px; line-height: 15px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.mascot-summary:empty { display: none; }
+.mascot[data-tone="attention"] .mascot-summary { color: var(--attention); }
 .mascot-time { flex: none; margin-left: auto; padding-left: 6px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .mascot-chat { display: flex; gap: 5px; margin-top: 2px; font-size: 12px; line-height: 15px; color: var(--muted); white-space: nowrap; min-width: 0; }
 .mascot-project { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--faint); }
@@ -51,6 +59,7 @@ body { user-select: none; }
 .mascot-open:focus-visible, .mascot-picker:focus-visible, .mascot-option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .mascot:focus { outline: none; }
 .mascot[data-keyboard-focus="true"]:focus-visible .mascot-status { outline: 2px solid var(--focus); outline-offset: -2px; }
+.mascot[data-compact="true"] .mascot-status { height: 33px; }
 .mascot[data-compact="true"] .mascot-open { height: 31px; }
 .mascot[data-compact="true"] :is(.mascot-chat, .mascot-message, .mascot-footer) { display: none; }
 .mascot[data-artwork="thinking"] .mascot-speech-dots { display: none; }

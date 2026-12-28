@@ -1,9 +1,9 @@
 import {
-  emptyMascotStatus, isLiveMascotPhase, MASCOT_CHAT_LIMIT, MASCOT_COMPACT_HEIGHT, MASCOT_LABELS, mascotBubbleHeight,
+  emptyMascotStatus, isLiveMascotPhase, MASCOT_CHAT_LIMIT, MASCOT_COMPACT_HEIGHT, MASCOT_LABELS, mascotBubbleHeight, mascotCharacter,
   type MascotAction, type MascotBridge, type MascotGesture, type MascotSnapshot, type MascotStatus,
 } from "../../../shared/mascot";
 import { mascotChatChoices } from "../../../shared/mascot-choices";
-import { mascotArtwork, readMascotAssets } from "./assets";
+import { mascotArtwork, modelImage, readMascotAssets, spritePose } from "./assets";
 import { mascotActionLabel, mascotElapsed, mascotShortLabel, mascotTone } from "./copy";
 
 declare global { interface Window { mascot: MascotBridge } }
@@ -20,6 +20,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
   const button = select<HTMLButtonElement>(".mascot-open");
   const heading = select(".mascot-heading");
   const label = select(".mascot-label");
+  const summary = select(".mascot-summary");
   const time = select(".mascot-time");
   const detail = select(".mascot-detail");
   const project = select(".mascot-project");
@@ -130,7 +131,17 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
   };
 
   const render = (): void => {
+    if (!received) return;
     const { status, preferences } = snapshot;
+    const statusOnly = Boolean(preferences.statusOnly);
+    const returnFocus = statusOnly && (chooser.contains(document.activeElement) || rowList.contains(document.activeElement));
+    if (statusOnly) {
+      choosing = false;
+      if (options.size) {
+        options.clear();
+        list.replaceChildren();
+      }
+    }
     const chats = snapshot.chats ?? [];
     const pinned = snapshot.pinned ?? null;
     const live = isLiveMascotPhase(status.phase);
@@ -138,27 +149,31 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     const dragging = Boolean(snapshot.dragging);
     const animated = moving && !dragging
       && !settled && (live || status.phase === "completed");
-    const artwork = snapshot.sprites?.files ?? mascotAssets;
-    const src = artwork[mascotArtwork(status.phase)][animated ? "animation" : "poster"];
+    const character = mascotCharacter(preferences, Boolean(snapshot.sprites));
+    const model = character !== "custom" && character !== "classic" ? character : null;
+    const artwork = character === "custom" ? snapshot.sprites!.files : mascotAssets;
+    const pose = mascotArtwork(status.phase);
+    const src = model ? modelImage(model, pose, animated) : artwork[spritePose(pose)][animated ? "animation" : "poster"];
     if (image.getAttribute("src") !== src) image.setAttribute("src", src);
     image.dataset.animated = String(animated);
-    const pickup = artwork.pickup[moving && dragging ? "animation" : "poster"];
+    const pickup = model ? modelImage(model, "pickup", moving && dragging) : artwork.pickup[moving && dragging ? "animation" : "poster"];
     if (pickupImage.getAttribute("src") !== pickup) pickupImage.setAttribute("src", pickup);
     pickupImage.dataset.animated = String(moving && dragging);
     main.dataset.dragging = String(dragging);
     main.dataset.motion = String(moving);
     main.dataset.placement = snapshot.placement ?? "manual";
-    main.dataset.sprites = snapshot.sprites ? "custom" : "default";
+    main.dataset.character = character;
+    main.dataset.sprites = character === "custom" ? "custom" : "default";
     main.dataset.phase = status.phase;
     main.dataset.tone = mascotTone(status.phase);
     main.dataset.pinned = String(Boolean(pinned));
-    main.dataset.artwork = mascotArtwork(status.phase);
-    main.dataset.compact = String(!status.conversationId && !choosing);
+    main.dataset.artwork = model ? pose : spritePose(pose);
+    main.dataset.compact = String(statusOnly || (!status.conversationId && !choosing));
     label.textContent = status.quietSince ? `No updates for ${mascotElapsed(status.quietSince, Date.now(), true)}` : MASCOT_LABELS[status.phase];
     time.textContent = status.since ? mascotElapsed(status.since, Date.now(), live) : "";
     button.disabled = !status.conversationId;
     project.textContent = status.projectName ?? "";
-    title.textContent = status.chatTitle ?? "Inertia";
+    title.textContent = statusOnly ? "" : status.chatTitle ?? "Inertia";
     message.textContent = status.message ?? "";
     actionLabel.textContent = status.conversationId ? mascotActionLabel(status.phase) : "";
     const exact = Boolean(snapshot.counts) || chats.length < MASCOT_CHAT_LIMIT;
@@ -168,13 +183,15 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     const amount = (count: number): string => count > 99 ? "99+" : `${count}${exact ? "" : "+"}`;
     const counted = (count: number, one: string, many: string): string => `${amount(count)} ${count === 1 && exact ? one : many}`;
     const plan = mascotTone(status.phase) === "live" ? status.steps : null;
+    const brief = attention > 1 ? `${amount(attention)} need you` : plan ? `${plan.completed}/${plan.total}` : "";
+    summary.textContent = statusOnly && status.conversationId ? `${brief} ↗` : "";
     steps.hidden = !plan;
     if (plan) stepsFill.style.setProperty("--mascot-steps", String(plan.completed / plan.total));
     detail.textContent = plan ? `${plan.completed} of ${plan.total} steps` : status.progress ?? "";
-    button.setAttribute("aria-label", [label.textContent, time.textContent, title.textContent, project.textContent, message.textContent, detail.textContent, actionLabel.textContent].filter(Boolean).join(". "));
-    button.title = `${[title.textContent, project.textContent].filter(Boolean).join(" — ")}\n${message.textContent}\n${actionLabel.textContent}`;
+    button.setAttribute("aria-label", [label.textContent, statusOnly && attention > 1 && brief, time.textContent, title.textContent, project.textContent, message.textContent, detail.textContent, actionLabel.textContent].filter(Boolean).join(". "));
+    button.title = statusOnly ? actionLabel.textContent : `${[title.textContent, project.textContent].filter(Boolean).join(" — ")}\n${message.textContent}\n${actionLabel.textContent}`;
     const shownRows = snapshot.rows ?? [];
-    const otherCount = snapshot.counts?.others ?? shownRows.length;
+    const otherCount = statusOnly ? 0 : snapshot.counts?.others ?? shownRows.length;
     renderRows(shownRows, otherCount);
     const height = main.dataset.compact === "true" ? MASCOT_COMPACT_HEIGHT : mascotBubbleHeight(shownRows.length, otherCount);
     bubble.style.height = `${height}px`;
@@ -184,7 +201,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     }
     const spoken = ["attention", "done", "problem"].includes(mascotTone(status.phase)) ? status.message ?? "" : "";
     const announcement = [label.textContent, status.conversationId ? title.textContent : "", spoken].filter(Boolean).join(". ");
-    const key = `${status.phase}\u0000${status.conversationId}\u0000${spoken}\u0000${Boolean(status.quietSince)}`;
+    const key = `${status.phase}\u0000${status.conversationId}\u0000${spoken}\u0000${Boolean(status.quietSince)}\u0000${statusOnly}`;
     if (key !== announced) { announced = key; announcer.textContent = announcement; }
     const pickerFocused = document.activeElement === picker;
     picker.hidden = !choosing && !pinned && chats.every((chat) => chat.conversationId === status.conversationId);
@@ -198,7 +215,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     button.hidden = choosing;
     rowList.hidden ||= choosing;
     chooser.hidden = !choosing;
-    if (pickerFocused && picker.hidden) (button.disabled ? main : button).focus({ preventScroll: true });
+    if (returnFocus || (pickerFocused && picker.hidden)) (button.disabled ? main : button).focus({ preventScroll: true });
     if (choosing) renderChats(chats, pinned);
     clearTimeout(clock);
     if (status.since && active && !document.hidden) {
@@ -208,6 +225,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
   };
   const update = (value: MascotSnapshot): void => {
     if (!active) return;
+    received = true;
     if (value.gesture) {
       if (value.gesture[0] !== gesture[0] || value.gesture[1] > gesture[1]) gesture = value.gesture;
       if (!value.dragging && value.gesture[0] === gesture[0] && value.gesture[1] === gesture[1]) releasePointer();
@@ -290,7 +308,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     const action = actions[event.key];
     if (action) { event.preventDefault(); perform(action); }
   };
-  const unsubscribe = bridge.onChanged((value) => { received = true; update(value); });
+  const unsubscribe = bridge.onChanged(update);
   void bridge.snapshot().then((value) => { if (!received) update(value); })
     .catch(() => { if (active) label.textContent = "Open Inertia to continue"; });
   main.addEventListener("keydown", key, eventOptions);
@@ -305,7 +323,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
   media.addEventListener("change", render, eventOptions);
   window.addEventListener("focus", focus, eventOptions);
   window.addEventListener("blur", blur, eventOptions);
-  render();
+  if (!received) label.textContent = MASCOT_LABELS.unavailable;
   // Set the keyboard target without requesting native window activation.
   main.focus({ preventScroll: true });
   return () => {

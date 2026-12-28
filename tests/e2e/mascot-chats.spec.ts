@@ -2,6 +2,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { MascotPreferences, MascotSettingsBridge } from "../../src/shared/mascot";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture, type AppFixture } from "./support/app-fixture";
 import { mascotChatsProviderFixture } from "./support/mascot-chats-provider-fixture";
@@ -52,6 +53,10 @@ test("mascot follows three provider chats by priority, lists the others and spea
     const title = overlay.locator(".mascot-title");
     const message = overlay.locator(".mascot-message");
     const rows = overlay.getByRole("group", { name: "Other chats" });
+    const configure = async (change: Partial<MascotPreferences>) => app.page.evaluate(async (settings) => {
+      const mascot = (window as unknown as { inertiaMascot: MascotSettingsBridge }).inertiaMascot;
+      await mascot.configure({ ...(await mascot.snapshot()).preferences, ...settings });
+    }, change);
     const rowTexts = async (): Promise<string[]> => (await rows.getByRole("button").allTextContents()).map((text) => text.replace(/\s+/gu, " ").trim());
     await expect(mascot).toBeVisible();
     await overlay.evaluate((bare) => {
@@ -120,6 +125,19 @@ test("mascot follows three provider chats by priority, lists the others and spea
     await expect.poll(rowTexts).toEqual([`${TITLES.B}· needs you`, `${TITLES.C}· working 0/3`]);
     await expect(title).toHaveText(TITLES.A);
     await expect(mascot).toHaveAttribute("data-phase", "waiting-for-input");
+    await configure({ character: "sprout", statusOnly: true });
+    const activity = overlay.locator(".mascot-activity");
+    await expect(activity).toHaveAttribute("src", "./mascot/sprout/question-loop.webp");
+    await activity.evaluate((image) => (image as HTMLImageElement).decode());
+    await expect(overlay.locator(".mascot-status")).toHaveCSS("height", "33px");
+    await expect(overlay.locator(".mascot-summary")).toHaveText("2 need you ↗");
+    await expect(rows).toBeHidden();
+    await expect(overlay.locator(".mascot-picker")).toBeHidden();
+    expect(await mascot.innerHTML()).not.toMatch(/Should the mascot|Refactor the desktop|Fix flaky|Write release notes/u);
+    await capture(app, overlay, "status-only", info);
+    await configure({ statusOnly: false });
+    await expect(title).toHaveText(TITLES.A);
+    await expect(rows.getByRole("button")).toHaveCount(2);
     await capture(app, overlay, "question-shown-approval-listed", info);
 
     await select("A");
@@ -133,19 +151,27 @@ test("mascot follows three provider chats by priority, lists the others and spea
     await expect.poll(() => app.page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Message");
     await expect(title).toHaveText(TITLES.B);
     await expect(mascot).toHaveAttribute("data-phase", "waiting-for-approval");
+    await expect(activity).toHaveAttribute("src", "./mascot/sprout/approval-loop.webp");
+    await overlay.emulateMedia({ reducedMotion: "reduce" });
+    await expect(activity).toHaveAttribute("src", "./mascot/sprout/approval.webp");
+    await overlay.emulateMedia({ reducedMotion: "no-preference" });
     await expect(message).toHaveText("Run rm -rf node_modules/.vite && npm ci? — Clear the Vite cache and reinstall dependencies, because the failure only appears with a stale optimized dependency bundle.");
     await gate("A-4");
     await expect.poll(rowTexts).toEqual([`${TITLES.C}· working 0/3`, `${TITLES.A}· working 3/4`]);
     await capture(app, overlay, "approval-shown", info);
 
+    await configure({ statusOnly: true });
+    await expect(message).toHaveText("");
     await overlay.getByRole("button", { name: /Review approval/u }).click();
     await expect(app.page.getByRole("heading", { name: TITLES.B, level: 1 })).toBeVisible();
     const approval = approvalStatus(app.page);
+    await configure({ character: "ember", statusOnly: false });
     await decideApproval(approval, "approve");
     await expect(approval).toHaveCount(0);
     await select("C");
     await gate("B-3");
     await expect(mascot).toHaveAttribute("data-phase", "failed");
+    await expect(activity).toHaveAttribute("src", "./mascot/ember/issue.webp");
     await expect(title).toHaveText(TITLES.B);
     await expect(message).toHaveText(/^The login test still fails after reinstalling: TimeoutError waiting for selector "#submit"/u);
     await expect(overlay.locator(".mascot-picker")).toBeVisible();
@@ -169,6 +195,7 @@ test("mascot follows three provider chats by priority, lists the others and spea
     await select("B");
     await expect(title).toHaveText(TITLES.C);
     await expect(mascot).toHaveAttribute("data-phase", "completed");
+    await expect(mascot).toHaveAttribute("data-artwork", "idea");
     await expect(message).toHaveText("Release notes drafted in CHANGELOG.md under v0.0.72.");
     await expect(rows).toBeHidden();
     await capture(app, overlay, "result-shown", info);

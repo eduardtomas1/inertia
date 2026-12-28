@@ -87,6 +87,20 @@ describe("mascot placement and contracts", () => {
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 
+  it("round trips a character and status view without accepting extra fields or paths", () => {
+    const directory = mkdtempSync(join(tmpdir(), "mascot-character-"));
+    try {
+      const path = join(directory, "state.json");
+      const preferences = { enabled: true, motion: false, character: "ember", statusOnly: true } as const;
+      writeMascotWindowState(path, { preferences, positions: [] });
+      expect(readMascotWindowState(path).preferences).toEqual(preferences);
+      for (const change of [
+        { character: "../file" }, { character: "toString" }, { character: null }, { character: undefined },
+        { character: ["orbit"] }, { statusOnly: 1 }, { statusOnly: null }, { extra: false },
+      ]) expect(parseMascotPreferences({ ...preferences, ...change })).toBeNull();
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+
   it("uses the cursor's destination display in DIP across seams, gaps, and vertical arrangements", () => {
     const right = { workArea: { x: 1440, y: 100, width: 1280, height: 720 } };
     expect(mascotBounds({ x: 1321, y: 0 }, [primary, right], { x: 1441, y: 260 }))

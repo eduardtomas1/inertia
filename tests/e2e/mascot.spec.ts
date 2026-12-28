@@ -1,5 +1,5 @@
 // @inertia-e2e-resource primary-display
-import type { MascotBridge } from "../../src/shared/mascot";
+import type { MascotBridge, MascotSettingsBridge } from "../../src/shared/mascot";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -227,6 +227,23 @@ test("optional mascot follows runtime states, remembers movement, and owns a res
       await overlay.mouse.up();
       await expect(overlay.locator("main")).toHaveAttribute("data-dragging", "false");
       await expect(overlay.locator(".mascot-activity")).toHaveCSS("opacity", "1");
+      const choose = (character: "orbit" | "classic") => main.evaluate(async (choice) => {
+        const bridge = (window as unknown as { inertiaMascot: MascotSettingsBridge }).inertiaMascot;
+        await bridge.configure({ ...(await bridge.snapshot()).preferences, character: choice });
+      }, character);
+      await choose("orbit");
+      await expect(overlay.locator(".mascot-activity")).toHaveAttribute("src", "./mascot/orbit/working-loop.webp");
+      await overlay.mouse.down();
+      const pickedUp = overlay.locator(".mascot-pickup");
+      await expect(pickedUp).toHaveAttribute("src", "./mascot/orbit/pickup-loop.webp");
+      await pickedUp.evaluate((image) => (image as HTMLImageElement).decode());
+      await expect(pickedUp).toHaveCSS("opacity", "1");
+      await capture(overlay, "orbit-pickup", info);
+      await overlay.mouse.up();
+      await expect(overlay.locator(".mascot-activity")).toHaveCSS("opacity", "1");
+      await expect(overlay.locator(".mascot-activity")).toHaveAttribute("data-animated", "true");
+      await capture(overlay, "orbit-working", info);
+      await choose("classic");
     } finally { await cursor.evaluate((value) => value.restore()); await cursor.dispose(); }
     await overlay.emulateMedia({ reducedMotion: "reduce" });
     await expect(overlay.locator(".mascot-activity")).toHaveAttribute("data-animated", "false");

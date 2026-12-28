@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BrowserWindowConstructorOptions, IpcMainInvokeEvent, Rectangle } from "electron";
@@ -268,6 +268,76 @@ describe("mascot chat selection", () => {
     expect(app.mascot.snapshot()).toMatchObject({ pinned: null, status: { conversationId: "busy-00" } });
     expect(listed()).toHaveLength(MASCOT_CHAT_LIMIT);
     expect(app.focusChat).toHaveBeenCalledTimes(2);
+  });
+
+  it("redacts previews and the native menu, follows urgency and restores the prior pin", async () => {
+    const app = await fixture();
+    const preferences = { enabled: true, motion: true, character: "sprout" };
+    await app.invoke(MASCOT_IPC.configure, [preferences]);
+    const overlay = harness.windows[1] as WindowDouble;
+    const urgent = { ...chat("a", "waiting-for-input"), chatTitle: "Secret title", projectName: "Secret project",
+      message: "Secret message", progress: "Secret progress" };
+    const pinned = { ...chat("b", "completed"), chatTitle: "Secret result" };
+    app.mascot.observe(feed(urgent, [urgent, pinned]));
+    await app.invoke(MASCOT_IPC.action, ["pin", "b"], overlay);
+    app.mascot.observe(feed(urgent, [urgent, pinned], "b", { attention: 1, chats: 2, others: 1 }, 1, [urgent]));
+    expect(app.mascot.snapshot().status).toEqual(pinned);
+    await app.invoke(MASCOT_IPC.configure, [{ ...preferences, statusOnly: true }]);
+    const hidden = await app.invoke(MASCOT_IPC.snapshot, [], overlay) as MascotSnapshot;
+    expect(hidden).toMatchObject({
+      status: { conversationId: "a", phase: "waiting-for-input", chatTitle: null, projectName: null, message: null, progress: null },
+      rows: [], chats: [], pinned: null, counts: { attention: 1 },
+    });
+    expect(JSON.stringify(hidden)).not.toContain("Secret");
+    await expect(app.invoke(MASCOT_IPC.action, ["pin", "b"], overlay)).rejects.toThrow("hidden");
+    await expect(app.invoke(MASCOT_IPC.action, ["open-chat", pinned], overlay)).rejects.toThrow("changed");
+    await app.invoke(MASCOT_IPC.action, ["open-chat", hidden.status], overlay);
+    expect(app.openChat).toHaveBeenCalledExactlyOnceWith("a");
+    overlay.webContents.emit("context-menu");
+    const menu = harness.menus.at(-1) as MenuItemDouble[];
+    expect(JSON.stringify(menu)).not.toContain("Secret");
+    expect(menu.find((item) => item.label === "Show chat")).toMatchObject({ visible: false });
+    const toggle = menu.find((item) => item.label === "Status only")!;
+    expect(toggle).toMatchObject({ checked: true });
+    toggle.click!();
+    expect(app.mascot.snapshot()).toMatchObject({ status: pinned, pinned: "b", rows: [urgent] });
+    expect(readMascotWindowState(join(app.directory, "mascot-window-state.json")).preferences).toEqual({ ...preferences, statusOnly: false });
+  });
+
+  it("allows changes after the selected custom pack goes missing between launches", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "mascot-missing-pack-"));
+    const path = join(directory, "mascot-window-state.json");
+    const preferences = { enabled: false, motion: true, statusOnly: true };
+    writeFileSync(path, JSON.stringify({ preferences: { ...preferences, character: "custom" }, positions: [] }));
+    const app = await fixture(directory);
+    const snapshot = await app.invoke(MASCOT_IPC.snapshot, []) as MascotSnapshot;
+    expect(snapshot.preferences).toEqual(preferences);
+    await app.invoke(MASCOT_IPC.configure, [{ ...snapshot.preferences, enabled: true }]);
+    expect(readMascotWindowState(path).preferences).toEqual({ ...preferences, enabled: true });
+  });
+
+  it("keeps the previous selection in both windows if a preference write fails", async () => {
+    const app = await fixture();
+    const path = join(app.directory, "mascot-window-state.json");
+    const preferences = { enabled: true, motion: true, character: "orbit" };
+    await app.invoke(MASCOT_IPC.configure, [preferences]);
+    writeFileSync(`${path}.${process.pid}.tmp`, "busy");
+    await expect(app.invoke(MASCOT_IPC.configure, [{ ...preferences, character: "ember" }])).rejects.toThrow("Could not save mascot preferences");
+    expect(app.mascot.snapshot().preferences).toEqual(preferences);
+    expect(readMascotWindowState(path).preferences).toEqual(preferences);
+  });
+
+  it("rejects unknown characters, missing imports and overlay writes without changing the saved choice", async () => {
+    const app = await fixture();
+    const preferences = { enabled: true, motion: false, character: "orbit" };
+    await app.invoke(MASCOT_IPC.configure, [preferences]);
+    const overlay = harness.windows[1] as WindowDouble;
+    for (const character of ["file:///etc", "custom"]) {
+      await expect(app.invoke(MASCOT_IPC.configure, [{ ...preferences, character }])).rejects.toThrow("Invalid mascot preferences");
+    }
+    await expect(app.invoke(MASCOT_IPC.configure, [{ ...preferences, character: "ember" }], overlay)).rejects.toThrow("untrusted");
+    expect(app.mascot.snapshot().preferences).toEqual(preferences);
+    expect(readMascotWindowState(join(app.directory, "mascot-window-state.json")).preferences).toEqual(preferences);
   });
 
   it("labels each native Show chat item with its project and an age ordinal for exact twins", async () => {
@@ -940,6 +1010,10 @@ describe("mascot window presence, input region and placement memory", () => {
     await expect(app.invoke(MASCOT_IPC.action, ["bubble"], overlay)).rejects.toThrow("untrusted");
     await app.invoke(MASCOT_IPC.action, ["bubble", 33], overlay);
     expect(overlay.setShape.mock.lastCall![0][0]).toEqual({ x: 4, y: 177, width: 232, height: 35 });
+    await app.invoke(MASCOT_IPC.configure, [{ enabled: true, motion: true, character: "orbit" }]);
+    expect(overlay.setShape.mock.lastCall![0][2]).toEqual({ x: 72, y: 230, width: 96, height: 98 });
+    await app.invoke(MASCOT_IPC.configure, [{ enabled: true, motion: true, character: "classic" }]);
+    expect(overlay.setShape.mock.lastCall![0][2]).toEqual({ x: 89, y: 232, width: 60, height: 88 });
   });
 
   it("passes clicks through the empty corners of the figure box on macOS", async () => {

@@ -37,9 +37,18 @@ interface MascotSteps {
 }
 export const MASCOT_CHAT_LIMIT = 8;
 export const MASCOT_ROW_LIMIT = 5;
+export const MASCOT_CHARACTERS = ["classic", "orbit", "sprout", "ember", "custom"] as const;
+export type MascotCharacter = (typeof MASCOT_CHARACTERS)[number];
 export interface MascotPreferences {
   enabled: boolean;
   motion: boolean;
+  character?: MascotCharacter;
+  statusOnly?: boolean;
+}
+
+export function mascotCharacter(preferences: MascotPreferences, hasCustom: boolean): MascotCharacter {
+  const choice = preferences.character ?? (hasCustom ? "custom" : "classic");
+  return choice === "custom" && !hasCustom ? "classic" : choice;
 }
 export interface MascotSnapshot {
   status: MascotStatus;
@@ -163,9 +172,16 @@ export function parseMascotChats(value: unknown, limit = MASCOT_CHAT_LIMIT): Mas
 export function parseMascotPreferences(value: unknown): MascotPreferences | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidate = value as Record<string, unknown>;
-  return Object.keys(candidate).length === 2
-    && typeof candidate.enabled === "boolean" && typeof candidate.motion === "boolean"
-    ? { enabled: candidate.enabled, motion: candidate.motion } : null;
+  const { enabled, motion, character, statusOnly } = candidate;
+  if (typeof enabled !== "boolean" || typeof motion !== "boolean"
+    || Object.keys(candidate).length !== 2 + Number(character !== undefined) + Number(statusOnly !== undefined)
+    || (character !== undefined && !MASCOT_CHARACTERS.includes(character as MascotCharacter))
+    || (statusOnly !== undefined && typeof statusOnly !== "boolean")) return null;
+  return {
+    enabled, motion,
+    ...(character !== undefined ? { character: character as MascotCharacter } : {}),
+    ...(statusOnly !== undefined ? { statusOnly } : {}),
+  };
 }
 
 export interface MascotBridge {

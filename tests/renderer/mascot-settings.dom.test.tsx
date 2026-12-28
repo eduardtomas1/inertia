@@ -4,7 +4,7 @@ import { MascotSettings as MascotRows } from "../../src/renderer/src/components/
 import { useSettingAction } from "../../src/renderer/src/components/settings/useSettingAction";
 
 function MascotSettings(): React.JSX.Element {
-  return <MascotRows showAction={useSettingAction()} motionAction={useSettingAction()} />;
+  return <MascotRows showAction={useSettingAction()} motionAction={useSettingAction()} characterAction={useSettingAction()} statusAction={useSettingAction()} />;
 }
 import { emptyMascotStatus, type MascotSettingsBridge, type MascotSnapshot } from "../../src/shared/mascot";
 import { MASCOT_SPRITE_STATES, type MascotSprites } from "../../src/shared/mascot-sprites";
@@ -36,6 +36,61 @@ function install() {
   window.inertiaMascot = bridge;
   return bridge;
 }
+
+describe("mascot appearance", () => {
+  it("previews every character without changing the saved choice or enabling the overlay", async () => {
+    const bridge = install();
+    render(<MascotSettings />);
+    const group = await screen.findByRole("radiogroup", { name: "Mascot character" });
+    const choices = within(group).getAllByRole("radio");
+    expect(choices.map((option) => option.textContent)).toEqual(["Classic", "Orbit", "Sprout", "Ember"]);
+    expect(choices[0]).toHaveAttribute("aria-checked", "true");
+    fireEvent.change(screen.getByRole("combobox", { name: "Preview pose" }), { target: { value: "approval" } });
+    expect(choices[0]!.querySelector("img")!.getAttribute("src")).toContain("thinking.png");
+    expect(choices[1]!.querySelector("img")).toHaveAttribute("src", "./mascot/orbit/approval.webp");
+    expect(bridge.configure).not.toHaveBeenCalled();
+    fireEvent.keyDown(choices[0]!, { key: "ArrowRight" });
+    await waitFor(() => expect(choices[1]).toHaveAttribute("aria-checked", "true"));
+    expect(choices[1]).toHaveFocus();
+    expect(bridge.configure).toHaveBeenLastCalledWith({ enabled: false, motion: true, character: "orbit" });
+    fireEvent.click(screen.getByRole("switch", { name: "Status only" }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Status only" })).toHaveAttribute("aria-checked", "true"));
+    expect(bridge.configure).toHaveBeenLastCalledWith({ enabled: false, motion: true, character: "orbit", statusOnly: true });
+    fireEvent.click(screen.getByRole("switch", { name: "Show mascot" }));
+    await waitFor(() => expect(bridge.configure).toHaveBeenLastCalledWith({ enabled: true, motion: true, character: "orbit", statusOnly: true }));
+  });
+
+  it("keeps the previous choice and reports a failed write on the affected control", async () => {
+    const bridge = install();
+    render(<MascotSettings />);
+    const option = await screen.findByRole("radio", { name: "Ember" });
+    bridge.configure.mockRejectedValueOnce(new Error("disk full"));
+    fireEvent.click(option);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not update the mascot");
+    expect(screen.getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");
+    expect(option).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(option);
+    await waitFor(() => expect(option).toHaveAttribute("aria-checked", "true"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps an imported pack selectable and uses posters when motion is paused", async () => {
+    const bridge = install();
+    await bridge.configure({ enabled: true, motion: false });
+    await bridge.applySprites("0123456789abcdef");
+    render(<MascotSettings />);
+    const custom = await screen.findByRole("radio", { name: "Custom" });
+    expect(custom).toHaveAttribute("aria-checked", "true");
+    expect(custom.querySelector("img")).toHaveAttribute("src", url("0123456789abcdef", "idle.png"));
+    expect(document.querySelector(".mascot-sprite-preview source")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Sprout" }));
+    expect(await screen.findByText("Saved sprites: 5 states, 2 animated.")).toBeVisible();
+    expect(bridge.resetSprites).not.toHaveBeenCalled();
+    fireEvent.click(custom);
+    await waitFor(() => expect(custom).toHaveAttribute("aria-checked", "true"));
+    expect(bridge.configure).toHaveBeenLastCalledWith({ enabled: true, motion: false, character: "custom" });
+  });
+});
 
 describe("mascot custom sprite settings", () => {
   it("shows the mascot controls with only the hide and menu consequences", async () => {

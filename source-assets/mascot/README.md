@@ -1,4 +1,20 @@
-# Editable mascot pickup
+# Desktop mascots
+
+## Orbit, Sprout and Ember
+
+[`inertia-companions.blend`](inertia-companions.blend) contains three editable character collections and a shared Cycles studio. Each figure has an articulated hierarchy for its head, eyes, arms, gloves, boots and props. The chest and laptop badges reuse the front cursor shell from Inertia study 06 below. Enable one character collection at a time for both viewport and render. The timeline markers identify each pose or loop at 24 fps.
+
+Render into a fresh directory with Blender 5.2 and encode with Python 3 and Pillow with WebP animation support. Add `--optix` after the output directory to render with a compatible NVIDIA GPU.
+
+```sh
+blender --background --disable-autoexec source-assets/mascot/inertia-companions.blend \
+  --python-exit-code 1 --python scripts/mascot/render-companions.py -- /tmp/inertia-companions
+python3 scripts/mascot/encode-companions.py /tmp/inertia-companions
+```
+
+The encoder checks the transparent margins and writes 192 × 192 WebP images to `src/renderer/public/mascot`. The overlay displays them at 96 CSS pixels. Idle and issue are stills. Thinking, working, question, approval and completion play at 12 fps. Pickup uses a 13-pose reversible lift and a 24 fps loop. Each animated pose also has a still for pause and reduced motion. The application loads only local images and does no 3D rendering.
+
+## Classic pickup
 
 `inertia-mascot-pickup.blend` is an editable copy of the original **Inertia study
 06** model. It retains all 25 original meshes, the 18-bone rest skeleton, the
@@ -25,7 +41,7 @@ created by `source/build-mascot-v6.py` in that asset study. Original SHA-256:
 This separate authoring copy is excluded from the application package by the
 existing `out/**/*` allowlist.
 
-## Regeneration and inspection
+### Regeneration and inspection
 
 Use Blender 5.2, Python 3 + Pillow, and libwebp's `img2webp` on PATH:
 

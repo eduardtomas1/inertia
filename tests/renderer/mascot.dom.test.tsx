@@ -35,6 +35,10 @@ function fixture() {
   };
   return {
     action, bubble, unsubscribe, media,
+    preferences(change: Partial<MascotSnapshot["preferences"]>): void {
+      snapshot = { ...snapshot, preferences: { ...snapshot.preferences, ...change } };
+      act(() => receive(snapshot));
+    },
     customize(sprites?: MascotSprites): void {
       snapshot = { ...snapshot, sprites };
       act(() => receive(snapshot));
@@ -394,6 +398,36 @@ describe("mascot rows, words and announcements", () => {
     expect(view.container.querySelector(".mascot-label")).toHaveTextContent("Working");
   });
 
+  it("closes and clears an open chooser when the status-only snapshot arrives", async () => {
+    const app = fixture();
+    const view = renderMascot();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
+    const a = chat("a", "waiting-for-input", { message: "Internal question", progress: "Private step" });
+    const b = chat("b", "waiting-for-approval");
+    const counts = { chats: 2, attention: 2, others: 1 };
+    app.list(a, [a, b], null, counts, [b]);
+    fireEvent.click(screen.getByRole("button", { name: /Show chat/ }));
+    expect(screen.getByRole("group", { name: "Show chat" })).toContainElement(document.activeElement as HTMLElement);
+    app.preferences({ statusOnly: true });
+    const redacted = { ...a, chatTitle: null, projectName: null, message: null, progress: null };
+    app.list(redacted, [], null, counts, []);
+    expect(view.container.innerHTML).not.toMatch(/Chat a|Chat b|Internal question|Private step/);
+    expect(view.container.querySelector(".mascot-chooser")).toHaveAttribute("hidden");
+    expect(view.container.querySelector(".mascot-summary")).toHaveTextContent("2 need you");
+    expect(app.bubble).toHaveBeenLastCalledWith(33);
+    const open = screen.getByRole("button", { name: /Input needed.*2 need you.*Answer in chat/ });
+    expect(open).toHaveFocus();
+    fireEvent.click(open);
+    expect(app.action).toHaveBeenLastCalledWith("open-chat", redacted);
+    app.list({ ...redacted, phase: "running", steps: { completed: 3, total: 4 } }, []);
+    expect(view.container.querySelector(".mascot-summary")).toHaveTextContent("3/4");
+    app.preferences({ statusOnly: false });
+    app.list(a, [a, b], null, counts, [b]);
+    expect(screen.getByRole("button", { name: /Show chat/ })).toBeVisible();
+    expect(view.container.querySelector(".mascot-summary")).toBeEmptyDOMElement();
+    expect(app.bubble).toHaveBeenLastCalledWith(135);
+  });
+
   it("shows a single thought balloon while the thinking artwork is shown", async () => {
     const app = fixture();
     const view = renderMascot();
@@ -438,6 +472,36 @@ describe("mascot rows, words and announcements", () => {
 });
 
 describe("mascot rendering", () => {
+  it("maps distinct 3D poses, swaps models during pickup and respects reduced motion", async () => {
+    const app = fixture();
+    const view = renderMascot();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
+    const image = view.container.querySelector(".mascot-activity")!;
+    const pickup = view.container.querySelector(".mascot-pickup")!;
+    app.preferences({ character: "sprout" });
+    for (const [phase, file] of [
+      ["idle", "idle"], ["starting", "thinking-loop"], ["running", "working-loop"],
+      ["waiting-for-input", "question-loop"], ["waiting-for-approval", "approval-loop"],
+      ["failed", "issue"], ["interrupted", "issue"], ["cancelled", "idle"], ["completed", "idea-loop"],
+    ] as const) {
+      app.list(chat("a", phase), []);
+      expect(image).toHaveAttribute("src", `./mascot/sprout/${file}.webp`);
+    }
+    app.interaction(true);
+    expect(pickup).toHaveAttribute("src", "./mascot/sprout/pickup-loop.webp");
+    app.preferences({ character: "ember" });
+    expect(pickup).toHaveAttribute("src", "./mascot/ember/pickup-loop.webp");
+    expect(image).toHaveAttribute("src", "./mascot/ember/idea.webp");
+    app.list(chat("b", "waiting-for-input"), []);
+    Object.defineProperty(app.media, "matches", { value: true });
+    app.media.dispatchEvent(new Event("change"));
+    expect(pickup).toHaveAttribute("src", "./mascot/ember/pickup.webp");
+    app.interaction(false);
+    expect(image).toHaveAttribute("src", "./mascot/ember/question.webp");
+    app.preferences({ character: "custom" });
+    expect(image.getAttribute("src")).toContain("thinking.png");
+  });
+
   it("renders an applied custom sprite set and returns to the bundled artwork on reset", async () => {
     const app = fixture();
     const view = renderMascot();

@@ -1,4 +1,6 @@
-# Inertia pixel mascot
+# Classic pixel mascot
+
+This is the original character and the five-state template for custom imports. The additional 3D characters and their state-specific poses are documented in [the authoring guide](../../../../../source-assets/mascot/README.md).
 
 The final pixel-art mascot: a white, cursor-headed stick figure based on Inertia's
 own logo in `resources/icon.svg`. All five states share a 96 × 96 transparent
@@ -34,7 +36,7 @@ The overlay declares its image URLs in an inert `<template>` in
 `src/renderer/mascot.html`. Vite resolves those local `img` and `source` references;
 reading the declarations does not fetch or decode the inactive animations. The
 static markup stays in HTML and event listeners share an abortable lifetime,
-keeping the complete mascot JavaScript within the original 6 KiB budget.
+keeping the optional overlay independent of the workbench.
 
 Display with a native `img`, explicit width and height, and `image-rendering: pixelated`.
 Use an integer multiple of 96 pixels for enlarged previews. Preserve the shared

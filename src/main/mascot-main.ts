@@ -6,7 +6,7 @@ import {
 } from "electron";
 import {
   emptyMascotStatus, MASCOT_ACTIONS, MASCOT_COMPACT_HEIGHT, MASCOT_IPC, MASCOT_LABELS, MASCOT_ROW_LIMIT, mascotBubbleHeight,
-  parseMascotPreferences, parseMascotStatus, type MascotAction, type MascotSnapshot, type MascotStatus,
+  mascotCharacter, parseMascotPreferences, parseMascotStatus, type MascotAction, type MascotSnapshot, type MascotStatus,
 } from "../shared/mascot.js";
 import { mascotChatChoices } from "../shared/mascot-choices.js";
 import type { MascotFeed } from "../shared/mascot-feed.js";
@@ -79,7 +79,26 @@ export class MascotMain {
     this.spriteQueue = this.spritesLoaded;
   }
 
-  snapshot(): MascotSnapshot { return { preferences: { ...this.state.preferences }, status: { ...this.status() }, chats: this.feed.chats.map((chat) => ({ ...chat })), rows: this.rows().map((chat) => ({ ...chat })), ...(this.feed.counts ? { counts: { ...this.feed.counts } } : {}), pinned: this.pin(), ...(this.offerShow() ? { hidden: true as const } : {}), dragging: Boolean(this.drag), gesture: [this.epoch, this.drag?.gesture ?? this.lastGesture], ...(!this.canPosition ? { placement: "system" as const } : {}), ...(this.sprites ? { sprites: mascotSprites(this.sprites, this.options.spriteOrigin) } : {}) }; }
+  snapshot(): MascotSnapshot {
+    const preferences = { ...this.state.preferences };
+    if (preferences.character === "custom" && !this.sprites) delete preferences.character;
+    const status = { ...this.status() };
+    if (preferences.statusOnly) {
+      status.chatTitle = status.projectName = status.message = status.progress = null;
+    }
+    return {
+      preferences, status,
+      chats: preferences.statusOnly ? [] : this.feed.chats.map((chat) => ({ ...chat })),
+      rows: this.rows().map((chat) => ({ ...chat })),
+      ...(this.feed.counts ? { counts: { ...this.feed.counts } } : {}),
+      pinned: this.pin(),
+      ...(this.offerShow() ? { hidden: true as const } : {}),
+      dragging: Boolean(this.drag),
+      gesture: [this.epoch, this.drag?.gesture ?? this.lastGesture],
+      ...(!this.canPosition ? { placement: "system" as const } : {}),
+      ...(this.sprites ? { sprites: mascotSprites(this.sprites, this.options.spriteOrigin) } : {}),
+    };
+  }
 
   sprite(id: string, name: string): MascotSpriteFile | null {
     const set = [this.sprites, this.pendingSprites].find((candidate) => candidate?.id === id);
@@ -94,11 +113,13 @@ export class MascotMain {
   }
 
   private pin(): string | null {
+    if (this.state.preferences.statusOnly) return null;
     const pinned = this.pinning.id;
     return this.feed.chats.some(({ conversationId }) => conversationId === pinned) ? pinned : null;
   }
 
   private rows(): MascotStatus[] {
+    if (this.state.preferences.statusOnly) return [];
     const pinned = this.pin();
     return pinned ? this.feed.rows.filter(({ conversationId }) => conversationId !== pinned) : this.feed.rows;
   }
@@ -109,6 +130,7 @@ export class MascotMain {
   }
 
   private choose(conversationId: string | null): void {
+    if (this.state.preferences.statusOnly) throw new Error("Chat selection is hidden in status-only mode.");
     if (conversationId !== null && !this.feed.chats.some((chat) => chat.conversationId === conversationId)) {
       throw new Error("The mascot chat has changed. Try again.");
     }
@@ -151,10 +173,11 @@ export class MascotMain {
       ipcMain.handle(MASCOT_IPC.configure, async (event, ...args) => {
         this.assertSender(event, args.length, 1, true);
         const preferences = parseMascotPreferences(args[0]);
-        if (!preferences) throw new Error("Invalid mascot preferences");
+        if (!preferences || (preferences.character === "custom" && !this.sprites)) throw new Error("Invalid mascot preferences");
+        try { writeMascotWindowState(this.statePath, { ...this.state, preferences }); }
+        catch { throw new Error("Could not save mascot preferences."); }
         if (preferences.enabled && !this.state.preferences.enabled) this.hidden = false;
         this.state.preferences = preferences;
-        this.save();
         await this.reconcile();
         this.broadcast();
         return this.snapshot();
@@ -301,6 +324,8 @@ export class MascotMain {
         await removeMascotSprites(this.spritesPath);
         this.sprites = null;
       }
+      if (action === "apply" || this.state.preferences.character === "custom") delete this.state.preferences.character;
+      this.save();
       this.pendingSprites = null;
       this.broadcast();
       return this.snapshot();
@@ -425,8 +450,11 @@ export class MascotMain {
 
   private region(): { top: number; height: number; figure: { x: number; y: number; width: number; height: number } } {
     const rows = this.rows().length;
-    const height = this.drawn ?? (this.status().conversationId ? mascotBubbleHeight(rows, this.feed.counts?.others ?? rows) : MASCOT_COMPACT_HEIGHT);
-    return { top: MASCOT_BUBBLE_BOTTOM - height, height, figure: this.sprites ? MASCOT_FIGURE : MASCOT_ARTWORK };
+    const { preferences } = this.state;
+    const height = this.drawn ?? (!preferences.statusOnly && this.status().conversationId
+      ? mascotBubbleHeight(rows, this.feed.counts?.others ?? rows) : MASCOT_COMPACT_HEIGHT);
+    const classic = mascotCharacter(preferences, Boolean(this.sprites)) === "classic";
+    return { top: MASCOT_BUBBLE_BOTTOM - height, height, figure: classic ? MASCOT_ARTWORK : MASCOT_FIGURE };
   }
 
   private onFigure({ x, y }: { x: number; y: number }): boolean {
@@ -607,18 +635,25 @@ export class MascotMain {
     const status = { ...this.status() };
     const pinned = this.pin();
     const follow = (conversationId: string | null) => () => { try { this.choose(conversationId); } catch { this.broadcast(); } };
-    const choices = mascotChatChoices(this.feed.chats);
+    const statusOnly = Boolean(this.state.preferences.statusOnly);
+    const chats = statusOnly ? [] : this.feed.chats;
+    const choices = mascotChatChoices(chats);
     Menu.buildFromTemplate([
       { label: MASCOT_LABELS[status.phase], enabled: false },
       { label: "Open chat", enabled: Boolean(status.conversationId), click: () => { void this.action("open-chat", status).catch(() => undefined); } },
-      { label: "Show chat", enabled: this.feed.chats.length > 0, submenu: [
+      { label: "Show chat", visible: !statusOnly, enabled: chats.length > 0, submenu: [
         { label: "Most urgent chat", type: "radio", checked: !pinned, click: follow(null) },
         { type: "separator" },
-        ...this.feed.chats.map((chat, index) => ({
+        ...chats.map((chat, index) => ({
           label: [choices[index]!.title, choices[index]!.project, MASCOT_LABELS[chat.phase]].filter(Boolean).join(" — "), type: "radio" as const,
           checked: chat.conversationId === pinned, click: follow(chat.conversationId),
         })),
       ] },
+      { label: "Status only", type: "checkbox", checked: statusOnly, click: () => {
+        this.state.preferences.statusOnly = !statusOnly;
+        this.save();
+        this.broadcast();
+      } },
       { label: this.state.preferences.motion ? "Pause animation" : "Resume animation", click: () => { void this.action(this.state.preferences.motion ? "pause" : "resume"); } },
       { label: "Hide mascot", click: () => { void this.action("hide"); } },
     ]).popup({ window });

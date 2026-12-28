@@ -49,6 +49,7 @@ interface AgentThreadRuntimeDependencies {
   messageQueue(): ManagedMessageQueue | undefined;
   conversationAttachments?: Pick<ConversationAttachmentStore, "preview">;
   agentBrowser?: RuntimeAgentBrowserBroker;
+  desktop?: import("../../node/desktop-protocol").DesktopBridge;
   watcherPolicy?: AgentContextWatcherPolicy;
   backendCredentials?: RuntimeBackendCredentialBroker;
   lifetime?: AbortSignal;

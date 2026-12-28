@@ -12,6 +12,12 @@ function node(input: Partial<SnapshotElement> = {}, children: SnapshotElement[] 
 describe("bounded snapshot accessibility", () => {
   it.each([
     { role: "text_field" },
+    { role: "combo_box" },
+    { editable: true },
+    { password: true },
+    { raw: { ax_role: "AXComboBox" } },
+    { role: "web_area", raw: { framework_id: "WPF" } },
+    { role: "web_area", raw: { uia_framework_id: "WPF" } },
     { raw: { ax_subrole: "AXSecureTextField" } },
     { raw: { atspi_role: "password text" } },
     { name: "API key" },

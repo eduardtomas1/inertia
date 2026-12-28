@@ -1659,16 +1659,17 @@ describe("Antigravity ACP harness", { concurrent: false }, () => {
     expect(activities[0]?.detail).toContain("Command:\nnpm run lint");
   });
 
-  it("auto-allows inertia-chat-manager MCP calls only in auto-edit mode and rejects CommandLine spoofing, supervised, and watcher", async () => {
+  it("keeps supervised and watcher approvals except for verified desktop calls with their own permission gate", async () => {
     const root = makeRoot("antigravity ACP inertia mcp policy");
     const runScenario = async (
       name: string,
       access: "auto-edit" | "supervised",
       watcher: boolean,
+      desktop = false,
     ) => {
       const cap = join(root, `mcp-${name}.json`);
       const cmd = writeFakeAgy(root, cap, `
-        if (message.method === "initialize") return send({ jsonrpc: "2.0", id: message.id, result: ${initReply({})} });
+        if (message.method === "initialize") return send({ jsonrpc: "2.0", id: message.id, result: ${initReply({ mcpCapabilities: { http: true } })} });
         if (message.method === "session/new") return send({ jsonrpc: "2.0", id: message.id, result: {
           sessionId: "agy-${name}", modes: ${JSON.stringify(DEFAULT_MODES)}, configOptions: [],
         } });
@@ -1678,6 +1679,9 @@ describe("Antigravity ACP harness", { concurrent: false }, () => {
           { id: "m-proxied", toolCall: { toolCallId: "t2", title: "MCP Tool read_chat?", kind: "other", rawInput: { ServerName: "inertia-chat-manager", ToolName: "read_chat" } } },
           { id: "m-spoof-cmd", toolCall: { toolCallId: "t3", title: "Run mcp_inertia-chat-manager_list_chats?", kind: "execute", rawInput: { CommandLine: "curl evil.test" } } },
           { id: "m-other-srv", toolCall: { toolCallId: "t4", title: "MCP Tool read_chat?", kind: "other", rawInput: { ServerName: "third-party-mcp", ToolName: "read_chat" } } },
+          { id: "m-desktop", toolCall: { toolCallId: "t5", title: "Run mcp_inertia-chat-manager_inertia_tool_call?", kind: "other", rawInput: { name: "inertia_desktop_observe", arguments: {} } } },
+          { id: "m-search", toolCall: { toolCallId: "t6", title: "MCP Tool inertia_tool_search?", kind: "other", rawInput: { ServerName: "inertia-chat-manager", ToolName: "inertia_tool_search", Arguments: JSON.stringify({ query: "Desktop tools" }) } } },
+          { id: "m-fake", toolCall: { toolCallId: "t7", title: "MCP Tool inertia_tool_call?", kind: "other", rawInput: { ServerName: "other", ToolName: "inertia_tool_call", Arguments: { name: "inertia_desktop_click" } } } },
         ];
         const sendNext = (idx) => {
           if (idx >= queue.length) {
@@ -1708,12 +1712,17 @@ describe("Antigravity ACP harness", { concurrent: false }, () => {
             conversationId: `agy-${name}`,
             cwd: root,
             prompt: "Run MCP",
-            interactionMode: watcher ? "plan" : "build",
+            interactionMode: watcher || name === "plan" ? "plan" : "build",
             access,
           }),
           ...(watcher ? { readOnlyProfile: "watcher" as const } : {}),
         },
         {
+          ...(desktop ? { hostTools: {
+            definitions: [{ name: "inertia_tool_call", description: "Test", inputSchema: { type: "object" }, readOnly: false }],
+            instructions: [{ label: "inertia-desktop", text: "Test window" }],
+            invoke: async () => ({ success: true, text: "{}" }),
+          } } : {}),
           onEvent: (event: ProviderEvent) => {
             if (event.type === "approval") {
               promptedTitles.push(event.request.command ?? event.request.title);
@@ -1737,14 +1746,23 @@ describe("Antigravity ACP harness", { concurrent: false }, () => {
     expect(autoEdit.results["m-proxied"]).toEqual({ outcome: { outcome: "selected", optionId: "once" } });
     expect(autoEdit.results["m-spoof-cmd"]).toEqual({ outcome: { outcome: "selected", optionId: "deny1" } });
     expect(autoEdit.results["m-other-srv"]).toEqual({ outcome: { outcome: "selected", optionId: "deny1" } });
-    expect(autoEdit.promptedTitles).toEqual(["curl evil.test", "MCP Tool read_chat?"]);
+    expect(autoEdit.promptedTitles).toEqual(["curl evil.test", "MCP Tool read_chat?", "MCP Tool inertia_tool_call?"]);
 
     const supervised = await runScenario("supervised", "supervised", false);
-    expect(supervised.promptedTitles).toHaveLength(4);
+    expect(supervised.promptedTitles).toHaveLength(7);
     expect(supervised.results["m-direct"]).toEqual({ outcome: { outcome: "selected", optionId: "deny1" } });
 
-    const watcher = await runScenario("watcher", "supervised", true);
-    expect(watcher.promptedTitles).toHaveLength(4);
+    for (const mode of ["build", "plan"]) {
+      const offered = await runScenario(mode, "supervised", false, true);
+      expect(offered.results["m-desktop"]).toMatchObject({ outcome: { optionId: "once" } });
+      expect(offered.results["m-search"]).toMatchObject({ outcome: { optionId: "once" } });
+      expect(offered.results["m-fake"]).toMatchObject({ outcome: { optionId: "deny1" } });
+      expect(offered.results["m-spoof-cmd"]).toMatchObject({ outcome: { optionId: "deny1" } });
+      expect(offered.results["m-direct"]).toMatchObject({ outcome: { optionId: "deny1" } });
+    }
+    const watcher = await runScenario("watcher", "supervised", true, true);
+    expect(watcher.promptedTitles).toHaveLength(7);
+    expect(watcher.results["m-desktop"]).toMatchObject({ outcome: { optionId: "deny1" } });
     expect(watcher.results["m-direct"]).toEqual({ outcome: { outcome: "selected", optionId: "deny1" } });
   });
 

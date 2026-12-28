@@ -186,6 +186,7 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
     }),
     createConversationCommandHandler({
       store,
+      restrictDesktopAccess: (conversationId) => services.agentThreads.manager.restrictDesktopAccess(conversationId),
       conversationAttachments,
       providers,
       backendProfileController,
@@ -272,6 +273,7 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
       watchers: services.watchers,
       terminals: services.terminals,
       agentSecrets: services.agentThreads.secrets,
+      revokeDesktopAccess: (projectId) => services.agentThreads.manager.revokeDesktopAccess(projectId),
       secureFiles,
       secureFileAuthorities,
       workspacePath,

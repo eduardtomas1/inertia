@@ -9,19 +9,22 @@ import {
 } from "../../src/shared/claude-backend-profiles";
 import {
   continuationIdentityForSelection,
+  providerNativeBackendProfile,
   providerNativeModelSelection,
 } from "../../src/shared/model-routing";
 import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import type { RuntimeStore } from "../../src/server/database";
 import { AgentThreadManager } from "../../src/server/runtime/agent-thread-manager";
+import { DESKTOP_INSTRUCTION, DESKTOP_TOOL_DEFINITIONS, DESKTOP_TOOL_NAMES } from "../../src/server/runtime/desktop-host-tools";
 import { WORKSPACE_TOOL_DEFINITIONS } from "../../src/server/runtime/workspace-host-tools";
 import {
   INERTIA_TOOL_CALL,
   INERTIA_TOOL_SEARCH,
   type ProviderHostToolBridge,
+  type ProviderHostToolCall,
 } from "../../src/server/provider/contracts";
 import { FULL_HARNESS_CAPABILITY_OFFER } from "../../src/server/runtime/harness-capabilities";
-import { routeUsesTrustedHostBridge } from "../../src/server/runtime/turns/turn-provider-host-tools";
+import { cursorSdkDesktopRoute, routeUsesTrustedHostBridge } from "../../src/server/runtime/turns/turn-provider-host-tools";
 import {
   cleanupTurnControllerTestDirectories,
   createTurnControllerTestRuntime,
@@ -112,6 +115,66 @@ function offeredFrontend(runtime: Awaited<ReturnType<typeof offerRuntime>>["runt
 }
 
 describe("turn provider host-tool route authority", () => {
+  it("restricts SDK desktop access to the unchanged built-in Cursor profile", () => {
+    const backendProfile = providerNativeBackendProfile("cursor");
+    const route = { providerId: "cursor" as const, harnessId: "cursor-sdk", backendProfile };
+    expect(cursorSdkDesktopRoute(route)).toBe(true);
+    expect(routeUsesTrustedHostBridge(route)).toBe(false);
+    expect(cursorSdkDesktopRoute({ ...route, backendProfile: { ...backendProfile, source: "custom" } })).toBe(false);
+    expect(cursorSdkDesktopRoute({ ...route, backendProfile: { ...backendProfile, enabled: false } })).toBe(false);
+    expect(cursorSdkDesktopRoute({ ...route, backendProfile: { ...backendProfile, id: "custom:cursor" } })).toBe(false);
+  });
+
+  it.each([
+    { enabled: true, trusted: true },
+    { enabled: false, trusted: true },
+    { enabled: true, trusted: false },
+  ])("exposes only opted-in text desktop tools to an attested Cursor SDK ($enabled, $trusted)", async ({ enabled, trusted }) => {
+    const invoke = vi.fn<ProviderHostToolBridge["invoke"]>(async () => ({ success: true, text: "{}" }));
+    const unrelated = WORKSPACE_TOOL_DEFINITIONS[0]!;
+    const instructions = [{ label: "unrelated", text: "UNRELATED_TOOLS" }, ...(enabled ? [DESKTOP_INSTRUCTION] : [])];
+    const bridge: ProviderHostToolBridge = {
+      definitions: [...DESKTOP_TOOL_DEFINITIONS, unrelated], instructions, invoke,
+    };
+    const base = turnControllerTestProviderInfo();
+    const runtime = await createTurnControllerTestRuntime({
+      providerInfo: () => [{
+        ...base,
+        id: "cursor",
+        label: "Cursor",
+        command: "fake-cursor",
+        models: [{ ...base.models[0]!, id: "sdk-fixture" }],
+        capabilityContract: { ...base.capabilityContract!, harnessId: "cursor-acp" },
+      }],
+      capabilityOfferForTurn: () => ({ instructions, offer: FULL_HARNESS_CAPABILITY_OFFER }),
+      hostToolsForTurn: () => bridge,
+    }, {
+      modelSelection: { ...providerNativeModelSelection({ providerId: "cursor", modelId: "sdk-fixture" }), harnessId: "cursor-sdk" },
+    });
+    vi.spyOn(runtime.provider, "providerCapabilityAvailable").mockReturnValue(trusted);
+    const queued = runtime.controller.queue({ conversationId: runtime.conversationId, content: "Use my desktop." });
+    expect(runtime.controller.start(queued.turn.id)).toBe(true);
+    const tools = runtime.provider.callbacks?.hostTools;
+    if (enabled && trusted) {
+      expect(tools?.definitions.map(({ name }) => name)).toEqual([...DESKTOP_TOOL_NAMES]);
+      expect(tools?.instructions).toEqual([DESKTOP_INSTRUCTION]);
+      const call: ProviderHostToolCall = {
+        providerThreadId: "thread", providerTurnId: "turn", toolCallId: "call",
+        tool: "inertia_desktop_observe", arguments: {}, signal: new AbortController().signal,
+        requestApproval: vi.fn(), imageInputAvailable: true,
+      };
+      expect((await tools!.invoke({ ...call, tool: unrelated.name })).success).toBe(false);
+      expect((await tools!.invoke(call)).success).toBe(true);
+      expect(invoke).toHaveBeenCalledOnce();
+      expect(invoke).toHaveBeenCalledWith(expect.objectContaining({ imageInputAvailable: false }));
+    } else {
+      expect(tools).toBeUndefined();
+    }
+    runtime.provider.resolve();
+    await flushTurnControllerTestPromises();
+    runtime.store.close();
+  });
+
   it("preserves host tools and instructions for built-in Kimi through Claude", async () => {
     const hostTools: ProviderHostToolBridge = {
       definitions: [],

@@ -626,6 +626,40 @@ chats see this pack from their next new provider thread. Claude, Cursor, Kimi,
 and OpenCode attach host tools for each turn and see it from their next turn.
 Adding the pack changes the registry's definition digest.
 
+### inertia.desktop
+
+`inertia.desktop` (revision 1) offers nine deferred tools for [computer use](user/computer-use.md)
+on Windows and macOS. Projects opt in with `desktopAccess`. The bridge checks
+the current project and turn before each call. Turning the setting off revokes existing sessions.
+Codex registers the pack when an enabled thread starts. On the built-in
+Cursor SDK route, Inertia checks the SDK installation for the active turn
+and exposes only the nine desktop tools. That route receives text only.
+ACP and OpenCode sessions must negotiate image input before capture.
+
+| Tool | Scope |
+|---|---|
+| `inertia_desktop_windows` | List displays and apps. Pass a process ID to list its windows. |
+| `inertia_desktop_observe` | Inspect a display or bring an app forward by process ID and optional title. Return control references and a masked screenshot on vision routes. |
+| `inertia_desktop_click`, `inertia_desktop_move`, `inertia_desktop_drag`, `inertia_desktop_scroll` | Use image coordinates on one display. Click and scroll also accept control references. |
+| `inertia_desktop_type`, `inertia_desktop_keypress` | Type into the focused app, replace a referenced field, press a key or use a chord. |
+| `inertia_desktop_stop` | End the turn’s desktop session. |
+
+Use `control: true` on the first discovery or observation call for input.
+Full Access grants control by default without extra prompts. Plan mode can
+only inspect. Other modes use an approval card and local confirmation for
+sensitive actions. Desktop scope spans apps and displays. Passing
+`scope: "window"` on the first call pins one window and limits input to
+accessibility actions. A session cannot widen its scope or gain control.
+Each input consumes one observation and returns a fresh one. Observations
+expire after 90 seconds. If delivery is uncertain, verify the result before
+continuing and never replay the input automatically. Stop releases the
+desktop for other chats and ends access for this turn.
+
+Full Access desktop sessions expire after five idle minutes. Other desktop
+sessions end after five minutes or 120 calls. Single-window sessions end on
+focus loss, after five minutes or after 60 calls. All sessions end with the
+turn, including when turn persistence fails.
+
 ### inertia.cad
 
 `inertia.cad` (revision 1) lets an agent read the AutoCAD drawings and

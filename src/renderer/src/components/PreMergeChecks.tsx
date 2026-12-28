@@ -49,7 +49,7 @@ function CheckName({ check, openLink }: { check: Check; openLink: OpenLink }): R
   return url ? (
     <button type="button" className="pre-merge-check-link" aria-label={`Open ${check.name} on GitHub`}
       onClick={() => void openLink(url)}>
-      <span>{check.name}</span><ExternalLink size={12} aria-hidden="true" />
+      <span>{check.name}</span><ExternalLink size={14} aria-hidden="true" />
     </button>
   ) : <strong>{check.name}</strong>;
 }

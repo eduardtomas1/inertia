@@ -23,11 +23,12 @@ function engineFailure(error: unknown): DictationError {
     : "The local speech engine stopped. Try again with Whisper Base.");
 }
 
-function spawnWorker(): UtilityProcess {
+function spawnWorker(work: DictationWork): UtilityProcess {
   const env: NodeJS.ProcessEnv = {};
   for (const key of ["SystemRoot", "WINDIR", "LOCALAPPDATA", "HOME", "TEMP", "TMP", "TMPDIR", "XDG_CACHE_HOME"]) {
     if (process.env[key]) env[key] = process.env[key];
   }
+  if (work.type === "probe" || work.backend === "cpu") env.TRANSCRIBE_BACKENDS = "cpu";
   return utilityProcess.fork(fileURLToPath(new URL("./dictation-worker.js", import.meta.url)), [], {
     env,
     stdio: "ignore",
@@ -43,7 +44,7 @@ function startDictationWorker(
   let send = (_samples: Int16Array): void => undefined;
   const resultPromise = new Promise<string>((resolve, reject) => {
     signal.throwIfAborted();
-    const child = spawnWorker();
+    const child = spawnWorker(work);
     let spawned = false;
     let submitted = false;
     let audio: Int16Array | undefined;

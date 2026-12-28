@@ -61,6 +61,9 @@ describe("native speech utility", () => {
     engine.createSession.mockImplementationOnce(() => { throw new Error("sensitive path"); });
     post({ type: "transcribe", backend: "auto", path: "small.gguf", language: "" });
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+    const threads = engine.createSession.mock.calls[0][0].nThreads;
+    expect(threads).toBeGreaterThan(0);
+    expect(threads).toBeLessThanOrEqual(6);
     expect(engine.dispose).toHaveBeenCalledOnce();
     expect(port.postMessage).not.toHaveBeenCalled();
   });

@@ -24,9 +24,7 @@ async function run(work: DictationWork): Promise<string> {
   const model = await TranscribeModel.load(work.path, { backend: work.backend });
   try {
     const cores = availableParallelism();
-    const session = model.createSession(work.backend === "cpu"
-      ? { nThreads: cores <= 2 ? cores : Math.min(6, cores - 1) }
-      : {});
+    const session = model.createSession({ nThreads: cores <= 2 ? cores : Math.min(6, cores - 1) });
     const samples = await incoming;
     if (!(samples instanceof Int16Array) || samples.length > DICTATION_MAX_SAMPLES) throw new Error();
     const parts: string[] = [];

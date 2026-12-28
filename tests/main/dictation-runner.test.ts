@@ -37,6 +37,7 @@ describe("local speech worker", () => {
   it.runIf(supportsDictation())("requires a real native CPU backend probe during package smoke", async () => {
     const engine = child();
     const probe = verifyDictationEngine();
+    expect(fork.mock.calls[0][2].env.TRANSCRIBE_BACKENDS).toBe("cpu");
     engine.emit("spawn");
     expect(engine.postMessage).toHaveBeenCalledWith({ type: "probe" });
     engine.emit("message", "unavailable");
@@ -53,6 +54,7 @@ describe("local speech worker", () => {
     expect(module).toMatch(/dictation-worker\.js$/u);
     expect(args).toEqual([]);
     expect(options.env.TRANSCRIBE_LIBRARY).toBeUndefined();
+    expect(options.env.TRANSCRIBE_BACKENDS).toBe("cpu");
     expect(options.env.NODE_OPTIONS).toBeUndefined();
     expect(options.stdio).toBe("ignore");
     if (!delayed) engine.emit("spawn");
@@ -67,15 +69,18 @@ describe("local speech worker", () => {
   });
 
   it("retries once on CPU after native accelerator failure while loading", async () => {
+    vi.stubEnv("TRANSCRIBE_BACKENDS", "untrusted");
     const primary = child();
     const secondary = child();
     const { transcribe: recognize } = prepareTranscription("small.gguf", "", new AbortController().signal);
     primary.emit("spawn");
+    expect(fork.mock.calls[0][2].env.TRANSCRIBE_BACKENDS).toBeUndefined();
     expect(primary.postMessage).toHaveBeenCalledWith(expect.objectContaining({ backend: "auto" }));
     primary.emit("exit", 1);
     const result = recognize(audio);
     await Promise.resolve();
     secondary.emit("spawn");
+    expect(fork.mock.calls[1][2].env.TRANSCRIBE_BACKENDS).toBe("cpu");
     expect(secondary.postMessage).toHaveBeenCalledWith(expect.objectContaining({ backend: "cpu" }));
     expect(secondary.postMessage).toHaveBeenLastCalledWith(audio);
     secondary.emit("message", "Recovered.");

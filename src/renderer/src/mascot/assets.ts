@@ -4,8 +4,8 @@ import type { MascotSpriteFiles, MascotSpriteState } from "../../../shared/masco
 export type MascotPose = MascotSpriteState | "question" | "approval" | "issue";
 type Model = Exclude<MascotCharacter, "classic" | "custom">;
 
-export function modelImage(character: Model, pose: MascotPose, animated = false): string {
-  const loop = animated && pose !== "idle" && pose !== "issue";
+export function modelImage(character: Model, pose: MascotPose | "lift", animated = false): string {
+  const loop = animated && pose !== "idle" && pose !== "issue" && pose !== "lift";
   return `./mascot/${character}/${pose}${loop ? "-loop" : ""}.webp`;
 }
 

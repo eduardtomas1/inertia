@@ -332,6 +332,8 @@ describe("mascot rows, words and announcements", () => {
     buttons[1]!.focus();
     fireEvent.click(buttons[1]!);
     expect(app.action).toHaveBeenLastCalledWith("open-chat", rows[1]);
+    app.list(shown, [shown, rows[1]!, rows[0]!], null, { chats: 3, attention: 2, others: 2 }, [rows[1]!, rows[0]!]);
+    expect(buttons[1]).toHaveFocus();
     app.list(shown, [shown, rows[1]!, rows[0]!], null, { chats: 3, attention: 2, others: 2 }, [rows[0]!, rows[1]!]);
     expect(document.activeElement).toBe(buttons[1]);
     expect(within(group).getAllByRole("button")).toHaveLength(2);
@@ -434,7 +436,7 @@ describe("mascot rows, words and announcements", () => {
     expect(app.bubble).toHaveBeenLastCalledWith(135);
   });
 
-  it("keeps keyboard control when a focused row becomes private and the last chat clears", async () => {
+  it.each(["hidden", "removed"])("keeps keyboard control when a focused row is %s and the last chat clears", async (change) => {
     const app = fixture();
     const view = renderMascot();
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
@@ -442,7 +444,8 @@ describe("mascot rows, words and announcements", () => {
     const other = chat("other", "completed");
     app.list(active, [active, other], null, { chats: 2, attention: 0, others: 1 }, [other]);
     screen.getByRole("button", { name: /Open Chat other/ }).focus();
-    app.preferences({ statusOnly: true });
+    if (change === "hidden") app.preferences({ statusOnly: true });
+    else app.list(active, [active]);
     expect(view.container.querySelector(".mascot-open")).toHaveFocus();
     app.list(emptyMascotStatus(), []);
     expect(view.container.querySelector("main")).toHaveFocus();
@@ -503,7 +506,9 @@ describe("mascot rendering", () => {
     const lift = view.container.querySelector<HTMLElement>(".mascot-lift")!;
     app.preferences({ character: "sprout" });
     for (const [phase, file] of [
-      ["idle", "idle"], ["starting", "thinking-loop"], ["running", "working-loop"],
+      ["idle", "idle"], ["unavailable", "idle"],
+      ["queued", "thinking-loop"], ["starting", "thinking-loop"], ["retrying", "thinking-loop"],
+      ["running", "working-loop"], ["delegated", "working-loop"], ["cancelling", "working-loop"],
       ["waiting-for-input", "question-loop"], ["waiting-for-approval", "approval-loop"],
       ["failed", "issue"], ["interrupted", "issue"], ["cancelled", "idle"], ["completed", "idea-loop"],
     ] as const) {
@@ -524,6 +529,9 @@ describe("mascot rendering", () => {
     expect(pickup).toHaveAttribute("src", "./mascot/comet/pickup.webp");
     app.interaction(false);
     expect(image).toHaveAttribute("src", "./mascot/comet/question.webp");
+    app.preferences({ character: "../unknown" as MascotSnapshot["preferences"]["character"] });
+    expect(lift.style.backgroundImage).toBe("");
+    expect(image.getAttribute("src")).toContain("thinking.png");
     app.preferences({ character: "custom" });
     expect(lift.style.backgroundImage).toBe("");
     expect(image.getAttribute("src")).toContain("thinking.png");

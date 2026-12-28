@@ -60,13 +60,20 @@ async function rejection(directory: string): Promise<string> {
 }
 
 describe("bundled mascot artwork", () => {
+  const root = join(__dirname, "../../src/renderer/public/mascot");
   const models = MASCOT_CHARACTERS.filter((name) => name !== "classic" && name !== "custom");
+  it("only bundles selectable models", () => {
+    expect(readdirSync(root).sort()).toEqual([...models].sort());
+  });
+
   it.each(models)("ships matching posters, motion clips and a 13-pose lift for %s", (model) => {
-    const folder = join(__dirname, "../../src/renderer/public/mascot", model);
+    const folder = join(root, model);
     const image = (name: string) => inspectImageMetadata(readFileSync(join(folder, `${name}.webp`)), "image/webp");
     const still = { width: 192, height: 192, frames: 1 };
     const clips = { thinking: 32, working: 24, question: 24, approval: 24, idea: 36, pickup: 48 };
-    for (const pose of ["idle", "issue", ...Object.keys(clips)]) expect(image(pose), pose).toMatchObject(still);
+    const posters = ["idle", "issue", ...Object.keys(clips)];
+    expect(readdirSync(folder)).toHaveLength(posters.length + Object.keys(clips).length + 1);
+    for (const pose of posters) expect(image(pose), pose).toMatchObject(still);
     for (const [pose, frames] of Object.entries(clips)) {
       expect(image(`${pose}-loop`), pose).toMatchObject({ ...still, frames });
     }

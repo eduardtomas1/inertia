@@ -197,7 +197,11 @@ test("custom mascot sprites export a template, preview, apply to the overlay, pe
     await openSettings();
     const restored = app.page.getByRole("region", { name: "Custom sprites" });
     await expect(restored).toContainText("Using your sprites: 5 states, 1 animated.");
+    await app.resizeWindow(800, 720);
     const choices = app.page.getByRole("radiogroup", { name: "Character" });
+    await expect(choices.getByRole("radio")).toHaveCount(11);
+    expect(await choices.evaluate((group) => group.scrollWidth <= group.clientWidth
+      && [...group.children].every((item) => item.scrollWidth <= item.clientWidth))).toBe(true);
     await choices.getByRole("radio", { name: "Byte" }).click();
     await expect(overlay.locator(".mascot-activity")).toHaveAttribute("src", "./mascot/byte/idle.webp");
     await expect(restored).toContainText("Saved sprites: 5 states, 1 animated.");

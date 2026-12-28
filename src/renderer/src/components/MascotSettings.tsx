@@ -135,7 +135,9 @@ export function MascotSettings({ showAction, motionAction, characterAction, stat
           </label>}
         </div>
         <div role="radiogroup" aria-label="Character" className="mascot-choices" data-setting-id="mascot-character"
-          onKeyDown={held ? undefined : groupProps.onKeyDown}>
+          onKeyDown={held ? (event) => {
+            if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") event.preventDefault();
+          } : groupProps.onKeyDown}>
           {snapshot && characters.map((character) => <button key={character} type="button" {...radioProps(character)}
             aria-disabled={held} data-character={character}>
             <img src={poster(character)} width={96} height={96} alt="" draggable={false} />
@@ -190,7 +192,7 @@ export function MascotSettings({ showAction, motionAction, characterAction, stat
             </li>)}
           </ul>}
         </details>
-        {shown && <ul className="mascot-sprite-preview" aria-label={pending ? "Sprite preview" : "Current sprites"}>
+        {shown && <ul className="mascot-sprite-preview" aria-label={pending ? "Sprite preview" : current === "custom" ? "Current sprites" : "Saved sprites"}>
           {MASCOT_SPRITE_STATES.map((state) => <li key={state}>
             <picture>
               {snapshot.preferences.motion && (pending || current === "custom") && <source media="(prefers-reduced-motion: no-preference)" srcSet={shown.files[state].animation} />}
@@ -209,7 +211,9 @@ export function MascotSettings({ showAction, motionAction, characterAction, stat
           </> : <button className="secondary-button" type="button" aria-disabled={held} onClick={resetSprites}>{busy === "reset" ? "Resetting…" : current === "custom" ? "Reset to default" : "Remove custom sprites"}</button>}
         </div>}
         {notice && <p role="status" className="settings-card-note">{notice}</p>}
-        {shown && !enabled && <p className="settings-card-note">Turn on Show mascot above to see these sprites on your desktop.</p>}
+        {!enabled && (pending || current === "custom") && <p className="settings-card-note">
+          {pending ? "Apply the sprites and turn on Show mascot" : "Turn on Show mascot"} to see these sprites on your desktop.
+        </p>}
       </section>}
       {error && <p role="alert" className="settings-card-note">{error}</p>}
     </div>

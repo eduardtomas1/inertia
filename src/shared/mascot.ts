@@ -50,7 +50,7 @@ export interface MascotPreferences {
 
 export function mascotCharacter(preferences: MascotPreferences, hasCustom: boolean): MascotCharacter {
   const choice = preferences.character ?? (hasCustom ? "custom" : "classic");
-  return choice === "custom" && !hasCustom ? "classic" : choice;
+  return MASCOT_CHARACTERS.includes(choice) && (choice !== "custom" || hasCustom) ? choice : "classic";
 }
 export interface MascotSnapshot {
   status: MascotStatus;

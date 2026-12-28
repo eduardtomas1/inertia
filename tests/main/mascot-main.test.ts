@@ -341,6 +341,17 @@ describe("mascot chat selection", () => {
     expect(readMascotWindowState(path).preferences).toEqual(retry);
   });
 
+  it("retries an unsaved preference on shutdown even with the mascot off", async () => {
+    const app = await fixture();
+    const path = join(app.directory, "mascot-window-state.json");
+    const preferences = { enabled: false, motion: true, character: "inky", statusOnly: true };
+    mkdirSync(path);
+    expect(await app.invoke(MASCOT_IPC.configure, [preferences])).toMatchObject({ unsaved: true });
+    rmdirSync(path);
+    app.mascot.suspend();
+    expect(readMascotWindowState(path).preferences).toEqual(preferences);
+  });
+
   it("rejects unknown characters, missing imports and overlay writes without changing the saved choice", async () => {
     const app = await fixture();
     const preferences = { enabled: true, motion: false, character: "orbit" };
@@ -867,6 +878,19 @@ describe("mascot window ownership", () => {
 });
 
 describe("mascot custom sprites", () => {
+  it("keeps the latest character and privacy choice while loading a saved pack", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "mascot-startup-"));
+    await writeMascotSpriteTemplate(join(directory, "mascot-sprites"));
+    const app = await fixture(directory);
+    const latest = { enabled: false, motion: true, character: "comet", statusOnly: true };
+    await Promise.all([
+      app.invoke(MASCOT_IPC.configure, [{ ...latest, character: "custom", statusOnly: false }]),
+      app.invoke(MASCOT_IPC.configure, [latest]),
+    ]);
+    expect(app.mascot.snapshot().preferences).toEqual(latest);
+    expect(readMascotWindowState(join(directory, "mascot-window-state.json")).preferences).toEqual(latest);
+  });
+
   it.each(["custom", "orbit"])("applies a validated preview over Orbit, restores it and resets while using %s", async (character) => {
     const app = await fixture();
     const folder = mkdtempSync(join(tmpdir(), "mascot-sprite-folder-"));

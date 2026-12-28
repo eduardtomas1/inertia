@@ -12,13 +12,16 @@ def frame(path):
     with Image.open(path) as image:
         if image.mode != "RGBA" or image.width != image.height:
             raise ValueError(f"Expected a square RGBA pose in {path}")
-        bounds = image.getbbox()
-        if not bounds:
-            raise ValueError(f"Empty pose in {path}")
-        left, top, right, bottom = bounds
-        if min(left, top, image.width - right, image.height - bottom) < 2:
-            raise ValueError(f"Clipped pose in {path}")
-        return image.resize((size, size), Image.Resampling.BICUBIC)
+        if image.width < size:
+            raise ValueError(f"Undersized pose in {path}")
+        pose = image.resize((size, size), Image.Resampling.BICUBIC)
+    bounds = pose.getchannel("A").getbbox()
+    if not bounds:
+        raise ValueError(f"Empty pose in {path}")
+    left, top, right, bottom = bounds
+    if min(left, top, size - right, size - bottom) < 2:
+        raise ValueError(f"Clipped pose in {path}")
+    return pose
 
 
 for name in ["orbit", "sprout", "ember", "pip", "button", "inky", "wisp", "byte", "comet"]:

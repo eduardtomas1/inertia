@@ -172,10 +172,8 @@ export class MascotMain {
         this.assertSender(event, args.length, 1, true);
         const preferences = parseMascotPreferences(args[0]);
         if (!preferences) throw new Error("Invalid mascot preferences");
-        if (preferences.character === "custom") {
-          await this.spritesLoaded;
-          if (!this.sprites) throw new Error("Invalid mascot preferences");
-        }
+        await this.spritesLoaded;
+        if (preferences.character === "custom" && !this.sprites) throw new Error("Invalid mascot preferences");
         if (preferences.enabled && !this.state.preferences.enabled) this.hidden = false;
         this.state.preferences = preferences;
         this.save();
@@ -194,7 +192,6 @@ export class MascotMain {
           this.drawn = args[1] as number;
           this.applyShape();
           this.fit();
-          this.updateHitTesting();
           return;
         }
         if (args[0] === "pin") {
@@ -417,10 +414,8 @@ export class MascotMain {
     this.clearDrag();
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
     const window = this.window;
-    if (window && !window.isDestroyed()) {
-      if (this.unsaved) this.save();
-      window.destroy();
-    }
+    if (this.unsaved && (this.suspended || window)) this.save();
+    if (window && !window.isDestroyed()) window.destroy();
     this.window = null;
   }
 

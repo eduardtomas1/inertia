@@ -89,7 +89,10 @@ describe("mascot appearance", () => {
     const classic = await screen.findByRole("radio", { name: "Classic" });
     const orbit = screen.getByRole("radio", { name: "Orbit" });
     fireEvent.keyDown(classic, { key: "ArrowRight" });
-    fireEvent.keyDown(orbit, { key: "ArrowRight" });
+    for (const key of ["ArrowRight", "ArrowDown", "Home", "End"]) {
+      expect(fireEvent.keyDown(orbit, { key })).toBe(false);
+    }
+    expect(fireEvent.keyDown(orbit, { key: "Tab" })).toBe(true);
     expect(orbit).toHaveFocus();
     expect(bridge.configure).toHaveBeenCalledOnce();
     pending.resolve({ preferences: { enabled: false, motion: true, character: "orbit" }, status: emptyMascotStatus(), unsaved: true });
@@ -114,6 +117,18 @@ describe("mascot appearance", () => {
     fireEvent.click(option);
     await waitFor(() => expect(option).toHaveAttribute("aria-checked", "true"));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("only suggests enabling saved sprites when Custom is selected", async () => {
+    const bridge = install();
+    await bridge.applySprites("0123456789abcdef");
+    render(<MascotSettings />);
+    expect(await screen.findByText(/Turn on Show mascot/)).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "Byte" }));
+    expect(await screen.findByRole("button", { name: "Remove custom sprites" })).toBeVisible();
+    expect(screen.getByRole("list", { name: "Saved sprites" })).toBeVisible();
+    expect(screen.queryByText(/Turn on Show mascot/)).toBeNull();
+    expect(bridge.resetSprites).not.toHaveBeenCalled();
   });
 
   it("keeps an imported pack selectable and uses posters when motion is paused", async () => {
@@ -249,7 +264,7 @@ describe("mascot custom sprite settings", () => {
     const apply = await screen.findByRole("button", { name: "Apply sprites" });
     expect(apply).toHaveClass("primary-button");
     expect(screen.getByRole("button", { name: "Discard preview" })).toHaveClass("secondary-button");
-    expect(section).toHaveTextContent("Turn on Show mascot above to see these sprites on your desktop.");
+    expect(section).toHaveTextContent("Apply the sprites and turn on Show mascot");
 
     bridge.importSprites.mockResolvedValueOnce({ status: "invalid", message: "working.png is missing." });
     fireEvent.click(screen.getByRole("button", { name: "Import sprites" }));

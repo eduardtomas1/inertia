@@ -38,6 +38,8 @@ import {
 import { previewAnnotationImportDocument } from "./preview-picker.js";
 import { inertiaWindowInForeground } from "./desktop-notification-gate.js";
 import { registerSnapshotIpc } from "./snapshot-ipc.js";
+import { registerDictationIpc, type DictationService } from "./dictation-ipc.js";
+import { verifyDictationEngine } from "./dictation-runner.js";
 import { DesktopSession } from "./desktop/session.js";
 import type { SnapshotService } from "./snapshot-service.js";
 import { cleanupWithSnapshots } from "./snapshot-shutdown.js";
@@ -191,6 +193,7 @@ let canaryRollbackManager: CanaryRollbackManager | null = null;
 let credentialVault: CredentialVault | null = null;
 let detachedChatMain: DetachedChatMain | null = null;
 let snapshotService: SnapshotService | null = null;
+let dictationService: DictationService | null = null;
 let conversationAttachments: ConversationAttachmentAccess | null = null;
 let runtimeDataDirectory: string | null = null;
 let trustedRendererUrl = "";
@@ -416,6 +419,7 @@ function registerIpcHandlers(): void {
     launcher: editorLauncher,
   });
   registerClipboardIpc(IPC.copyText, assertTrustedChatIpc);
+  dictationService = registerDictationIpc(app.getPath("userData"), trustedChatWindow);
   registerContextMenuIpc({
     channel: IPC.showContextMenu,
     assertTrusted: assertTrustedChatIpc,
@@ -744,6 +748,7 @@ function createPrivilegedCleanupOwners(): RetryablePrivilegedCleanup {
 
 function runPrivilegedCleanup(): Promise<boolean> {
   mainWindowCreation.beginShutdown();
+  dictationService?.shutdown();
   if (privilegedCleanup) return privilegedCleanup;
   privilegedCleanupOwners ??= createPrivilegedCleanupOwners();
   const owners = privilegedCleanupOwners;
@@ -897,7 +902,7 @@ async function bootstrap(safetyAssets: ReturnType<typeof resolveDesktopRuntimePr
   } = packageSmoke;
   let packageSmokeScheduled = false;
   const finishPackageSmoke = (snapshot: RuntimeSupervisorSnapshot): void => {
-    void snapshotService!.verifyBindings().then(() => writeFile(
+    void Promise.all([snapshotService!.verifyBindings(), verifyDictationEngine()]).then(() => writeFile(
       packageSmokeFilePath!,
       JSON.stringify({
         mainPid: process.pid,

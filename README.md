@@ -38,6 +38,7 @@ Inertia is a desktop app for working with coding agents. Each chat belongs to a 
 
 ## Built for the coding loop
 
+- **[Dictate a draft](docs/user/chats-and-agents.md#local-dictation).** Click the microphone to download a speech model once. Dictate offline, edit the text and send when you're ready.
 - **Give the agent context.** Attach images, PDFs, text, Markdown, CSV, JSON and spreadsheets. Type `@` to reference a project file or another chat, `$` to insert a provider skill, and `/` for Inertia's commands and the provider's own.
 - **Decide how it works.** Choose the model, reasoning level, response speed, work mode and access from the composer. `/plan` and `/build` switch modes; in Plan mode the agent proposes steps before touching anything.
 - **Keep follow-ups moving.** While an agent works, Enter sends a follow-up and Tab queues it for the next turn.

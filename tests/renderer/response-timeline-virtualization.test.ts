@@ -383,7 +383,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     const plain = buildItem({ id: "plain-digest", request: digest, answer: "SILENT" });
     expect(estimateTimelineRowSize(checkItem)).toBeLessThan(estimateTimelineRowSize(plain));
     expect(estimateTimelineItemRenderWeight(checkItem)).toBeLessThan(estimateTimelineItemRenderWeight(plain));
-    expect(buildTimelineMinimapMarkers(checkItem.kind === "turn" ? [checkItem.turn] : [])[0]?.label)
+    expect(buildTimelineMinimapMarkers([checkItem])[0]?.label)
       .toBe("Check 4 · 9 events");
   });
 
@@ -414,7 +414,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     expect(flagged).toBeLessThan(estimateTimelineRowSize(plain));
     expect(flagged).toBeLessThan(estimateTimelineRowSize(buildItem({ id: "duo-short", answer: "A is stronger." })) + 136);
     expect(responseTimelineArticleLabel(item!)).toBe("Turn 1: Comparing A and B");
-    expect(buildTimelineMinimapMarkers(item!.kind === "turn" ? [item!.turn] : [])[0]?.label).toBe("Comparing A and B");
+    expect(buildTimelineMinimapMarkers([item!])[0]?.label).toBe("Comparing A and B");
   });
 
   it("virtualizes short histories with bounded input scans when content is heavy", () => {
@@ -1094,7 +1094,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     expect(timeline[0]?.id).toBe("turn-000");
     expect(timeline.at(-1)?.id).toBe("turn-599");
     expect(shouldVirtualizeTimeline(timeline.length)).toBe(true);
-    expect(buildTimelineMinimapMarkers(responseTurns(timeline))).toHaveLength(40);
+    expect(buildTimelineMinimapMarkers(timeline)).toHaveLength(count);
     expect(estimates.every((estimate) => Number.isInteger(estimate) && estimate >= 160)).toBe(true);
     expect(estimates.reduce((total, estimate) => total + estimate, 0)).toBeLessThan(count * 430);
 

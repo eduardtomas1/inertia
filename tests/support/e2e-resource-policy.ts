@@ -7,6 +7,7 @@ const scenarioFile = /\.spec\.[cm]?[jt]sx?$/u;
 const explicitScenarioResources = new Map<string, E2eResource>([
   ["computer-use.spec.ts", "primary-display"],
   ["conversation-group-context.spec.ts", "isolated"],
+  ["dictation.spec.ts", "isolated"],
   ["history-rollback-merge-back.spec.ts", "isolated"],
   ["pull-request-draft.spec.ts", "isolated"],
 ]);

@@ -106,6 +106,8 @@
       "node_modules/node-pty/**/*",
       "node_modules/better-sqlite3/**/*",
       "node_modules/@crowecawcaw/xa11y*/**/*",
+      "node_modules/@transcribe-cpp/**/*",
+      "node_modules/@koromix/koffi-*/**/*",
       "node_modules/ffi-rs/**/*",
       "node_modules/@yuuang/ffi-rs*/**/*"
     ],
@@ -173,6 +175,11 @@
       "icon": "resources/icon.png",
       "identity": "-",
       "minimumSystemVersion": "13.0",
+      "entitlements": "resources/entitlements.mac.plist",
+      "entitlementsInherit": "resources/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Inertia uses the microphone when you start dictation. Speech is transcribed on this Mac."
+      },
       "target": [
         "dmg",
         "zip"
@@ -313,6 +320,7 @@
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
+    "transcribe-cpp": "0.6.0",
     "ws": "^8.23.4",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"

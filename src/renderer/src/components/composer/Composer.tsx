@@ -76,6 +76,8 @@ import { composeComposerCitations } from "../../utils/composerCitations";
 import { useComposerCitations } from "./useComposerCitations";
 import { lazySurface } from "../lazySurface";
 import { failedComposerSurface } from "./composerSurfaceFailure";
+import type { DictationHandle } from "../dictation/DictationControl";
+const DictationControl = lazySurface(async () => ({ default: (await import("../dictation/DictationControl")).DictationControl }), failedComposerSurface("Dictation"));
 /*
  * The resume surface only matters once /resume runs, and the composer sits in
  * the entry chunk. Loading it on demand keeps the picker and its list rendering
@@ -164,6 +166,9 @@ export const Composer = memo(function Composer({
   );
   const conversationIdRef = useRef(conversation.id);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dictationRef = useRef<DictationHandle>(null);
+  const dictationHost = useRef<HTMLDivElement>(null);
+  const [dictating, setDictating] = useState(false);
   const citations = useComposerCitations(message, { disabled, conversationIdRef, textareaRef });
   const { messageText, reset: resetCitations } = citations;
   const [promptStash, setPromptStash] = useComposerPromptStash(
@@ -305,7 +310,7 @@ export const Composer = memo(function Composer({
       attachmentCount: attachmentsRef.current.length,
       conversationContextPending: conversationContextHandoffEnabled && (conversationContext.draftContextPackets.length > 0 || conversationContext.previewPacketId !== null || agentContextRequest !== null),
       fileReferenceCount: fileReferences.length,
-      mutationInFlight: attachmentImportingRef.current || submittingRef.current
+      mutationInFlight: dictating || attachmentImportingRef.current || submittingRef.current
         || stopClaimRef.current !== null
         || routeRepairing
         || conversationUpdatePending,
@@ -492,6 +497,7 @@ export const Composer = memo(function Composer({
 
   const submit = (): Promise<void> => submitWith(undefined);
   const submitWith = async (historyOverride: "compact" | "full" | undefined): Promise<void> => {
+    if (dictating) return;
     if (attachmentImportingRef.current || conversationContext.isReferencing()) return;
     const compactCommand = parseCompactComposerCommand(message);
     if (compactCommand) {
@@ -731,7 +737,7 @@ export const Composer = memo(function Composer({
   const typedMessageLimit = MAX_CHAT_MESSAGE_CHARS;
   const messageFits = composedLength <= MAX_CHAT_MESSAGE_CHARS;
   const draftHasContent = Boolean(message.trim()) || attachments.length > 0 || Boolean(promptContext) || previewContextSelected || contextPacketIds.length > 0;
-  const sendBlocked = !messageFits || !routeReadiness.ready || disabled || attachmentImporting || conversationContext.referencing || conversationUpdatePending;
+  const sendBlocked = dictating || !messageFits || !routeReadiness.ready || disabled || attachmentImporting || conversationContext.referencing || conversationUpdatePending;
   const sendEligible = draftHasContent && !sendBlocked;
   const compaction = shellCompaction ?? conversation.compaction ?? null;
   const shellCompacting = compaction?.state === "compacting";
@@ -747,7 +753,7 @@ export const Composer = memo(function Composer({
   const handleRemoveAttachment = (attachment: ChatAttachment): void => {
     if (!queuedEdit.handleRemoveAttachment(attachment)) removeAttachment(attachment);
   };
-  const resumeEligible = !running && !submitting && !sending && !shellCompacting && !draftHasContent
+  const resumeEligible = !dictating && !running && !submitting && !sending && !shellCompacting && !draftHasContent
     && !queuedEdit.isEditing && !hasPendingQuestionOrApproval && queueSummary.canResume;
   const primaryAction = composerPrimaryActionState({
     sendEligible, submitting, sending: sending || shellCompacting, running, stopping, resuming, resumeEligible,
@@ -1025,6 +1031,12 @@ export const Composer = memo(function Composer({
       : promptStashRestoreBlockedReason(conversation.modelSelection, entry.route)
   ), [attachments.length, conversation.modelSelection]);
   const toolbarActions = useStableActions({
+    insertTranscript: (value: string) => {
+      const next = citations.textChanged(value);
+      if (next.length > MAX_CHAT_MESSAGE_CHARS) return false;
+      promptHistoryController.onMessageChange(next);
+      return true;
+    },
     chooseAttachments, insertSkill, applyPromptPreset, stashCurrentPrompt, restoreStashedPrompt,
     removeStashedPrompt: (entryId: string) => updatePromptStash((current) => removePromptStashEntry(current, entryId)),
     setPromptRecurrence: (entryId: string, recurrence: PromptStashEntry["recurrence"]) =>
@@ -1034,6 +1046,16 @@ export const Composer = memo(function Composer({
     submit, stopAndKeepFocus, resumeAndKeepFocus,
   });
   const canStashPrompt = Boolean(message.trim()) && attachments.length === 0;
+  const dictationDisabled = disabled || sending || submitting || queuedEdit.saving || conversationUpdatePending;
+  const editId = queuedEdit.queueEdit.editingId;
+  useLayoutEffect(() => { dictationRef.current?.checkDraft(messageText); }, [messageText]);
+  const dictation = useMemo(() => typeof window.inertia?.dictation === "function" && (
+    <Suspense fallback={null}>
+      <DictationControl key={conversation.id + ":" + editId} ref={dictationRef}
+        editor={textareaRef} host={dictationHost} disabled={dictationDisabled}
+        onActiveChange={setDictating} onInsert={toolbarActions.insertTranscript} />
+    </Suspense>
+  ), [conversation.id, editId, dictationDisabled, toolbarActions]);
   const promptStashBlockedReason = attachments.length > 0
     ? "Remove attachments before stashing text"
     : message.trim() ? null : "Type a prompt to stash";
@@ -1082,6 +1104,7 @@ export const Composer = memo(function Composer({
         <span className="composer-surface" aria-hidden="true" />
         <span className="composer-ultra-glow" aria-hidden="true" />
         <div className="composer-edit-banner-slot" ref={setEditBannerHost} />
+        <div className="composer-dictation-slot" ref={dictationHost} />
         {commandSurface === "resume" && resumeOptions && resumeOptions.length > 0 && (
           <Suspense fallback={null}>
             <ChatResumeControl
@@ -1114,7 +1137,11 @@ export const Composer = memo(function Composer({
           textareaRef={textareaRef} message={messageText}
           reservedCharacters={message.length - messageText.length}
           citationChips={citations.renderChips(queuedEdit.isEditing)}
-          onMessageChange={(text) => promptHistoryController.onMessageChange(citations.textChanged(text))} onNavigatePromptHistory={promptHistoryController.navigate}
+          onMessageChange={(text) => {
+            dictationRef.current?.editing(text);
+            promptHistoryController.onMessageChange(citations.textChanged(text));
+          }} onNavigatePromptHistory={promptHistoryController.navigate}
+          onDictationKey={(event) => dictationRef.current?.handleKey(event) ?? false}
           onImportAttachments={importAttachments} onSubmit={submit} canQueue={canQueue}
           onQueue={() => void queueCurrentMessage()}
           editingQueued={queuedEdit.isEditing} onSaveEdit={queuedEdit.save} onCancelEdit={queuedEdit.cancel}
@@ -1155,6 +1182,7 @@ export const Composer = memo(function Composer({
           onUpdateConversation={updateConversation}
         />
         <ComposerToolbar
+          dictation={dictation}
           actions={actions} disabled={disabled} running={running}
           attachmentCount={attachments.length} attachmentDisabled={disabled || sending || submitting || attachmentImporting}
           onChooseAttachments={toolbarActions.chooseAttachments}

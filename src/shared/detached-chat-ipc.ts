@@ -34,6 +34,7 @@ export type DetachedChatBridge = Pick<
   | "getRuntimeConnection"
   | "onRuntimeReady"
   | "copyText"
+  | "dictation"
   | "saveAgentSecret"
   | "snapshot"
   | "onSnapshot"

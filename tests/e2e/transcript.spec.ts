@@ -262,42 +262,38 @@ test("keeps a long transcript bounded, anchored, and keyboard navigable", async 
     await expect.poll(() => virtualWindow.locator(".response-virtual-item").count()).toBeLessThan(24);
     const minimap = transcript.getByRole("navigation", { name: "Conversation minimap" });
     await expect(minimap).toBeVisible();
-    await expect(minimap.getByRole("button")).toHaveCount(40);
+    const index = minimap.locator(".timeline-minimap-track");
+    const strips = minimap.locator(".timeline-minimap-strip");
+    const first = strips.first();
+    await expect(minimap).toHaveAttribute("data-persistent", "true");
+    const geometry = await minimap.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const scroll = element.closest(".message-scroll")!.getBoundingClientRect();
+      return { fromLeft: box.left - scroll.left, width: box.width, height: box.height };
+    });
+    expect(geometry.fromLeft).toBeCloseTo(32, 0);
+    expect(geometry.width).toBe(40);
+    expect(await strips.count()).toBe(Math.min(120, Math.floor(geometry.height / 5) + 1));
+    await expect(minimap.getByRole("button", { name: "Previous turn" })).toBeEnabled();
+    await expect(minimap.getByRole("button", { name: "Next turn" })).toBeDisabled();
+    await expect(strips.last()).toHaveAttribute("data-in-view", "true");
     await page.mouse.move(1, 1);
-    await expect(minimap.locator(".timeline-minimap-track")).toHaveCSS("opacity", "1");
-    const firstMinimapMarker = minimap.getByRole("button").first();
-    await expect(firstMinimapMarker).toHaveAttribute(
-      "aria-label",
-      "Go to turn 1: Virtualized request 0",
-    );
-    await expect(firstMinimapMarker).not.toHaveAttribute("title");
-    // Settle the native target, then restore its idle state before measuring.
-    await firstMinimapMarker.hover();
-    await transcript.hover({ position: { x: 160, y: 160 } });
-    await expect.poll(() => firstMinimapMarker.evaluate((element) =>
-      Number.parseFloat(getComputedStyle(element, "::before").width)))
-      .toBeCloseTo(6, 1);
-    const markerBoundsBeforeHover = await firstMinimapMarker.boundingBox();
-    await firstMinimapMarker.hover();
-    await expect(firstMinimapMarker).toHaveAttribute(
-      "data-emphasized",
-      "true",
-    );
+    await expect(index).toHaveCSS("opacity", "1");
+    await expect(index).not.toHaveAttribute("title");
+    await expect.poll(() => first.evaluate((element) => element.getBoundingClientRect().width)).toBeCloseTo(8, 1);
+    const markerBoundsBeforeHover = await index.boundingBox();
+    await index.hover({ position: { x: 4, y: 4 } });
+    await expect(first).toHaveAttribute("data-emphasized", "true");
+    await expect(index).toHaveAttribute("aria-label", "Go to turn 1: Virtualized request 0");
     const minimapPreview = minimap.locator(".timeline-minimap-preview");
     await expect(minimapPreview).toHaveCount(1);
     await expect(minimapPreview).toHaveAttribute("data-turn", "1");
     await expect(minimapPreview).toContainText("Virtualized request 0");
     await expect(minimapPreview).toHaveAttribute("aria-hidden", "true");
-    await expect(firstMinimapMarker).not.toHaveAttribute("aria-describedby");
-    // Hover has to enlarge the marker itself without shifting the 36px pointer
-    // target that keeps the dense marker rail reachable.
-    await expect.poll(() => minimap.getByRole("button").evaluateAll((buttons) =>
-      buttons.slice(0, 5).map((button) => Number.parseFloat(
-        getComputedStyle(button, "::before").width,
-      )))).toEqual([26, 20, 14, 10, 6]);
-    expect(await firstMinimapMarker.boundingBox()).toEqual(
-      markerBoundsBeforeHover,
-    );
+    await expect(index).not.toHaveAttribute("aria-describedby");
+    await expect.poll(() => strips.evaluateAll((items) =>
+      items.slice(0, 5).map((item) => Math.round(item.getBoundingClientRect().width)))).toEqual([24, 16, 10, 8, 8]);
+    expect(await index.boundingBox()).toEqual(markerBoundsBeforeHover);
     const initialVisualTheme = await page.locator("html").evaluate((element) => ({
       colorScheme: element.style.colorScheme,
       theme: element.dataset.theme ?? null,
@@ -323,12 +319,15 @@ test("keeps a long transcript bounded, anchored, and keyboard navigable", async 
     }, initialVisualTheme);
     await transcript.hover({ position: { x: 160, y: 160 } });
     await expect(minimapPreview).toHaveCount(0);
-    await firstMinimapMarker.focus();
-    await expect(minimapPreview).toHaveCount(1);
-    await expect(firstMinimapMarker).toHaveAttribute(
-      "data-emphasized",
-      "true",
-    );
+    await index.focus();
+    await index.press("Home");
+    await expect(minimapPreview).toHaveAttribute("data-turn", "1");
+    await index.press("ArrowDown");
+    await expect(minimapPreview).toHaveAttribute("data-turn", "2");
+    await index.press("End");
+    await expect(minimapPreview).toHaveAttribute("data-turn", "120");
+    await index.press("Escape");
+    await expect(minimapPreview).toHaveCount(0);
     const separation = await page.evaluate(() => {
       const minimapBounds = document.querySelector(".timeline-minimap")?.getBoundingClientRect();
       const visibleTurn = [...document.querySelectorAll<HTMLElement>(".response-turn")]
@@ -341,6 +340,21 @@ test("keeps a long transcript bounded, anchored, and keyboard navigable", async 
     expect(separation).not.toBeNull();
     expect(separation?.minimapRight ?? 0).toBeLessThanOrEqual((separation?.turnLeft ?? 0) + 1);
 
+    await index.press("Home");
+    await index.press("Enter");
+    const request = (number: number) => transcript.getByText("Virtualized request " + number, { exact: true });
+    await expect(request(0)).toBeInViewport();
+    await expect(minimap.getByRole("button", { name: "Previous turn" })).toBeDisabled();
+    await minimap.getByRole("button", { name: "Next turn" }).click();
+    await expect(index).toHaveAccessibleName(/^Go to turn 2:/);
+    await minimap.getByRole("button", { name: "Previous turn" }).click();
+    await expect(index).toHaveAccessibleName(/^Go to turn 1:/);
+    await index.click({ position: { x: 4, y: 4 + geometry.height * 58 / 119 } });
+    await expect(request(58)).toBeInViewport();
+    await index.press("End");
+    await index.press("Enter");
+    await expect(request(119)).toBeInViewport();
+    await waitForTranscriptSettled(transcript);
     await scrollToMiddle();
     await expect(page.getByRole("button", { name: "Jump to latest" })).toBeVisible();
     await expect.poll(() => virtualWindow.locator(".response-virtual-item").count()).toBeLessThan(24);
@@ -525,6 +539,19 @@ test("keeps a long transcript bounded, anchored, and keyboard navigable", async 
       const scenarioTranscript = page.getByLabel("Thread transcript");
       await scrollToMiddle();
       await waitForTranscriptSettled(scenarioTranscript);
+      if (scenario.width === 760) {
+        await expect(minimap).toHaveAttribute("data-persistent", "false");
+        await expect(minimap).toHaveCSS("opacity", "0");
+        await expect.poll(() => index.evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === button;
+        })).toBe(true);
+        await index.hover();
+        await expect(minimap).toHaveCSS("opacity", "1");
+        await expect(minimapPreview).toBeVisible();
+        await scenarioTranscript.hover({ position: { x: 180, y: 120 } });
+        await expect(minimap).toHaveCSS("opacity", "0");
+      }
       await expect.poll(() => scenarioTranscript.locator(".response-virtual-item").count()).toBeLessThan(24);
       await expect.poll(() => page.evaluate(() => {
         const transcriptElement = document.querySelector<HTMLElement>(".message-scroll");

@@ -1,0 +1,104 @@
+.composer-shell .composer-input-actions .dictation-trigger[data-recording] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-radius: 50%;
+}
+.composer-dictation-slot:empty {
+  display: none;
+}
+.dictation-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px var(--composer-zone-padding-inline) 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.dictation-strip > [role="alert"],
+.dictation-strip > [role="status"]:only-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.dictation-strip > [role="alert"] {
+  color: var(--danger);
+}
+.dictation-strip > [role="alert"] textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+}
+.dictation-strip progress {
+  width: 34%;
+  height: 6px;
+  appearance: none;
+}
+.dictation-strip progress::-webkit-progress-bar,
+.dictation-progress progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--fill-strong);
+}
+.dictation-strip progress::-webkit-progress-value,
+.dictation-progress progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+}
+.dictation-strip > .icon-button {
+  flex: 0 0 auto;
+}
+.dictation-live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 500;
+}
+.dictation-live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.dictation-time {
+  font-variant-numeric: tabular-nums;
+}
+.dictation-levels {
+  height: 24px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  overflow: hidden;
+}
+.dictation-levels i {
+  flex: 0 0 2px;
+  border-radius: 2px;
+  background: var(--text-muted);
+}
+.dictation-finish {
+  font: inherit;
+  font-weight: 550;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  background: var(--fill);
+}
+.dictation-finish:hover {
+  background: var(--fill-strong);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dictation-spinner {
+    animation: dictation-spin 900ms linear infinite;
+  }
+}
+@keyframes dictation-spin {
+  to { transform: rotate(360deg); }
+}

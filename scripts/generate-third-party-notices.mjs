@@ -108,6 +108,14 @@ function noticeFiles(entry, manifest, license) {
       .filter((name) => /^(licen[cs]e|copying|notice)([._-]|$)/iu.test(name)
         && statSync(join(entry.path, name), { throwIfNoEntry: false })?.isDirectory() !== true),
   );
+  if (entry.dependencyName.startsWith("@transcribe-cpp/")) {
+    const directory = join(entry.path, "licenses");
+    const info = lstatSync(directory);
+    if (!info.isDirectory() || info.isSymbolicLink()) fail("Invalid transcription engine license directory");
+    for (const name of readdirSync(directory)) {
+      if (/^LICENSE(?:\.|$)/iu.test(name)) names.add(`licenses/${name}`);
+    }
+  }
   const referenced = license?.match(/^SEE LICEN[CS]E IN\s+(.+)$/iu)?.[1]?.trim();
   if (referenced) names.add(referenced);
 

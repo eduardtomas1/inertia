@@ -300,10 +300,11 @@ describe("Quiet Ledger transcript accessibility", () => {
       "utf8",
     );
     const buttonRule = styles.match(
-      /\.timeline-minimap button\s*\{(?<body>[\s\S]*?)\n\}/u,
+      /\.timeline-minimap-track\s*\{(?<body>[\s\S]*?)\n\}/u,
     )?.groups?.body ?? "";
 
-    expect(buttonRule).toContain("width: 36px");
-    expect(buttonRule).toContain("height: 10px");
+    expect(buttonRule).toContain("width: 100%");
+    expect(buttonRule).toContain("inset: -4px 0");
+    expect(buttonRule).not.toContain("transform");
   });
 });

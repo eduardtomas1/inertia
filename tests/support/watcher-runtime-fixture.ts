@@ -176,8 +176,9 @@ export const WATCHER_TEST_PROVIDERS: ProviderInfo[] = [
   providerInfo("opencode", "opencode-sdk"),
   providerInfo("cursor", "cursor-acp"),
   providerInfo("kimi", "kimi-acp"),
-  providerInfo("antigravity", "antigravity-cli"),
+  providerInfo("antigravity", "antigravity-acp"),
   providerInfo("grok", "grok-acp"),
+  providerInfo("pi", "pi-rpc"),
 ];
 
 export function watcherTestSelection(providerId: ProviderInfo["id"] = "codex"): ModelSelection {

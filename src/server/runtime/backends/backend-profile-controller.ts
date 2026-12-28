@@ -743,6 +743,22 @@ export class BackendProfileController {
     options: { allowUnavailableNativeCatalog?: boolean } = {},
   ): ModelSelection {
     const submitted = modelSelectionSchema.parse(selectionInput);
+    if (submitted.harnessId === "cursor-sdk") {
+      const selection = {
+        ...providerNativeModelSelection({ providerId: "cursor", modelId: submitted.modelId }),
+        harnessId: "cursor-sdk",
+      };
+      if (
+        submitted.backendProfileId !== selection.backendProfileId
+        || submitted.backendConfigurationRevision !== selection.backendConfigurationRevision
+        || !submitted.modelId.trim() || ["default", "provider-default"].includes(submitted.modelId)
+        || submitted.reasoningEffort !== null || Object.keys(submitted.providerOptions).length !== 0
+        || !this.runtime.cursorSdkModelAvailable(selection)
+      ) {
+        throw new BackendProfileControllerError("Load Cursor SDK models and select an available model.");
+      }
+      return selection;
+    }
     const nativeProvider = PROVIDER_IDS.find((providerId) =>
       providerNativeBackendProfile(providerId).id === submitted.backendProfileId);
     if (nativeProvider) {
@@ -860,6 +876,14 @@ export class BackendProfileController {
     selectionInput: ModelSelection,
     provider: ProviderInfo | undefined,
   ): Promise<{ ready: boolean; message: string | null } | null> {
+    if (selectionInput.harnessId === "cursor-sdk") {
+      try {
+        this.validateSelection(selectionInput);
+        return { ready: true, message: null };
+      } catch {
+        return { ready: false, message: "Load Cursor SDK models and select an available model." };
+      }
+    }
     if (!this.isExternalSelection(selectionInput)) return null;
     let record = this.recordForSelection(selectionInput);
     if (claudeBackendRequiresCredential(record.profile)) {

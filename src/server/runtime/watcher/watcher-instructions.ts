@@ -32,6 +32,7 @@ export const WATCHER_COMMAND_RULE = [
 
 export const WATCHER_ENFORCEMENT_RULES: Readonly<Record<WatcherReadOnlyEnforcement, string>> = Object.freeze({
   inertia: WATCHER_COMMAND_RULE,
+  "read-only-tools": "Use only the available file reading and search tools. Shell commands and edits are unavailable.",
   approvals: "Your edits and anything needing approval are declined; there is no sandbox, so only read.",
   provider: "You run in plan mode; do not edit or run anything that writes.",
 });

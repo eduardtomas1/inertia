@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppSnapshot, ConversationLatestTurnSummary, ProviderId, ProviderInfo } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
+import { CursorSdkContext, type CursorSdkTransport } from "../../src/renderer/src/components/cursor-sdk/CursorSdkContext";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 import type { WatcherLinkView } from "../../src/shared/watcher";
@@ -299,10 +301,16 @@ describe("watcher attach dialog", () => {
       ready("kimi", "Kimi Code"),
       ready("antigravity", "Antigravity"),
       ready("codex", "Codex"),
+      ready("claude", "Claude"),
+      ready("pi", "Pi"),
+      ready("grok", "Grok"),
       ready("opencode", "OpenCode", { authState: "unauthenticated", canRun: false }),
     ]));
     const chooser = await openChooser(dialog);
-    for (const [source, harnessId] of [["Codex", "codex-app-server"], ["Cursor", "cursor-acp"], ["Kimi Code", "kimi-acp"], ["Antigravity", "antigravity-acp"]] as const) {
+    for (const [source, harnessId] of [
+      ["Codex", "codex-app-server"], ["Claude", "claude-agent-sdk"], ["Cursor", "cursor-acp"], ["Kimi Code", "kimi-acp"],
+      ["Antigravity", "antigravity-acp"], ["Pi", "pi-rpc"], ["Grok", "grok-acp"],
+    ] as const) {
       fireEvent.click(await within(chooser).findByRole("button", { name: new RegExp(`^${source}, `, "u") }));
       const rows = [...chooser.querySelectorAll<HTMLElement>("[data-model-route-key]")];
       expect(rows.length).toBeGreaterThan(0);
@@ -310,6 +318,34 @@ describe("watcher attach dialog", () => {
       expect(rows.some((row) => row.getAttribute("aria-disabled") !== "true")).toBe(true);
     }
     expect(within(chooser).queryByRole("button", { name: /^OpenCode, /u })).not.toBeInTheDocument();
+  });
+
+  it("uses a discovered Cursor SDK watcher when the Cursor CLI is unavailable", async () => {
+    const request = recordingRequest(() => ({ kind: "watcher.link", link: link() })).request;
+    const transport: CursorSdkTransport = {
+      status: "online",
+      subscribe: () => () => undefined,
+      sendCommand: async (command) => ({
+        type: "request.result", requestId: command.requestId,
+        result: command.type === "provider.cursor-sdk.status"
+          ? { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION }
+          : { kind: "provider.cursor-sdk.models", models: [{ id: "sdk-test", displayName: "SDK Test" }] },
+      }),
+    };
+    const value = snapshot([ready("cursor", "Cursor", { canRun: false, available: false })], "cursor");
+    render(<CursorSdkContext.Provider value={transport}><Harness value={value} request={request} /></CursorSdkContext.Provider>);
+    fireEvent.click(screen.getByRole("button", { name: "Add a watcher…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a watcher" });
+    const chooser = await openChooser(dialog);
+    fireEvent.click(await within(chooser).findByRole("button", { name: "Load Cursor SDK models" }));
+    fireEvent.click(await within(chooser).findByRole("button", { name: /SDK Test · Cursor SDK/u }));
+    expect(within(dialog).getByRole("button", { name: "Add watcher" })).not.toHaveAttribute("aria-disabled");
+    expect(within(dialog).getByText(/without shell or edit tools/u)).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Live" }));
+    expect(within(dialog).getByRole("radiogroup", { name: "Send findings" })).toHaveAccessibleDescription(/after the turn/u);
+    expect(await attachPayload(dialog, request)).toMatchObject({
+      readOnly: true, delivery: "live", modelSelection: { harnessId: "cursor-sdk", modelId: "sdk-test", reasoningEffort: null },
+    });
   });
 
   it("keeps Attach disabled until a watcher route is ready", async () => {

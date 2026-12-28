@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Ellipsis } from "lucide-react";
 
 import { watcherAccessLabel } from "@shared/access-labels";
+import { supportsActiveParentFollowUp } from "@shared/follow-up-steer";
 import type { ConversationShell } from "@shared/contracts";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { WatcherLinkView } from "@shared/watcher";
@@ -75,10 +76,13 @@ function counterText(count: number): string {
   return count.toLocaleString(INTERFACE_LOCALE);
 }
 
-function stateText(link: WatcherLinkView, live: string | null): string {
+function stateText(link: WatcherLinkView, live: string | null, watched: ConversationShell | undefined): string {
   if (link.status === "waking") return live ?? "Checking…";
   if (link.status === "paused") return "Paused";
-  if (link.delivery === "live") return "Live feedback";
+  if (link.delivery === "live") {
+    const harness = watched?.status === "running" ? watched.latestTurn?.harnessId : watched?.modelSelection.harnessId;
+    return harness && !supportsActiveParentFollowUp(harness) ? "Live checks · sends after turn" : "Live feedback";
+  }
   return link.delivery === "auto" ? "Sends after turn" : "Watching";
 }
 
@@ -289,7 +293,7 @@ export function WatcherBar({
       (error: unknown) => { if (mounted.current) onError(watcherErrorText(error, "The watcher could not be updated.")); },
     ).finally(() => { if (mounted.current) setPending(null); });
   };
-  const phase = stateText(link, liveForTurn ? watcherPhaseText(liveForTurn.phase, liveForTurn.label) : null);
+  const phase = stateText(link, liveForTurn ? watcherPhaseText(liveForTurn.phase, liveForTurn.label) : null, watched);
   const title = watched?.title ?? "this chat";
   const preset = watcherPresetName(link.preset);
   const summary = `Watcher for ${title}: ${agentLabel}, ${preset}`;

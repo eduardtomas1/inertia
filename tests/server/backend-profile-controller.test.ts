@@ -18,6 +18,8 @@ import {
 } from "../../src/shared/model-routing";
 import type { ProviderId, ProviderInfo } from "../../src/shared/contracts";
 import { RuntimeStore } from "../../src/server/database";
+import { ProviderManager } from "../../src/server/providers";
+import { resolveNativeModelRoute } from "./model-route-fixture";
 import {
   BackendProfileController,
   type BackendCredentialBroker,
@@ -391,6 +393,39 @@ describe("model backend profile controller", () => {
     });
     expect(controller.detail("builtin:pi")).toMatchObject({ id: "builtin:pi", protocol: "pi-native" });
     runtimeStore.close();
+  });
+
+  it("checks a concrete Cursor SDK model against its own discovery even without Cursor ACP", async () => {
+    const runtimeStore = await store();
+    const controller = await BackendProfileController.create({ store: runtimeStore });
+    const providers = ProviderManager.createForTests({});
+    const selection = {
+      ...providerNativeModelSelection({ providerId: "cursor", modelId: "sdk-test" }),
+      harnessId: "cursor-sdk",
+    };
+    try {
+      controller.attachProviderManager(providers);
+      expect(() => controller.validateSelection(selection)).toThrow(/Cursor SDK/u);
+      const resolve = vi.spyOn(providers, "resolveModelRoute").mockImplementation((input) => {
+        if (input.modelId !== selection.modelId) throw new Error("Missing model");
+        return resolveNativeModelRoute(input);
+      });
+      expect(controller.validateSelection({ ...selection, alias: "Untrusted", contextWindowOverride: 250_000 })).toEqual(selection);
+      expect(await controller.readiness(selection, undefined)).toMatchObject({ ready: true });
+      for (const invalid of [
+        { modelId: "provider-default" }, { modelId: "default" }, { modelId: "missing" },
+        { backendProfileId: "builtin:codex" }, { backendConfigurationRevision: selection.backendConfigurationRevision + 1 },
+        { reasoningEffort: "high" }, { providerOptions: { fastMode: true } },
+      ]) {
+        expect(() => controller.validateSelection({ ...selection, ...invalid })).toThrow();
+      }
+      resolve.mockRestore();
+      expect(await controller.readiness(selection, undefined)).toMatchObject({ ready: false });
+      expect(() => controller.validateSelection(selection)).toThrow(/Cursor SDK/u);
+    } finally {
+      await providers.disposeAll();
+      runtimeStore.close();
+    }
   });
 
   it("classifies every canonical provider backend as native", async () => {

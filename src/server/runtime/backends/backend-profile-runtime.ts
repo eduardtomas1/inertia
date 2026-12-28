@@ -26,6 +26,7 @@ import {
   resolveHarnessBackendCompatibility,
   type BackendAuthenticationMode,
   type HarnessBackendCompatibility,
+  type ModelSelection,
 } from "../../../shared/model-routing";
 import type { ProviderId, ProviderInfo } from "../../../shared/contracts";
 import { promptCacheTtlAllowed, type PromptCacheTtl } from "../../../shared/compact-on-return";
@@ -148,6 +149,14 @@ export class BackendProfileRuntime {
 
   provider(providerId: ProviderId): ProviderInfo | undefined {
     return this.providerInfo.get(providerId);
+  }
+
+  cursorSdkModelAvailable(selection: ModelSelection): boolean {
+    try {
+      return this.providers?.resolveModelRoute(selection).compatibility.state === "verified";
+    } catch {
+      return false;
+    }
   }
 
   claudeProfile(profileId: string): ClaudeCompatibleBackendProfile | undefined {

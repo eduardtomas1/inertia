@@ -106,7 +106,7 @@ const note = {
 describe("watcher shared contracts", () => {
   it("lets every current provider's harness watch and gives each a read-only tier", () => {
     expect(WATCHER_HARNESS_IDS).toEqual([
-      "claude-agent-sdk", "codex-app-server", "opencode-sdk", "cursor-acp", "kimi-acp", "antigravity-acp", "grok-acp", "pi-rpc",
+      "claude-agent-sdk", "codex-app-server", "opencode-sdk", "cursor-acp", "cursor-sdk", "kimi-acp", "antigravity-acp", "grok-acp", "pi-rpc",
     ]);
     for (const harnessId of WATCHER_HARNESS_IDS) {
       expect(watcherHarnessAllowed(harnessId)).toBe(true);
@@ -117,10 +117,11 @@ describe("watcher shared contracts", () => {
       "codex-app-server": "inertia",
       "opencode-sdk": "inertia",
       "cursor-acp": "approvals",
+      "cursor-sdk": "read-only-tools",
       "kimi-acp": "approvals",
       "grok-acp": "approvals",
       "antigravity-acp": "approvals",
-      "pi-rpc": "inertia",
+      "pi-rpc": "read-only-tools",
     });
     for (const harnessId of ["codex-cli", "kimi-cli", "claude-cli", "antigravity-cli", "", "CODEX-APP-SERVER", "toString", "__proto__"]) {
       expect(watcherHarnessAllowed(harnessId)).toBe(false);

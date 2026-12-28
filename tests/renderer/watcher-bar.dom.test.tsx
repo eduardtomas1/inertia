@@ -3,6 +3,7 @@ import { Profiler, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationLatestTurnSummary, ConversationShell } from "../../src/shared/contracts";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { WatcherLinkView } from "../../src/shared/watcher";
 import { WatcherBar } from "../../src/renderer/src/components/watcher/WatcherBar";
 import { createWatcherActions } from "../../src/renderer/src/hooks/useWatcherActions";
@@ -44,12 +45,13 @@ function bar(
     onError?: (message: string | null) => void;
     onOpenWatcherChat?: (() => void) | null;
     watcher?: ConversationShell;
+    watched?: ConversationShell;
   } = {},
 ) {
   return (
     <WatcherBar
       link={current}
-      watched={shell(WATCHED_ID, "Refactor parser")}
+      watched={options.watched ?? shell(WATCHED_ID, "Refactor parser")}
       watcher={options.watcher ?? (current.status === "waking" ? runningWatcher() : shell(WATCHER_ID, "Watcher"))}
       agentLabel="Team Codex · fixture-model"
       headingId="watcher-heading"
@@ -173,6 +175,14 @@ describe("watcher bar", () => {
     fireEvent.click(screen.getByRole("button", { name: "More watcher actions" }));
     const menu = await screen.findByRole("menu", { name: "More watcher actions" });
     expect(menu).not.toHaveTextContent(/tokens/u);
+  });
+
+  it("explains queued live checks on a main route without steering", () => {
+    const watched = shell(WATCHED_ID, "Refactor parser", {
+      providerId: "grok", modelSelection: providerNativeModelSelection({ providerId: "grok" }),
+    });
+    render(bar(link({ delivery: "live" }), undefined, undefined, { watched }));
+    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live checks · sends after turn");
   });
 
   it.each([

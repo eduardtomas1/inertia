@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { accessModeUnavailableReason } from "@shared/access-modes";
+import { supportsActiveParentFollowUp } from "@shared/follow-up-steer";
 import type {
   AccessMode,
   AppSettings,
@@ -95,6 +96,9 @@ const READ_ONLY_UNAVAILABLE = "Read-only isn't available on this agent.";
 const ACCESS_FROM_FAVORITE = "Set from the favorite.";
 
 function readOnlyStatement(tier: WatcherReadOnlyEnforcement, agent: string, harnessId: string): string {
+  if (tier === "read-only-tools") {
+    return "Inertia gives the watcher file reading and search tools without shell or edit tools.";
+  }
   if (tier === "inertia" && harnessId === "codex-app-server") {
     return `Inertia enforces it: approvals are declined, ${agent} runs its own known-safe commands inside its read-only sandbox, and a change to files pauses the watcher.`;
   }
@@ -328,6 +332,7 @@ export function WatcherAttachDialog({
   const watched = snapshot.conversations.find(({ id }) => id === watchedConversationId) ?? null;
   const labels = settings.providerIdentityLabels;
   const [selection, setSelection] = useState<ModelSelection | null>(() => initialSelection(snapshot, watched, labels));
+  const [sdkRoute, setSdkRoute] = useState<ComposerModelRoute | null>(null);
   const [preset, setPreset] = useState<WatcherPreset>("reviewer");
   const [instructions, setInstructions] = useState("");
   const [sharing, setSharing] = useState<WatcherSharing>({ ...DEFAULT_WATCHER_SHARING });
@@ -361,10 +366,10 @@ export function WatcherAttachDialog({
   const selectedChoice = selection
     ? choices.find((choice) => sameSelection(choice.route.selection, selection)) ?? null
     : null;
-  const routeReady = selectedChoice?.ready === true;
-  const selectedRoute = selection
+  const routeReady = sdkRoute?.selectable === true || selectedChoice?.ready === true;
+  const selectedRoute = sdkRoute ?? (selection
     ? selectedModelSearchRoute(choices.map(({ route }) => route), selection)
-    : null;
+    : null);
   const routeProviderId = selection ? providerIdForHarness(selection.harnessId) : null;
   const watchedProviderId = watched?.providerId ?? null;
   const routeState = useMemo(() => {
@@ -376,7 +381,7 @@ export function WatcherAttachDialog({
       profiles: snapshot.backendProfiles ?? [],
     }) : null;
   }, [routeProviderId, selection, snapshot.backendProfiles, snapshot.providers, watchedProviderId]);
-  const routeModel = routeState?.model;
+  const routeModel = sdkRoute ? null : routeState?.model;
   const reasoningOptions = routeModel?.reasoningOptions;
   const reasoningValues = useMemo(() => reasoningOptions?.map(({ value }) => value) ?? [], [reasoningOptions]);
   const defaultReasoning = routeModel?.defaultReasoningEffort ?? "";
@@ -577,7 +582,8 @@ export function WatcherAttachDialog({
             }}
             disabled={submitting}
             onSelect={(route) => {
-              if (!route.selectable) return;
+              if (!route.selectable || !watcherHarnessAllowed(route.harnessId)) return;
+              setSdkRoute(route.harnessId === "cursor-sdk" ? route : null);
               setSelection(cloneSelection(route.selection));
               if (route.configuration) {
                 const favoriteAccess = route.configuration.accessMode;
@@ -708,7 +714,9 @@ export function WatcherAttachDialog({
         options={WATCHER_DELIVERY_POLICIES}
         value={delivery}
         label={(option) => DELIVERY_LABELS[option]}
-        description={DELIVERY_HINTS[delivery]}
+        description={delivery === "live" && !supportsActiveParentFollowUp(watched.modelSelection.harnessId)
+          ? "Checks run while the agent works. This agent receives queued findings after the turn."
+          : DELIVERY_HINTS[delivery]}
         disabled={submitting}
         onPick={setDelivery}
       />

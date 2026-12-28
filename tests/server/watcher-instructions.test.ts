@@ -76,14 +76,15 @@ describe("watcher instruction", () => {
   });
 
   it("states each read-only tier's enforcement in one sentence", () => {
-    const text = (enforcement: "inertia" | "approvals" | "provider") =>
+    const text = (enforcement: keyof typeof WATCHER_ENFORCEMENT_RULES) =>
       watcherInstruction({ preset: "reviewer", instructions: "" }, WATCHED, { enforcement }).text;
     expect(text("inertia")).toContain(WATCHER_COMMAND_RULE);
     expect(text("approvals")).toContain("Your edits and anything needing approval are declined; there is no sandbox, so only read.");
     expect(text("approvals")).not.toContain(WATCHER_COMMAND_RULE);
     expect(text("provider")).toContain("You run in plan mode; do not edit or run anything that writes.");
     expect(text("provider")).not.toContain(WATCHER_COMMAND_RULE);
-    for (const enforcement of ["inertia", "approvals", "provider"] as const) {
+    expect(text("read-only-tools")).not.toContain(WATCHER_COMMAND_RULE);
+    for (const enforcement of ["inertia", "read-only-tools", "approvals", "provider"] as const) {
       expect(text(enforcement)).toContain(WATCHER_ENFORCEMENT_RULES[enforcement]);
       expect(text(enforcement)).toContain(WATCHER_DECIDE_RULE);
       expect(text(enforcement)).toContain("You are read-only");

@@ -99,7 +99,9 @@ Choose how to send findings when you add a watcher. For an existing watcher, ope
 - **After turn** queues each finding for the main chat. When the chat is idle and the queue is empty, the finding starts the next turn. Watchers that already sent findings automatically keep this behavior. Choose **Send after turn** in the menu.
 - **Live** sends feedback into the turn being reviewed while the main agent is working. Choose **Send live feedback** in the menu. A delivered note appears in the main chat as **From watcher**. Its card says **automatically · into the running turn**.
 
-Live feedback follows the queue rules above if the agent cannot take a note mid-turn, is waiting for input, declines it or has moved to another turn. If delivery is uncertain, Inertia shows a failed receipt and leaves the decision to retry with you. It also avoids automatically repeating the same unresolved finding in the same turn.
+The main chat's agent determines when it can receive a note. Codex, Claude Code, OpenCode, Pi and Cursor SDK can take notes during a running turn. Cursor ACP, Kimi Code, Grok and Antigravity can still use live checks. Their findings appear in the dock right away and wait in the main chat's queue until the turn ends.
+
+Inertia also queues a note if the main agent is waiting for input, declines it or has moved to another turn. If delivery is uncertain, Inertia shows a failed receipt and leaves the decision to retry with you. It avoids automatically repeating the same unresolved finding in the same turn.
 
 Findings stay in the dock when the main turn failed, was stopped or was itself started by a watcher note. This prevents a note from restarting a stopped chat or keeping two agents in a loop. You can still choose **Send** or **Dismiss**. The same queue limits apply to both automatic modes.
 
@@ -162,9 +164,12 @@ Every agent can be a watcher. How a read-only watcher is held to read-only depen
 |---|---|---|
 | **Claude Code**, **OpenCode** | Inertia enforces it: approvals are declined, commands come from a read-only allowlist, and a change to files pauses the watcher. See [Read-only guarantees](#read-only-guarantees). | None beyond those layers. |
 | **Codex** | Inertia enforces it: approvals are declined, Codex runs its own known-safe commands inside its read-only sandbox, and a change to files pauses the watcher. See [Read-only guarantees](#read-only-guarantees). | None beyond those layers. |
-| **Cursor**, **Kimi Code**, **Grok**, **Antigravity** | Inertia declines what the agent reports and pauses the watcher if files change. | The agent controls its own reads and commands, and there is no sandbox. |
+| **Pi**, **Cursor SDK** | The watcher can read and search files. Shell commands and edits are disabled. | Cursor SDK reviews the context shared in each check. |
+| **Cursor ACP**, **Kimi Code**, **Grok**, **Antigravity** | Inertia declines what the agent reports and pauses the watcher if files change. | The agent controls its own reads and commands, and there is no sandbox. |
 
 When you choose a route, the dialog repeats this under **Access** for that agent.
+
+For Cursor SDK, open the model chooser and choose **Load Cursor SDK models**. Pick a specific model from the list. If the SDK is unavailable in your installation, you can still use a configured Cursor ACP route.
 
 A custom backend can watch too, but it can only review what each check sends: it can't read more of the main chat, and the dock says so.
 

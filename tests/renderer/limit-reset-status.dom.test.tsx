@@ -311,7 +311,7 @@ describe("quota reset account reads", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume at reset" }));
     await waitFor(() => expect(statusItem()).toHaveAttribute("data-status-form", "panel"));
     expect(within(statusPanelBody()).getByRole("alert")).toHaveTextContent(reason);
-    expect(statusAnnouncement()).toMatch(new RegExp(`^Usage limit reached\\. Resets .+\\. ${reason.replaceAll(".", "\\.")}$`, "u"));
+    await waitFor(() => expect(statusAnnouncement()).toMatch(new RegExp(`^Usage limit reached\\. Resets .+\\. ${reason.replaceAll(".", "\\.")}$`, "u")));
   });
   it("shows the current limit after a rejected action", async () => {
     const moved = new Date(Date.parse(resetsAt) + 3_600_000).toISOString();

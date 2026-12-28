@@ -88,6 +88,26 @@ function runner(options: {
 }
 
 describe("GitHub required checks", () => {
+  it.each([
+    ["newer run", { runNumber: 14 }, "passed"],
+    ["newer attempt", { runAttempt: 2 }, "passed"],
+    ["same attempt", {}, "failed"],
+    ["different workflow", { runNumber: 14, workflow: { id: "another" } }, "failed"],
+    ["different event", { runNumber: 14, event: "push" }, "failed"],
+    ["unknown attempt", { runNumber: 14, runAttempt: null }, "failed"],
+  ] as const)("distinguishes a superseded cancellation from a separate failure for a %s", async (_, next, state) => {
+    const execution = { workflow: { id: "CI" }, event: "pull_request", runNumber: 13, runAttempt: 1 };
+    const cancelled = { ...run, conclusion: "CANCELLED", checkSuite: { ...run.checkSuite, workflowRun: execution } };
+    const passed = { ...run, checkSuite: { ...run.checkSuite, workflowRun: { ...execution, ...next } } };
+    const checks = [{ name: run.name, state: "passed" as const }, { name: run.name, state: "cancelled" as const }];
+    for (const reports of [[passed, cancelled], [cancelled, passed]]) {
+      const read = runner({ prFields: { commits: commit(page(reports)) } });
+      const result = await readGitHubRequiredChecks({ ...identity, checks }, read);
+      expect(result.state).toBe(state);
+      expect(result.checks).toHaveLength(state === "passed" ? 1 : 2);
+    }
+  });
+
   it("reads only the base branch and exact PR, with PR-scoped flags for both kinds of check", async () => {
     const read = runner({ prFields: {
       baseRef: { ...ref, rules: page([statusRule]) },

@@ -630,6 +630,8 @@ function readiness(
     blockers.push("GitHub is still calculating mergeability.");
     pending++;
   } else if (details.mergeState !== "CLEAN") {
+    if ((details.mergeState === "UNSTABLE" && checks.some((check) => check.state === "pending"))
+      || (details.mergeState === "BLOCKED" && required.state === "pending")) pending++;
     blockers.push(`GitHub merge state is ${details.mergeState.toLocaleLowerCase("en-US")}.`);
   }
   if (blockers.length === 0) return { state: required.state === "unknown" ? "unknown" : "ready", blockers };

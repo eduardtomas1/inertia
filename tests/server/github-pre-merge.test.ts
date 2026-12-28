@@ -261,6 +261,21 @@ describe("GitHub pre-merge confidence", () => {
     ]));
   });
 
+  it.each([
+    ["UNSTABLE", "Linux x64", "APPROVED", "pending"],
+    ["BLOCKED", "Coverage", "APPROVED", "pending"],
+    ["BLOCKED", "Coverage", "REVIEW_REQUIRED", "blocked"],
+    ["BLOCKED", "Linux x64", "APPROVED", "blocked"],
+    ["DIRTY", "Coverage", "APPROVED", "blocked"],
+  ])("separates active CI from other merge blockers for %s with %s and %s", async (mergeStateStatus, required, reviewDecision, state) => {
+    const { confidence } = await inspectFixture({
+      required,
+      prOverrides: { mergeStateStatus, reviewDecision },
+      checks: [...platformChecks, { name: "Coverage", workflowName: "CI", status: "IN_PROGRESS", conclusion: "" }],
+    });
+    expect(confidence.mergeReadiness.state).toBe(state);
+  });
+
   it("keeps a failed check blocking while another check is pending", async () => {
     const { confidence } = await inspectFixture({
       checks: [...platformChecks, { name: "Lint", workflowName: "CI", status: "COMPLETED", conclusion: "FAILURE" },

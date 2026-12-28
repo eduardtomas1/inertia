@@ -126,14 +126,18 @@ export function PreMergeConfidenceDialog({
   const generatedAt = snapshot ? Date.parse(snapshot.generatedAt) : null;
   const stale = generatedAt !== null && (!Number.isFinite(generatedAt)
     || generatedAt > clock || clock - generatedAt >= EVIDENCE_FRESH_MS);
+  const lastCheckStale = lastSuccessfulAt !== null
+    && (lastSuccessfulAt > clock || clock - lastSuccessfulAt >= EVIDENCE_FRESH_MS);
+  const freshSince = lastSuccessfulAt !== null && !lastCheckStale
+    ? lastSuccessfulAt : stale ? null : generatedAt;
   useEffect(() => {
-    if (!open || generatedAt === null || stale) return;
+    if (!open || freshSince === null) return;
     const updateClock = (): void => setClock(Date.now());
     const checkExpiry = (): void => {
       const current = Date.now();
-      if (current < generatedAt || current - generatedAt >= EVIDENCE_FRESH_MS) setClock(current);
+      if (current < freshSince || current - freshSince >= EVIDENCE_FRESH_MS) setClock(current);
     };
-    const timer = window.setTimeout(updateClock, Math.max(1, generatedAt + EVIDENCE_FRESH_MS - Date.now()));
+    const timer = window.setTimeout(updateClock, Math.max(1, freshSince + EVIDENCE_FRESH_MS - Date.now()));
     window.addEventListener("focus", checkExpiry);
     document.addEventListener("visibilitychange", checkExpiry);
     return () => {
@@ -141,7 +145,7 @@ export function PreMergeConfidenceDialog({
       window.removeEventListener("focus", checkExpiry);
       document.removeEventListener("visibilitychange", checkExpiry);
     };
-  }, [clock, generatedAt, open, stale]);
+  }, [clock, freshSince, open]);
   useLayoutEffect(() => {
     if (stale && document.activeElement === document.body) refreshRef.current?.focus();
   }, [stale]);
@@ -202,7 +206,7 @@ export function PreMergeConfidenceDialog({
       footerStart={lastSuccessfulAt !== null
         ? <>Last complete check <time dateTime={new Date(lastSuccessfulAt).toISOString()}>
           {new Date(lastSuccessfulAt).toLocaleTimeString(INTERFACE_LOCALE)}
-        </time>{stale || clock - lastSuccessfulAt >= EVIDENCE_FRESH_MS ? " · stale" : ""}</>
+        </time>{stale || lastCheckStale ? " · stale" : ""}</>
         : loading ? "Checking GitHub…" : "No successful check yet"}
       footer={<>
         {github && <button type="button" className="secondary-button" onClick={() => void openExternal(github.url)}><ExternalLink size={14} />Open PR #{github.number}</button>}

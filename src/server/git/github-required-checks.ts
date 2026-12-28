@@ -44,7 +44,7 @@ query RequiredChecks($owner: String!, $name: String!, $number: Int!) {
                   ... on CheckRun {
                     name status conclusion detailsUrl url
                     isRequired(pullRequestNumber: $number)
-                    checkSuite { app { databaseId } }
+                    checkSuite { app { databaseId } workflowRun { event runNumber runAttempt workflow { id } } }
                     pendingDeploymentRequest { reviewers { totalCount } }
                   }
                   ... on StatusContext {
@@ -71,13 +71,17 @@ interface PullRequestIdentity {
   headRepository: string;
   baseBranch: string;
   baseHead?: string;
-  checks?: readonly GitPreMergeCheck[];
+  checks?: readonly Pick<GitPreMergeCheck, "name" | "state">[];
 }
 
 type ReadGitHub = (args: string[], input?: string) => Promise<string>;
 type RecordValue = Record<string, unknown>;
 type ExpectedChecks = Map<string, number | null>;
-type Report = GitHubRequiredCheck & { required: boolean; reportedState: GitPreMergeCheck["state"] };
+type Report = GitHubRequiredCheck & {
+  required: boolean;
+  reportedState: GitPreMergeCheck["state"];
+  run?: { key: string; number: number; attempt: number };
+};
 type ReadResult = GitHubRequiredChecks & { identityChanged?: true };
 
 export function unknownRequiredChecks(detail: string): GitHubRequiredChecks {
@@ -111,12 +115,12 @@ function checkName(value: unknown): value is string {
     && value.trim() === value && !/[\0\r\n]/u.test(value);
 }
 
-function appId(value: unknown): value is number {
+function positiveInteger(value: unknown): value is number {
   return Number.isSafeInteger(value) && Number(value) > 0;
 }
 
 function addRule(expected: ExpectedChecks, context: unknown, source: unknown): boolean {
-  if (!checkName(context) || !(source === null || source === -1 || appId(source))) return false;
+  if (!checkName(context) || !(source === null || source === -1 || positiveInteger(source))) return false;
   const previous = expected.get(context);
   const app = source === -1 ? null : source;
   if (previous && app && previous !== app) return false;
@@ -172,13 +176,24 @@ function parseReport(node: RecordValue, repositoryBaseUrl: string): Report | nul
   const state = checkState(run ? { status: node.status, conclusion: node.conclusion } : { state: node.state });
   if (!state) return null;
   let sourceAppId: number | null = null;
+  let workflowRun: Report["run"];
   let approval = false;
   if (run) {
     if (!plainObject(node.checkSuite)) return null;
     const app = node.checkSuite.app;
     if (app !== null) {
-      if (!plainObject(app) || !appId(app.databaseId)) return null;
+      if (!plainObject(app) || !positiveInteger(app.databaseId)) return null;
       sourceAppId = app.databaseId;
+    }
+    const execution = node.checkSuite.workflowRun;
+    if (sourceAppId && plainObject(execution) && plainObject(execution.workflow)
+      && checkName(execution.workflow.id) && checkName(execution.event)
+      && positiveInteger(execution.runNumber) && positiveInteger(execution.runAttempt)) {
+      workflowRun = {
+        key: JSON.stringify([sourceAppId, name, execution.workflow.id, execution.event]),
+        number: execution.runNumber,
+        attempt: execution.runAttempt,
+      };
     }
     const deployment = node.pendingDeploymentRequest;
     if (deployment !== null) {
@@ -191,12 +206,28 @@ function parseReport(node: RecordValue, repositoryBaseUrl: string): Report | nul
   return {
     name,
     sourceAppId,
+    run: workflowRun,
     state: approval ? "approval" : state,
     reportedState: state,
     required: node.isRequired,
     detailsUrl: safeGitHubUrl(run ? node.detailsUrl : node.targetUrl, repositoryBaseUrl)
       ?? (run ? safeGitHubUrl(node.url, repositoryBaseUrl) : null),
   };
+}
+
+function latestRuns(reports: Report[]): Report[] {
+  const latest = new Map<string, NonNullable<Report["run"]>>();
+  for (const { run } of reports) {
+    if (!run) continue;
+    const previous = latest.get(run.key);
+    if (!previous || run.number > previous.number
+      || (run.number === previous.number && run.attempt > previous.attempt)) latest.set(run.key, run);
+  }
+  return reports.filter(({ run }) => {
+    if (!run) return true;
+    const current = latest.get(run.key);
+    return current?.number === run.number && current.attempt === run.attempt;
+  });
 }
 
 function summarize(expected: ExpectedChecks, reports: Report[], prChecksUrl: string): GitHubRequiredChecks {
@@ -312,7 +343,7 @@ function parseRequiredChecks(
   if (identity.checks && !sameCheckResults(identity.checks, reported)) {
     return unknownRequiredChecks("Check results changed during the refresh. Refresh to check the latest results.");
   }
-  return summarize(expected, reports, `${repositoryBaseUrl}/pull/${identity.number}/checks`);
+  return summarize(expected, latestRuns(reports), `${repositoryBaseUrl}/pull/${identity.number}/checks`);
 }
 
 export async function readGitHubRequiredChecks(

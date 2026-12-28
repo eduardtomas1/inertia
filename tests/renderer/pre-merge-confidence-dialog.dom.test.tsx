@@ -392,6 +392,19 @@ describe("PreMergeConfidenceDialog", () => {
     expect(screen.getByRole("button", { name: "Refresh pre-merge evidence" })).toHaveFocus();
   });
 
+  it("expires the last successful timestamp even when a refresh failed", async () => {
+    vi.useFakeTimers();
+    const run = vi.fn().mockResolvedValueOnce(result(confidence())).mockRejectedValueOnce(new Error("Offline"));
+    await act(async () => { renderDialog(run); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Refresh pre-merge evidence" })); });
+    expect(screen.getByText("Offline")).toBeVisible();
+    expect(document.querySelector("time")?.parentElement).not.toHaveTextContent("stale");
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(document.querySelector("time")?.parentElement).toHaveTextContent("stale");
+    expect(screen.getByText("Offline")).toBeVisible();
+  });
+
   it("rearms expiry when the wall clock moves backwards during a refresh", async () => {
     vi.useFakeTimers();
     const value = confidence();

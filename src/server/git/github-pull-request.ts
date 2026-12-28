@@ -1,6 +1,7 @@
 import { repositoryRoot } from "./paths";
-import { inspectGitRemoteRouting } from "./remote-routing";
-import { getRepositoryStatus } from "./status";
+import { readPullRequestCheckout, readPullRequestDraft } from "./github-pull-request-draft";
+import { pullRequestEvidenceSchema } from "../../shared/contracts/pull-request-evidence";
+import { pullRequestBody, pullRequestBodyFits, type PullRequestEvidence } from "../../shared/pull-request-draft";
 import { GitError } from "./types";
 import {
   executableCandidates,
@@ -13,16 +14,17 @@ import {
   type RestrictedCliDependencies,
 } from "../restricted-cli-runner";
 
-const MAX_PULL_REQUEST_BODY_BYTES = 64 * 1024;
-
 export interface GitHubPullRequestDependencies extends RestrictedCliDependencies {
   environment?: () => Promise<ProviderEnvironment>;
   executableCandidates?: typeof executableCandidates;
+  runCli?: typeof runRestrictedCli;
+  verifyRepository?: () => Promise<void>;
 }
 
 interface GitHubPullRequestInput {
   title: string;
   body: string;
+  evidence?: PullRequestEvidence;
   draft: boolean;
 }
 
@@ -103,45 +105,40 @@ export async function createGitHubPullRequest(
   input: GitHubPullRequestInput,
   dependencies: GitHubPullRequestDependencies = {},
 ): Promise<string> {
-  const root = await repositoryRoot(repositoryPath);
-  const status = await getRepositoryStatus(root);
-  if (!status.branch) {
-    throw new GitError(
-      "invalid-input",
-      "Check out a branch before creating a pull request.",
-    );
+  if (input.evidence !== undefined && !pullRequestEvidenceSchema.safeParse(input.evidence).success) {
+    throw new GitError("invalid-input", "The pull request evidence is invalid.");
   }
-  const routing = await inspectGitRemoteRouting(root, status.branch);
-  if (!routing.target || routing.target.forge !== "github") {
-    throw new GitError(
-      "operation-failed",
-      "Integrated pull request creation is available for GitHub repositories. Use the browser flow for this remote.",
-    );
-  }
-  if (Buffer.byteLength(input.body, "utf8") > MAX_PULL_REQUEST_BODY_BYTES) {
+  const body = pullRequestBody(input.body, input.evidence);
+  if (!pullRequestBodyFits(body)) {
     throw new GitError("invalid-input", "The pull request description is too large.");
   }
-  const repositorySlug = githubRepositorySlug(routing.target.baseUrl);
+  const root = await repositoryRoot(repositoryPath);
+  const expected = input.evidence?.reviewedSource ?? input.evidence?.source;
   try {
     const gh = await resolveGitHubCli(dependencies);
-    const result = await runRestrictedCli(
+    const { branch, repository } = expected
+      ? (await readPullRequestDraft(root, gh, { includeTemplate: false, expected }, dependencies)).source
+      : await readPullRequestCheckout(root);
+    await dependencies.verifyRepository?.();
+    const result = await (dependencies.runCli ?? runRestrictedCli)(
       gh.executable,
       [
-        "pr", "create", "--repo", repositorySlug, "--title", input.title,
-        "--body-file", "-", "--head", status.branch,
+        "pr", "create", "--repo", `github.com/${repository}`, "--title", input.title,
+        "--body-file", "-", "--head", branch,
+        ...(expected ? ["--base", expected.baseBranch] : []),
         ...(input.draft ? ["--draft"] : []),
       ],
       {
         cwd: root,
         environment: gh.environment,
-        input: input.body,
+        input: body,
         failureMessage: "GitHub could not create the pull request. Confirm the branch is pushed and GitHub CLI is signed in.",
       },
       dependencies,
     );
     const url = verifiedGitHubPullRequestUrl(
       `${result.stdout}\n${result.stderr}`,
-      routing.target.baseUrl,
+      `https://github.com/${repository}`,
     );
     if (!url) {
       throw new GitError(

@@ -1,12 +1,15 @@
 import { GitPullRequest, ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import type { GitForge, ServerEvent } from "@shared/contracts";
 import { PreMergeConfidenceDialog } from "./PreMergeConfidenceDialog";
-import PullRequestDialog from "./PullRequestDialog";
+import { lazySurface } from "./lazySurface";
+import { failedDialog } from "./surfaceFailure";
 import { confidenceTitle } from "./RepositoryScopeActions";
 import { HintButton } from "./HintButton";
+
+const PullRequestDialog = lazySurface(() => import("./PullRequestDialog"), failedDialog("The pull request form"));
 
 interface PreMergeConfidenceLauncherProps {
   projectId: string;
@@ -15,6 +18,7 @@ interface PreMergeConfidenceLauncherProps {
   authorityRef?: string;
   forge?: GitForge;
   initialTitle: string;
+  pullRequestRevision?: string;
   pullRequestBusy: boolean;
   pullRequestDisabled: boolean;
   pullRequestDetail?: string;
@@ -30,6 +34,7 @@ export function PreMergeConfidenceLauncher({
   authorityRef,
   forge,
   initialTitle,
+  pullRequestRevision,
   pullRequestBusy,
   pullRequestDisabled,
   pullRequestDetail,
@@ -39,7 +44,7 @@ export function PreMergeConfidenceLauncher({
 }: PreMergeConfidenceLauncherProps): React.JSX.Element {
   const [open, setOpen] = useState<
     | { kind: "confidence" }
-    | { kind: "pull-request"; authorityRef: string }
+    | { kind: "pull-request"; authorityRef: string; forge?: GitForge }
     | null
   >(null);
   const confidenceEnabled = Boolean(authorityRef) && forge === "github";
@@ -49,9 +54,9 @@ export function PreMergeConfidenceLauncher({
     setHandledRequest(openRequest.id);
     if (openRequest.kind === "confidence" && confidenceEnabled) setOpen({ kind: "confidence" });
     if (openRequest.kind === "pull-request" && authorityRef && !pullRequestDisabled) {
-      setOpen({ kind: "pull-request", authorityRef });
+      setOpen({ kind: "pull-request", authorityRef, forge });
     }
-  }, [authorityRef, confidenceEnabled, handledRequest, openRequest, pullRequestDisabled]);
+  }, [authorityRef, confidenceEnabled, forge, handledRequest, openRequest, pullRequestDisabled]);
   return <>
     {buttons && <>
       <HintButton
@@ -67,7 +72,7 @@ export function PreMergeConfidenceLauncher({
         disabled={!authorityRef || pullRequestDisabled}
         hint={!authorityRef ? "Refresh this repository before changing it." : pullRequestDetail}
         onClick={() => {
-          if (authorityRef) setOpen({ kind: "pull-request", authorityRef });
+          if (authorityRef) setOpen({ kind: "pull-request", authorityRef, forge });
         }}
       >
         <GitPullRequest size={14} aria-hidden="true" /><span>PR</span>
@@ -85,18 +90,21 @@ export function PreMergeConfidenceLauncher({
       />
     )}
     {open?.kind === "pull-request" && (
-      <PullRequestDialog
-        open
-        initialTitle={initialTitle}
-        busy={pullRequestBusy}
-        projectId={projectId}
-        conversationId={conversationId}
-        repositoryPath={repositoryPath}
-        authorityRef={open.authorityRef}
-        forge={forge}
-        run={run}
-        onClose={() => setOpen(null)}
-      />
+      <Suspense fallback={null}>
+        <PullRequestDialog
+          open
+          initialTitle={initialTitle}
+          revision={pullRequestRevision}
+          busy={pullRequestBusy}
+          projectId={projectId}
+          conversationId={conversationId}
+          repositoryPath={repositoryPath}
+          authorityRef={authorityRef && open.authorityRef}
+          forge={open.forge}
+          run={run}
+          onClose={() => setOpen(null)}
+        />
+      </Suspense>
     )}
   </>;
 }

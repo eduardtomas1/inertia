@@ -239,16 +239,18 @@ export function DetachedChatHeader({
           />
         </Suspense>
       )}
-      {pullRequestDialogOpen && rootRepository && (
+      {pullRequestDialogOpen && (
         <Suspense fallback={null}>
           <PullRequestDialog
             open
             initialTitle={conversation.title || gitStatus?.branch || "Pull request"}
+            target={rootRepository ? JSON.stringify([gitStatus?.branch, gitStatus?.pullRequest?.remoteName]) : undefined}
+            revision={JSON.stringify([gitStatus?.upstream, gitStatus?.ahead, gitStatus?.behind])}
             busy={busyAction === "git.pr.create" || busyAction === "git.pr.open"}
             projectId={project.id}
             conversationId={conversation.id}
-            repositoryPath={rootRepository.repositoryPath}
-            authorityRef={rootRepository.authorityRef}
+            repositoryPath="."
+            authorityRef={rootRepository?.authorityRef}
             forge={gitStatus?.pullRequest?.forge ?? "github"}
             run={run}
             onClose={() => setPullRequestDialogOpen(false)}

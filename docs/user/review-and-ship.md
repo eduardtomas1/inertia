@@ -29,4 +29,8 @@ The **branch menu** searches local and remote branches, shows which are checked 
 
 Open a pull request from the Git menu, and check its readiness before merging.
 
+Choose **Insert template** to use the base branch’s pull request template. **Add evidence** accepts links to hosted screenshots and recordings, along with before and after measurements. Inertia does not upload local files.
+
+Use **Check revision** to compare the published commits, then **Preview** to read the outgoing Markdown. If either branch has moved, **Keep** labels the evidence with its original revisions. **Remove evidence** lets you replace it with results from the current revision.
+
 For every detail and guarantee, see [Git workflows](../GIT_WORKFLOWS.md).

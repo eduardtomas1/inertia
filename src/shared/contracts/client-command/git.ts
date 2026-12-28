@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { GIT_HISTORY_LIMITS } from "../git-history-limits";
 import { GIT_COMMIT_SHA_PATTERN, GIT_LOG_CURSOR_PATTERN } from "../git-history";
+import { pullRequestEvidenceSchema } from "../pull-request-evidence";
+import { MAX_PULL_REQUEST_BODY_BYTES, pullRequestBody, pullRequestBodyFits } from "../../pull-request-draft";
 
 import {
   diffReviewSelectionSchema,
@@ -389,13 +391,32 @@ export const gitCommandSchemas = [
   z
     .object({
       ...requestBase,
+      type: z.literal("git.pr.prepare"),
+      payload: z.object({
+        ...projectWithOptionalConversation,
+        repositoryPath: z.string().min(1).max(4096),
+        authorityRef: z.string().uuid(),
+        includeTemplate: z.boolean(),
+      }).strict(),
+    })
+    .strict(),
+  z
+    .object({
+      ...requestBase,
       type: z.literal("git.pr.create"),
       payload: z.object({
         ...projectWithOptionalConversationAndRepository,
         title: z.string().trim().min(1).max(256),
-        body: z.string().max(64 * 1024),
+        body: z.string().max(MAX_PULL_REQUEST_BODY_BYTES),
+        evidence: pullRequestEvidenceSchema.optional(),
         draft: z.boolean(),
-      }).strict().superRefine(requireRepositoryAuthority),
+      }).strict().superRefine(requireRepositoryAuthority)
+        .refine(({ evidence, repositoryPath, authorityRef }) => !evidence || Boolean(repositoryPath && authorityRef),
+          "Pull request evidence requires an authorized repository.")
+        .refine(({ body, evidence }) => pullRequestBodyFits(pullRequestBody(body, evidence)), {
+          message: "The pull request description is too large.",
+          when: ({ issues }) => !issues.length,
+        }),
     })
     .strict(),
 ] as const;

@@ -16,6 +16,7 @@ import { ARCHIVED_CONVERSATIONS_PAGE_SIZE, archivedConversationsCursorSchema } f
 import { MAX_ACTIVITY_DETAIL_READ_CHARS } from "../activity-detail";
 import type { RuntimeMutationEvent, ServerEvent } from "./events";
 import { gitBranch } from "./git-branch-schema";
+import { pullRequestDraftSchema } from "./pull-request-draft";
 import { conversationDetailCollectionsCoherent, modelRouteIdentityCoherent, pullRequestCapabilityStateCoherent, runtimeEventScopeMatches, SERVER_EVENT_OPTIONS, snapshotIdentityCollectionsCoherent, todoCollectionCoherent, libraryCoherent, uniqueRecordField, unknownEventType } from "./server-event-discriminants";
 import { messageSearchResultSchema, messageSearchTargetSchema } from "../message-search-schema";
 import { modelSelectionSchema, versionedContinuationIdentitySchema } from "../model-routing";
@@ -1111,6 +1112,7 @@ const REQUEST_RESULT_VALIDATORS = {
   "git.action": (value) => stringField(value, "message"),
   "external.url": (value) => recordWithStrings(value, "url", "label"),
   "git.branches": (value) => arrayOf(value.branches, gitBranch),
+  "git.pr.prepare": (value) => pullRequestDraftSchema.safeParse(value.draft).success,
   "git.pr.confidence": (value) => validatePreMergeConfidence(value.confidence),
   "workspace.entries": (value) => workspaceEntriesPage(value),
   "workspace.file": (value) => workspaceFile(value.file) && booleanField(value, "usedFallback"),

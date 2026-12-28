@@ -381,6 +381,18 @@ const preMergeConfidenceJavaScriptBytes = await closureBytes(
   preMergeConfidenceJavaScriptClosure,
   mainWorkbenchJavaScriptClosure,
 );
+const pullRequestDialog = assetNames.find((name) => /^PullRequestDialog-.*\.js$/u.test(name));
+if (!pullRequestDialog) throw new Error("Missing deferred pull request form");
+const beforePullRequest = new Set([
+  ...entryJavaScriptClosure,
+  ...mainWorkbenchJavaScriptClosure,
+  ...detachedChatJavaScriptClosure,
+  ...preMergeConfidenceJavaScriptClosure,
+]);
+if (beforePullRequest.has(pullRequestDialog)) {
+  throw new Error("The pull request form must remain deferred from chat and confidence views");
+}
+const deferredPullRequestJavaScriptBytes = await closureBytes(await javaScriptClosure(pullRequestDialog), beforePullRequest);
 const morphiconsJavaScriptBytes = await assetBytes(
   `assets/${morphiconsJavaScript}`,
 );
@@ -705,6 +717,7 @@ const coreJavaScriptBytes =
   - deferredDelegatedAgentPaneJavaScriptBytes
   - detachedChatJavaScriptBytes
   - preMergeConfidenceJavaScriptBytes
+  - deferredPullRequestJavaScriptBytes
   // The dependency and feature adapter each have strict ceilings above, so do
   // not charge the same isolated bytes to multiple independent budgets.
   - morphiconsJavaScriptBytes
@@ -772,6 +785,7 @@ const measurements = {
   deferredDelegatedAgentPaneJavaScript: deferredDelegatedAgentPaneJavaScriptBytes,
   detachedChatJavaScript: detachedChatJavaScriptBytes,
   preMergeConfidenceJavaScript: preMergeConfidenceJavaScriptBytes,
+  deferredPullRequestJavaScript: deferredPullRequestJavaScriptBytes,
   morphiconsJavaScript: morphiconsJavaScriptBytes,
   morphingIconFeedbackJavaScript: morphingIconFeedbackJavaScriptBytes,
   coreJavaScript: coreJavaScriptBytes,

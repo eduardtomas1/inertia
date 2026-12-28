@@ -6,6 +6,7 @@ const resourceMarker = /^\/\/ @inertia-e2e-resource (isolated|primary-display)$/
 const scenarioFile = /\.spec\.[cm]?[jt]sx?$/u;
 const explicitScenarioResources = new Map<string, E2eResource>([
   ["history-rollback-merge-back.spec.ts", "isolated"],
+  ["pull-request-draft.spec.ts", "isolated"],
 ]);
 
 export function scenarioResource(source: string, file: string): E2eResource {

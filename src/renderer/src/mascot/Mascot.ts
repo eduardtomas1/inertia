@@ -1,6 +1,6 @@
 import {
   emptyMascotStatus, isLiveMascotPhase, MASCOT_CHAT_LIMIT, MASCOT_COMPACT_HEIGHT, MASCOT_LABELS, mascotBubbleHeight, mascotCharacter,
-  type MascotAction, type MascotBridge, type MascotGesture, type MascotSnapshot, type MascotStatus,
+  visibleMascotSnapshot, type MascotAction, type MascotBridge, type MascotGesture, type MascotSnapshot, type MascotStatus,
 } from "../../../shared/mascot";
 import { mascotChatChoices } from "../../../shared/mascot-choices";
 import { mascotArtwork, modelImage, readMascotAssets, spritePose } from "./assets";
@@ -156,8 +156,11 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     const src = model ? modelImage(model, pose, animated) : artwork[spritePose(pose)][animated ? "animation" : "poster"];
     if (image.getAttribute("src") !== src) image.setAttribute("src", src);
     image.dataset.animated = String(animated);
-    const pickup = model ? modelImage(model, "pickup", moving && dragging) : artwork.pickup[moving && dragging ? "animation" : "poster"];
-    if (pickupImage.getAttribute("src") !== pickup) pickupImage.setAttribute("src", pickup);
+    if (snapshot.placement === "system") pickupImage.removeAttribute("src");
+    else {
+      const pickup = model ? modelImage(model, "pickup", moving && dragging) : artwork.pickup[moving && dragging ? "animation" : "poster"];
+      if (pickupImage.getAttribute("src") !== pickup) pickupImage.setAttribute("src", pickup);
+    }
     pickupImage.dataset.animated = String(moving && dragging);
     main.dataset.dragging = String(dragging);
     main.dataset.motion = String(moving);
@@ -184,7 +187,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     const counted = (count: number, one: string, many: string): string => `${amount(count)} ${count === 1 && exact ? one : many}`;
     const plan = mascotTone(status.phase) === "live" ? status.steps : null;
     const brief = attention > 1 ? `${amount(attention)} need you` : plan ? `${plan.completed}/${plan.total}` : "";
-    summary.textContent = statusOnly && status.conversationId ? `${brief} ↗` : "";
+    summary.textContent = statusOnly && status.conversationId ? (brief ? `${brief} ↗` : "↗") : "";
     steps.hidden = !plan;
     if (plan) stepsFill.style.setProperty("--mascot-steps", String(plan.completed / plan.total));
     detail.textContent = plan ? `${plan.completed} of ${plan.total} steps` : status.progress ?? "";
@@ -209,7 +212,8 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     pickerLabel.textContent = pinned ? "Pinned" : "Auto";
     heading.style.paddingRight = picker.hidden ? "" : `${picker.offsetWidth + 2}px`;
     picker.title = "Choose which chat the mascot shows";
-    picker.setAttribute("aria-label", `Show chat: ${pinned ? `pinned to ${title.textContent}` : "most urgent"}. ${counted(total, "chat", "chats")}${attention ? `, ${counted(attention, "needs", "need")} you` : ""}`);
+    if (statusOnly) picker.removeAttribute("aria-label");
+    else picker.setAttribute("aria-label", `Show chat: ${pinned ? `pinned to ${title.textContent}` : "most urgent"}. ${counted(total, "chat", "chats")}${attention ? `, ${counted(attention, "needs", "need")} you` : ""}`);
     picker.setAttribute("aria-expanded", String(choosing));
     bubble.dataset.view = choosing ? "chats" : "status";
     button.hidden = choosing;
@@ -236,7 +240,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
       // Idea is a looping export. Limit the cue to one 3-second clip per turn.
       if (value.status.phase === "completed") timer = setTimeout(() => { settled = true; render(); }, 3_000);
     }
-    snapshot = value;
+    snapshot = visibleMascotSnapshot(value);
     render();
   };
   const perform = (

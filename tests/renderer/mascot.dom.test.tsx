@@ -402,7 +402,7 @@ describe("mascot rows, words and announcements", () => {
     const app = fixture();
     const view = renderMascot();
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
-    const a = chat("a", "waiting-for-input", { message: "Internal question", progress: "Private step" });
+    const a = chat("a", "waiting-for-input", { projectName: "Hidden project", message: "Internal question", progress: "Private step" });
     const b = chat("b", "waiting-for-approval");
     const counts = { chats: 2, attention: 2, others: 1 };
     app.list(a, [a, b], null, counts, [b]);
@@ -410,9 +410,10 @@ describe("mascot rows, words and announcements", () => {
     expect(screen.getByRole("group", { name: "Show chat" })).toContainElement(document.activeElement as HTMLElement);
     app.preferences({ statusOnly: true });
     const redacted = { ...a, chatTitle: null, projectName: null, message: null, progress: null };
-    app.list(redacted, [], null, counts, []);
-    expect(view.container.innerHTML).not.toMatch(/Chat a|Chat b|Internal question|Private step/);
+    expect(view.container.innerHTML).not.toMatch(/Chat a|Chat b|Hidden project|Internal question|Private step/);
     expect(view.container.querySelector(".mascot-chooser")).toHaveAttribute("hidden");
+    expect(view.container.querySelector(".mascot-rows")).toHaveAttribute("hidden");
+    expect(view.container.querySelector(".mascot-picker")).not.toHaveAttribute("aria-label");
     expect(view.container.querySelector(".mascot-summary")).toHaveTextContent("2 need you");
     expect(app.bubble).toHaveBeenLastCalledWith(33);
     const open = screen.getByRole("button", { name: /Input needed.*2 need you.*Answer in chat/ });
@@ -421,6 +422,11 @@ describe("mascot rows, words and announcements", () => {
     expect(app.action).toHaveBeenLastCalledWith("open-chat", redacted);
     app.list({ ...redacted, phase: "running", steps: { completed: 3, total: 4 } }, []);
     expect(view.container.querySelector(".mascot-summary")).toHaveTextContent("3/4");
+    app.list({ ...redacted, phase: "completed" }, []);
+    expect(view.container.querySelector(".mascot-summary")?.textContent).toBe("↗");
+    app.list(emptyMascotStatus(), []);
+    expect(open).toBeDisabled();
+    expect(view.container.querySelector(".mascot-summary")).toBeEmptyDOMElement();
     app.preferences({ statusOnly: false });
     app.list(a, [a, b], null, counts, [b]);
     expect(screen.getByRole("button", { name: /Show chat/ })).toBeVisible();
@@ -691,9 +697,13 @@ describe("mascot rendering", () => {
     fireEvent.pointerDown(handle, { button: 2, pointerType: "mouse", isPrimary: true });
     fireEvent.pointerDown(handle, { button: 0, pointerType: "mouse", isPrimary: false });
     app.interaction(false, "system");
+    const pickup = view.container.querySelector(".mascot-pickup");
+    expect(pickup).not.toHaveAttribute("src");
     fireEvent.pointerDown(handle, { button: 0, pointerType: "mouse", isPrimary: true });
     expect(app.action).not.toHaveBeenCalled();
     expect(handle.setPointerCapture).not.toHaveBeenCalled();
+    app.interaction(false);
+    expect(pickup).toHaveAttribute("src");
   });
 
   it("keeps the new mouse capture when an old drop snapshot or pickup failure arrives", async () => {

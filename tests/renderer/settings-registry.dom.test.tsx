@@ -7,9 +7,9 @@ import type { SettingsSummaryContext } from "../../src/renderer/src/components/s
 import { legacySettingsTarget, parseSettingsTarget } from "../../src/renderer/src/lib/settingsTarget";
 import { SETTINGS_SECTION_IDS } from "../../src/shared/settings-sections";
 import { defaultSettings, type Conversation, type Project } from "../../src/shared/contracts";
-import { emptyMascotStatus } from "../../src/shared/mascot";
+import { emptyMascotStatus, type MascotSnapshot } from "../../src/shared/mascot";
 import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
-import { conversation } from "./composer-fixtures";
+import { conversation, deferred } from "./composer-fixtures";
 import { RoutedSettingsView, settingsCategoryRow, settingsProvider, settingsViewProps } from "./settings-view-fixtures";
 import { archivedChatsProps } from "./archived-chats-fixtures";
 
@@ -212,6 +212,17 @@ describe("Settings row metadata coverage", () => {
 });
 
 describe("Settings anchors", () => {
+  it("focuses the selected mascot when a character search opens before the snapshot arrives", async () => {
+    installFullBridge();
+    const pending = deferred<MascotSnapshot>();
+    vi.mocked(window.inertiaMascot!.snapshot).mockReturnValueOnce(pending.promise);
+    render(<RoutedSettingsView {...settingsViewProps({ target: { section: "notifications", anchor: "mascot-character" } })} />);
+    const group = await screen.findByRole("radiogroup", { name: "Character" });
+    await waitFor(() => expect(group).toHaveFocus());
+    pending.resolve({ preferences: { enabled: false, motion: true, character: "ember" }, status: emptyMascotStatus() });
+    await waitFor(() => expect(within(group).getByRole("radio", { name: "Ember" })).toHaveFocus());
+  });
+
   it("scrolls to the anchored row and focuses its control", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;

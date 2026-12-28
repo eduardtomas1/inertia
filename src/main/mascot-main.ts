@@ -6,7 +6,7 @@ import {
 } from "electron";
 import {
   emptyMascotStatus, MASCOT_ACTIONS, MASCOT_COMPACT_HEIGHT, MASCOT_IPC, MASCOT_LABELS, MASCOT_ROW_LIMIT, mascotBubbleHeight,
-  mascotCharacter, parseMascotPreferences, parseMascotStatus, type MascotAction, type MascotSnapshot, type MascotStatus,
+  mascotCharacter, parseMascotPreferences, parseMascotStatus, visibleMascotSnapshot, type MascotAction, type MascotSnapshot, type MascotStatus,
 } from "../shared/mascot.js";
 import { mascotChatChoices } from "../shared/mascot-choices.js";
 import type { MascotFeed } from "../shared/mascot-feed.js";
@@ -58,6 +58,7 @@ export class MascotMain {
   private ignoringMouse = false;
   private suspended = false;
   private hidden = false;
+  private unsaved = false;
   private shape = "";
   private drawn: number | null = null;
   private showItems: MenuItem[] = [];
@@ -82,22 +83,19 @@ export class MascotMain {
   snapshot(): MascotSnapshot {
     const preferences = { ...this.state.preferences };
     if (preferences.character === "custom" && !this.sprites) delete preferences.character;
-    const status = { ...this.status() };
-    if (preferences.statusOnly) {
-      status.chatTitle = status.projectName = status.message = status.progress = null;
-    }
-    return {
-      preferences, status,
+    return visibleMascotSnapshot({
+      preferences, status: { ...this.status() },
       chats: preferences.statusOnly ? [] : this.feed.chats.map((chat) => ({ ...chat })),
       rows: this.rows().map((chat) => ({ ...chat })),
       ...(this.feed.counts ? { counts: { ...this.feed.counts } } : {}),
       pinned: this.pin(),
       ...(this.offerShow() ? { hidden: true as const } : {}),
+      ...(this.unsaved ? { unsaved: true as const } : {}),
       dragging: Boolean(this.drag),
       gesture: [this.epoch, this.drag?.gesture ?? this.lastGesture],
       ...(!this.canPosition ? { placement: "system" as const } : {}),
       ...(this.sprites ? { sprites: mascotSprites(this.sprites, this.options.spriteOrigin) } : {}),
-    };
+    });
   }
 
   sprite(id: string, name: string): MascotSpriteFile | null {
@@ -173,11 +171,14 @@ export class MascotMain {
       ipcMain.handle(MASCOT_IPC.configure, async (event, ...args) => {
         this.assertSender(event, args.length, 1, true);
         const preferences = parseMascotPreferences(args[0]);
-        if (!preferences || (preferences.character === "custom" && !this.sprites)) throw new Error("Invalid mascot preferences");
-        try { writeMascotWindowState(this.statePath, { ...this.state, preferences }); }
-        catch { throw new Error("Could not save mascot preferences."); }
+        if (!preferences) throw new Error("Invalid mascot preferences");
+        if (preferences.character === "custom") {
+          await this.spritesLoaded;
+          if (!this.sprites) throw new Error("Invalid mascot preferences");
+        }
         if (preferences.enabled && !this.state.preferences.enabled) this.hidden = false;
         this.state.preferences = preferences;
+        this.save();
         await this.reconcile();
         this.broadcast();
         return this.snapshot();
@@ -417,7 +418,7 @@ export class MascotMain {
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
     const window = this.window;
     if (window && !window.isDestroyed()) {
-      this.save();
+      if (this.unsaved) this.save();
       window.destroy();
     }
     this.window = null;
@@ -478,11 +479,15 @@ export class MascotMain {
 
   private applyShape(): void {
     const window = this.window;
-    if (process.platform === "darwin" || !this.canPosition || !window || window.isDestroyed()) return;
+    if (!this.canPosition || !window || window.isDestroyed()) return;
     const { top, height, figure } = this.region();
     const shape = `${top}:${figure.width}`;
     if (shape === this.shape) return;
     this.shape = shape;
+    if (process.platform === "darwin") {
+      this.updateHitTesting();
+      return;
+    }
     // Cut away unused corners on platforms with native input-region support.
     window.setShape([
       { x: 4, y: top, width: 232, height: height + 2 },
@@ -522,8 +527,10 @@ export class MascotMain {
   };
 
   private save(): void {
-    try { writeMascotWindowState(this.statePath, this.state); }
-    catch { /* A read-only profile must not break the workbench or mascot. */ }
+    try {
+      writeMascotWindowState(this.statePath, this.state);
+      this.unsaved = false;
+    } catch { this.unsaved = true; }
   }
 
   private beginDrag(gesture: number): void {
@@ -625,7 +632,7 @@ export class MascotMain {
       this.window?.setBounds(bounds);
       this.state.positions = point ? rememberMascotPosition(this.state.positions, bounds, displays) : [];
     }
-    this.save();
+    if (action !== "focus" && action !== "hide") this.save();
     await this.reconcile();
     this.broadcast();
   }
@@ -653,6 +660,10 @@ export class MascotMain {
         this.state.preferences.statusOnly = !statusOnly;
         this.save();
         this.broadcast();
+        if (this.unsaved && !statusOnly) void dialog.showMessageBox({
+          type: "warning", message: "Status only is on for this session.",
+          detail: "Inertia couldn't save the change. Chat previews may return after you restart.",
+        }).catch(() => undefined);
       } },
       { label: this.state.preferences.motion ? "Pause animation" : "Resume animation", click: () => { void this.action(this.state.preferences.motion ? "pause" : "resume"); } },
       { label: "Hide mascot", click: () => { void this.action("hide"); } },

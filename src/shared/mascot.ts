@@ -62,10 +62,22 @@ export interface MascotSnapshot {
   sprites?: MascotSprites;
   chats?: readonly MascotStatus[];
   rows?: readonly MascotStatus[];
-  counts?: MascotCounts;
+  counts?: Pick<MascotCounts, "attention"> & Partial<MascotCounts>;
   pinned?: string | null;
   hidden?: true;
+  unsaved?: true;
 }
+
+export function visibleMascotSnapshot(snapshot: MascotSnapshot): MascotSnapshot {
+  if (!snapshot.preferences.statusOnly) return snapshot;
+  return {
+    ...snapshot,
+    status: { ...snapshot.status, chatTitle: null, projectName: null, message: null, progress: null },
+    chats: [], rows: [], pinned: null,
+    ...(snapshot.counts ? { counts: { attention: snapshot.counts.attention } } : {}),
+  };
+}
+
 export type MascotGesture = readonly [rendererEpoch: number, sequence: number];
 export type MascotAction = "open-chat" | "hide" | "pause" | "resume" | "focus"
   | "left" | "right" | "up" | "down" | "reset-position" | "pickup" | "drop" | "pin" | "bubble" | "show";
@@ -171,7 +183,7 @@ export function parseMascotChats(value: unknown, limit = MASCOT_CHAT_LIMIT): Mas
 
 export function parseMascotPreferences(value: unknown): MascotPreferences | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const candidate = value as Record<string, unknown>;
+  const candidate = { ...value } as Record<string, unknown>;
   const { enabled, motion, character, statusOnly } = candidate;
   if (typeof enabled !== "boolean" || typeof motion !== "boolean"
     || Object.keys(candidate).length !== 2 + Number(character !== undefined) + Number(statusOnly !== undefined)

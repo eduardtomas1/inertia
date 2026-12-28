@@ -101,6 +101,7 @@ export function MascotSettings({ showAction, motionAction, characterAction, stat
     if (result.status === "invalid") setSpriteError(result.message);
   }, "Could not export the template.", setSpriteError);
   const enabled = snapshot?.preferences.enabled ?? false;
+  const noticeFor = (action: SettingAction) => snapshot?.unsaved && action.notice?.tone === "saved" ? null : action.notice;
   const poster = (character: MascotCharacter): string => {
     if (character === "classic") return classic[`../assets/mascot/${spritePose(pose)}.png`]!;
     if (character === "custom") return snapshot!.sprites!.files[spritePose(pose)].poster;
@@ -117,36 +118,38 @@ export function MascotSettings({ showAction, motionAction, characterAction, stat
   return (
     <div className="mascot-settings">
       <div className="setting-row" data-setting-id="desktop-mascot">
-        <RowTitle title="Show mascot" notice={showAction.notice} />
+        <RowTitle title="Show mascot" notice={noticeFor(showAction)} />
         {snapshot?.hidden && <button className="secondary-button" type="button" onClick={() => {
           void bridge.action("show").catch(() => setError("Could not show the mascot."));
         }}>Unhide</button>}
         <Switch label="Show mascot" checked={enabled} inactive={held || !snapshot} onChange={(value) => configure(showAction, { enabled: value })} />
       </div>
-      {snapshot && <div className="mascot-characters" data-setting-id="mascot-character">
+      {snapshot?.unsaved && <p role="alert" className="settings-card-note">Inertia couldn't save the mascot settings. Changes apply only to this session.</p>}
+      <div className="mascot-characters">
         <div className="mascot-characters-heading">
-          <RowTitle title="Character" notice={characterAction.notice} />
-          <label>Preview
+          <RowTitle title="Character" notice={noticeFor(characterAction)} />
+          {snapshot && <label>Preview
             <select className="setting-select" aria-label="Preview pose" value={pose} onChange={(event) => setPose(event.target.value as MascotPose)}>
               {Object.entries(poses).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
             </select>
-          </label>
+          </label>}
         </div>
-        <div role="radiogroup" aria-label="Mascot character" className="mascot-choices" {...groupProps}>
-          {characters.map((character) => <button key={character} type="button" {...radioProps(character)}
+        <div role="radiogroup" aria-label="Character" className="mascot-choices" data-setting-id="mascot-character"
+          onKeyDown={held ? undefined : groupProps.onKeyDown}>
+          {snapshot && characters.map((character) => <button key={character} type="button" {...radioProps(character)}
             aria-disabled={held} data-character={character}>
             <img src={poster(character)} width={96} height={96} alt="" draggable={false} />
             {character[0]!.toUpperCase() + character.slice(1)}
             {character === current && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
           </button>)}
         </div>
-      </div>}
+      </div>
       <div className="setting-row" data-setting-id="mascot-motion">
-        <RowTitle title="Animate mascot" notice={motionAction.notice} />
+        <RowTitle title="Animate mascot" notice={noticeFor(motionAction)} />
         <Switch label="Animate mascot" checked={snapshot?.preferences.motion ?? true} inactive={held || !snapshot || !enabled} onChange={(motion) => configure(motionAction, { motion })} />
       </div>
       <div className="setting-row" data-setting-id="mascot-status-only">
-        <RowTitle title="Status only" notice={statusAction.notice}
+        <RowTitle title="Status only" notice={noticeFor(statusAction)}
           description="Follow the most urgent chat without showing names or messages. Click the status to open it." />
         <Switch label="Status only" checked={snapshot?.preferences.statusOnly ?? false} inactive={held || !snapshot} onChange={(statusOnly) => configure(statusAction, { statusOnly })} />
       </div>

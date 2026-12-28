@@ -98,6 +98,8 @@ describe("mascot placement and contracts", () => {
         { character: "../file" }, { character: "toString" }, { character: null }, { character: undefined },
         { character: ["orbit"] }, { statusOnly: 1 }, { statusOnly: null }, { extra: false },
       ]) expect(parseMascotPreferences({ ...preferences, ...change })).toBeNull();
+      const inherited = Object.assign(Object.create({ character: "orbit" }), { enabled: true, motion: true, extra: 1 });
+      expect(parseMascotPreferences(inherited)).toBeNull();
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 

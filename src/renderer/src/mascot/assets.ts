@@ -5,7 +5,8 @@ export type MascotPose = MascotSpriteState | "question" | "approval" | "issue";
 type Model = Exclude<MascotCharacter, "classic" | "custom">;
 
 export function modelImage(character: Model, pose: MascotPose, animated = false): string {
-  return `./mascot/${character}/${pose}${animated ? "-loop" : ""}.webp`;
+  const loop = animated && pose !== "idle" && pose !== "issue";
+  return `./mascot/${character}/${pose}${loop ? "-loop" : ""}.webp`;
 }
 
 export function spritePose(pose: MascotPose): MascotSpriteState {

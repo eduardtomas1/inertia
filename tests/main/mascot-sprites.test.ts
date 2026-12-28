@@ -4,10 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import { afterEach, describe, expect, it } from "vitest";
+import { inspectImageMetadata } from "../../src/main/attachment-image-validation";
 import {
   loadMascotSprites, MascotSpriteError, mascotSprites, mascotSpriteTemplate, readMascotSprites, removeMascotSprites,
   saveMascotSprites, validateMascotSprite, writeMascotSpriteTemplate,
 } from "../../src/main/mascot-sprites";
+import { MASCOT_CHARACTERS } from "../../src/shared/mascot";
 import { MASCOT_SPRITE_LABELS, MASCOT_SPRITE_MAX_BYTES, MASCOT_SPRITE_STATES } from "../../src/shared/mascot-sprites";
 
 const assets = join(__dirname, "../../src/renderer/src/assets/mascot");
@@ -56,6 +58,21 @@ async function rejection(directory: string): Promise<string> {
   expect(error).toBeInstanceOf(MascotSpriteError);
   return (error as Error).message;
 }
+
+describe("bundled mascot artwork", () => {
+  const models = MASCOT_CHARACTERS.filter((name) => name !== "classic" && name !== "custom");
+  it.each(models)("ships matching posters, motion clips and a 13-pose lift for %s", (model) => {
+    const folder = join(__dirname, "../../src/renderer/public/mascot", model);
+    const image = (name: string) => inspectImageMetadata(readFileSync(join(folder, `${name}.webp`)), "image/webp");
+    const still = { width: 192, height: 192, frames: 1 };
+    const clips = { thinking: 32, working: 24, question: 24, approval: 24, idea: 36, pickup: 48 };
+    for (const pose of ["idle", "issue", ...Object.keys(clips)]) expect(image(pose), pose).toMatchObject(still);
+    for (const [pose, frames] of Object.entries(clips)) {
+      expect(image(`${pose}-loop`), pose).toMatchObject({ ...still, frames });
+    }
+    expect(image("lift")).toMatchObject({ ...still, width: 13 * still.width });
+  });
+});
 
 describe("mascot sprite validation", () => {
   it("accepts five still PNGs with optional animations and publishes content-addressed URLs", async () => {

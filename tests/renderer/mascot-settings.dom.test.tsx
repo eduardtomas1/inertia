@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MascotSettings as MascotRows } from "../../src/renderer/src/components/MascotSettings";
 import { useSettingAction } from "../../src/renderer/src/components/settings/useSettingAction";
+import { deferred } from "./composer-fixtures";
 
 function MascotSettings(): React.JSX.Element {
   return <MascotRows showAction={useSettingAction()} motionAction={useSettingAction()} characterAction={useSettingAction()} statusAction={useSettingAction()} />;
@@ -41,8 +42,8 @@ describe("mascot appearance", () => {
   it("previews every character without changing the saved choice or enabling the overlay", async () => {
     const bridge = install();
     render(<MascotSettings />);
-    const group = await screen.findByRole("radiogroup", { name: "Mascot character" });
-    const choices = within(group).getAllByRole("radio");
+    const group = screen.getByRole("radiogroup", { name: "Character" });
+    const choices = await within(group).findAllByRole("radio");
     expect(choices.map((option) => option.textContent)).toEqual(["Classic", "Orbit", "Sprout", "Ember"]);
     expect(choices[0]).toHaveAttribute("aria-checked", "true");
     fireEvent.change(screen.getByRole("combobox", { name: "Preview pose" }), { target: { value: "approval" } });
@@ -60,11 +61,32 @@ describe("mascot appearance", () => {
     await waitFor(() => expect(bridge.configure).toHaveBeenLastCalledWith({ enabled: true, motion: true, character: "orbit", statusOnly: true }));
   });
 
-  it("keeps the previous choice and reports a failed write on the affected control", async () => {
+  it("holds keyboard focus during a save and distinguishes session changes from saved choices", async () => {
+    const bridge = install();
+    const pending = deferred<MascotSnapshot>();
+    bridge.configure.mockReturnValueOnce(pending.promise);
+    render(<MascotSettings />);
+    const classic = await screen.findByRole("radio", { name: "Classic" });
+    const orbit = screen.getByRole("radio", { name: "Orbit" });
+    fireEvent.keyDown(classic, { key: "ArrowRight" });
+    fireEvent.keyDown(orbit, { key: "ArrowRight" });
+    expect(orbit).toHaveFocus();
+    expect(bridge.configure).toHaveBeenCalledOnce();
+    pending.resolve({ preferences: { enabled: false, motion: true, character: "orbit" }, status: emptyMascotStatus(), unsaved: true });
+    expect(await screen.findByRole("alert")).toHaveTextContent("only to this session");
+    expect(orbit).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByText("Saved")).toBeNull();
+    fireEvent.keyDown(orbit, { key: "ArrowRight" });
+    expect(await screen.findByText("Saved")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Sprout" })).toHaveFocus();
+  });
+
+  it("keeps the previous choice and reports a rejected change on the affected control", async () => {
     const bridge = install();
     render(<MascotSettings />);
     const option = await screen.findByRole("radio", { name: "Ember" });
-    bridge.configure.mockRejectedValueOnce(new Error("disk full"));
+    bridge.configure.mockRejectedValueOnce(new Error("bridge disconnected"));
     fireEvent.click(option);
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not update the mascot");
     expect(screen.getByRole("radio", { name: "Classic" })).toHaveAttribute("aria-checked", "true");

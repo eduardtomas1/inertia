@@ -10,7 +10,10 @@ size = 192
 
 def frame(path):
     with Image.open(path) as image:
-        left, top, right, bottom = image.getbbox()
+        bounds = image.getbbox()
+        if not bounds:
+            raise ValueError(f"Empty pose in {path}")
+        left, top, right, bottom = bounds
         if min(left, top, image.width - right, image.height - bottom) < 2:
             raise ValueError(f"Clipped pose in {path}")
         return image.resize((size, size), Image.Resampling.BICUBIC)
@@ -28,6 +31,9 @@ for name in ["orbit", "sprout", "ember"]:
         frames[0].save(target / f"{pose}.webp", quality=90)
         if len(frames) > 1:
             fps = 24 if pose == "pickup" else 12
+            if pose == "pickup":
+                crossfade_midpoint = round(0.45 * fps)
+                frames = frames[-crossfade_midpoint:] + frames[:-crossfade_midpoint]
             times = [round(index * 1000 / fps) for index in range(len(frames) + 1)]
             frames[0].save(target / f"{pose}-loop.webp", save_all=True, append_images=frames[1:],
                            duration=[b - a for a, b in zip(times, times[1:])], loop=0, quality=82, method=4)

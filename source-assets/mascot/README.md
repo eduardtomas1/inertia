@@ -16,6 +16,8 @@ python3 scripts/mascot/encode-companions.py /tmp/inertia-companions
 
 The encoder checks the transparent margins and writes 192 × 192 WebP images to `src/renderer/public/mascot`. The overlay displays them at 96 CSS pixels. Idle and issue are stills. Thinking, working, question, approval and completion play at 12 fps. Pickup uses a 13-pose reversible lift and a 24 fps loop. Each animated pose also has a still for pause and reduced motion. The application loads only local images and does no 3D rendering.
 
+The pickup loop starts decoding on pointer down. Its first authored pose matches the end of the lift. The encoder places that pose near 450 ms into playback to coincide with the middle of the overlay’s 400–500 ms crossfade. The pickup poster keeps the original pose.
+
 ## Classic pickup
 
 `inertia-mascot-pickup.blend` is an editable copy of the original **Inertia study

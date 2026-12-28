@@ -46,7 +46,7 @@ test("mascot previews are local, keyboard accessible and independent of the live
     await app.resizeWindow(1280, 900);
     await app.page.getByRole("button", { name: "Settings", exact: true }).click();
     await openSettingsCategory(app.page, "Notifications");
-    const choices = app.page.getByRole("radiogroup", { name: "Mascot character" });
+    const choices = app.page.getByRole("radiogroup", { name: "Character" });
     const preview = app.page.getByRole("combobox", { name: "Preview pose" });
     const option = (name: string) => choices.getByRole("radio", { name, exact: true });
     await expect(option("Classic")).toHaveAttribute("aria-checked", "true");
@@ -197,7 +197,7 @@ test("custom mascot sprites export a template, preview, apply to the overlay, pe
     await openSettings();
     const restored = app.page.getByRole("region", { name: "Custom sprites" });
     await expect(restored).toContainText("Using your sprites: 5 states, 1 animated.");
-    const choices = app.page.getByRole("radiogroup", { name: "Mascot character" });
+    const choices = app.page.getByRole("radiogroup", { name: "Character" });
     await choices.getByRole("radio", { name: "Orbit" }).click();
     await expect(overlay.locator(".mascot-activity")).toHaveAttribute("src", "./mascot/orbit/idle.webp");
     await expect(restored).toContainText("Saved sprites: 5 states, 1 animated.");

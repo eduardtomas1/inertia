@@ -49,6 +49,19 @@ async function evidence(page: Page | Locator, name: string): Promise<void> {
   await page.screenshot({ path: join(directory, name + ".png"), animations: "disabled" });
 }
 
+async function focusFixture(app: ElectronApplication, page: Page): Promise<void> {
+  const { activeWindow } = await import("../../src/main/desktop/windows");
+  const window = await app.browserWindow(page);
+  const { pid, handle } = await window.evaluate((target) => {
+    target.focus();
+    target.webContents.focus();
+    return { pid: process.pid, handle: target.getNativeWindowHandle().readUInt32LE(0) };
+  });
+  await expect.poll(() => activeWindow(pid, handle), {
+    message: "The test window must own the Windows foreground before computer use begins",
+  }).toBe(handle);
+}
+
 async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local Stop" | "focus loss"): Promise<void> {
   const full = mode === "Full Access";
   const app = await createAppFixture({
@@ -101,9 +114,7 @@ async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local
       form = await openForm(app.testDirectory, title, true);
       await expect(await form.firstWindow()).toHaveTitle(title);
       const pid = await form.evaluate(() => process.pid);
-      const main = await app.electronApp.browserWindow(page);
-      await main.evaluate((window) => window.focus());
-      await expect.poll(() => main.evaluate((window) => window.isFocused())).toBe(true);
+      await focusFixture(app.electronApp, page);
       await writeFile(join(app.workspaceDirectory, ".git", "selected-window.json"), JSON.stringify({ pid, title }));
       const opened = app.electronApp.waitForEvent("window");
       await send(prompt);
@@ -128,9 +139,7 @@ async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local
       form = await openForm(app.testDirectory, title);
       const workshop = await form.firstWindow();
       await expect(workshop).toHaveTitle(title);
-      const workshopWindow = await form.browserWindow(workshop);
-      await workshopWindow.evaluate((target) => target.focus());
-      await expect.poll(() => workshopWindow.evaluate((target) => target.isFocused())).toBe(true);
+      await focusFixture(form, workshop);
       const choice = panel.locator("body").filter({ has: panel.getByText(title, { exact: true }) });
       const selection = choice.getByRole("link", { name: /Share window/u });
       await expect(selection).toBeVisible();
@@ -210,9 +219,7 @@ for (const mode of ["full", "supervised"] as const) {
       const board = await desktopApp(app.testDirectory, "Drawing board");
       fixtures.push(board.app);
       await writeFile(join(app.workspaceDirectory, ".git", "desktop.json"), JSON.stringify({ board: board.target, notes: notes.target }));
-      const main = await app.electronApp.browserWindow(page);
-      await main.evaluate((window) => window.focus());
-      await expect.poll(() => main.evaluate((window) => window.isFocused())).toBe(true);
+      await focusFixture(app.electronApp, page);
       const composer = page.getByRole("region", { name: "Message composer" });
       await composer.getByRole("textbox", { name: "Message", exact: true })
         .fill("Draw a line on the workshop board, review it and add a note in Notes.");
@@ -223,9 +230,10 @@ for (const mode of ["full", "supervised"] as const) {
         await expect(approval).toBeVisible();
         await setStatusExpanded(approval, true);
         await expect(approval).toContainText("Allow control of your desktop?");
-        await expect(approval.getByRole("button", { name: "Allow for this turn", exact: true })).toBeVisible();
+        await expect(approval.getByRole("button", { name: "Allow for this turn", exact: true })).toBeEnabled();
         await expect(approval).not.toContainText(app.workspaceDirectory);
         await evidence(approval, "desktop-approval");
+        await focusFixture(app.electronApp, page);
         await decideApproval(approval, "approve");
       }
       const panel = await opened;

@@ -358,7 +358,7 @@
     "app-builder-lib": {
       "global-agent": "4.1.3",
       "semver@^7": "7.8.6",
-      "tar": "8.2.1"
+      "tar": "8.2.3"
     },
     "electron-updater": {
       "semver": "7.8.6"

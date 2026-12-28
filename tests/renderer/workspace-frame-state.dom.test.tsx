@@ -56,6 +56,7 @@ function layout({ toolsVisible = true, panel = {}, split = false, view = "worksp
       scenePanel={{ panel: { isOpen: toolsVisible } } as LayoutProps["scenePanel"]}
       placement={{ ...props.placement, splitConversationIds: new Set(split ? [conversation.id] : []) }}
       scene={{
+        ...props.scene,
         tools: { panel: { presentation: "inline", visible: toolsVisible, ...panel }, usage: {}, changes: {} },
         splitScene: split ? { panes: [] } : null,
       } as unknown as LayoutProps["scene"]}

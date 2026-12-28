@@ -151,6 +151,7 @@ type WorkspaceHeaderProps = {
   onOpenGitHistory?: () => void;
   onRunAction: (action: ProjectAction) => void;
   details?: ChatDetailsSource | null;
+  followedPullRequest?: import("./pull-request-follow/followActions").FollowTarget;
   usage?: EnvironmentUsageSummary | null;
   onOpenUsage?: () => void;
   contextCompaction?: ContextCompactionControl | null;
@@ -206,6 +207,7 @@ export function WorkspaceHeader({
   onOpenGitHistory,
   onRunAction,
   details,
+  followedPullRequest,
   usage = null,
   onOpenUsage,
   contextCompaction = null,
@@ -591,6 +593,7 @@ export function WorkspaceHeader({
             headerRef={headerRef}
             toggleSlot={detailsSlot}
             conversationId={detailsChatId}
+            followedPullRequest={followedPullRequest?.conversationId === detailsChatId ? followedPullRequest : undefined}
             checkoutPath={checkoutPath ?? project?.name}
             preferredEditor={preferredEditor}
             detectedEditors={detectedEditors}

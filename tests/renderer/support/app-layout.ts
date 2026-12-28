@@ -7,6 +7,7 @@ import { defaultSettings, type Conversation, type Project } from "../../../src/s
 type LayoutProps = ComponentProps<typeof AppLayout>;
 
 export function appLayoutProps(project: Project, conversation: Conversation): LayoutProps {
+  const run: LayoutProps["actions"]["run"] = () => new Promise(() => undefined);
   return {
     platform: "darwin",
     documentActive: true,
@@ -68,9 +69,17 @@ export function appLayoutProps(project: Project, conversation: Conversation): La
     workspaceToolsUnavailableReason: null,
     repository: { gitStatus: null, branches: [], projectActions: [], reviewStates: [] } as unknown as LayoutProps["repository"],
     multiSpawn: { open: false } as LayoutProps["multiSpawn"],
-    scene: { tools: null } as unknown as LayoutProps["scene"],
+    scene: {
+      tools: null,
+      chat: {
+        project, conversation,
+        followedPullRequest: conversation.pullRequestFollow && {
+          projectId: project.id, conversationId: conversation.id, follow: conversation.pullRequestFollow, run,
+        },
+      },
+    } as unknown as LayoutProps["scene"],
     request: () => new Promise(() => undefined),
     providerAuth: { provider: null } as unknown as LayoutProps["providerAuth"],
-    actions: { run: () => new Promise(() => undefined) } as unknown as LayoutProps["actions"],
+    actions: { run } as unknown as LayoutProps["actions"],
   };
 }

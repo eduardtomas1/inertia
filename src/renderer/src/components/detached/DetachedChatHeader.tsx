@@ -141,6 +141,9 @@ export function DetachedChatHeader({
       <WorkspaceHeader
         project={project}
         conversation={conversation}
+        followedPullRequest={conversation.pullRequestFollow && {
+          projectId: project.id, conversationId: conversation.id, follow: conversation.pullRequestFollow, run,
+        }}
         details={details}
         usage={toolScene?.usage.usage ?? null}
         onOpenUsage={() => layout.openSurface("usage")}

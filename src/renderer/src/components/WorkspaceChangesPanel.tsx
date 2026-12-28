@@ -97,6 +97,7 @@ export interface WorkspaceChangesPanelProps extends ForwardedChangesProps {
   projectRoot?: string;
   projectId?: string;
   conversationId?: string;
+  pullRequestFollow?: import("@shared/pull-request-follow").PullRequestFollow;
   busyAction?: string | null;
   run?: (key: string, command: CommandWithoutId) => Promise<ServerEvent>;
   onActionError?: (message: string) => void;
@@ -206,6 +207,7 @@ export function WorkspaceChangesPanel({
   projectRoot,
   projectId,
   conversationId,
+  pullRequestFollow,
   busyAction = null,
   run,
   onActionError,
@@ -830,6 +832,7 @@ export function WorkspaceChangesPanel({
                   ])}
                   projectId={projectId}
                   conversationId={conversationId}
+                  pullRequestFollow={pullRequestFollow}
                   repositoryPath={activeRepository.repositoryPath}
                   authorityRef={authorityRef}
                   forge={activeRepository.pullRequest?.forge ?? undefined}
@@ -855,6 +858,7 @@ export function WorkspaceChangesPanel({
     busyAction,
     commitDiffLoading,
     conversationId,
+    pullRequestFollow,
     mergeDialogRequest,
     nestedGitActions,
     onRefresh,

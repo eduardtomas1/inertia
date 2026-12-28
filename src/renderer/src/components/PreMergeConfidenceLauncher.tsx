@@ -14,6 +14,7 @@ const PullRequestDialog = lazySurface(() => import("./PullRequestDialog"), faile
 interface PreMergeConfidenceLauncherProps {
   projectId: string;
   conversationId?: string;
+  pullRequestFollow?: import("@shared/pull-request-follow").PullRequestFollow;
   repositoryPath: string;
   authorityRef?: string;
   forge?: GitForge;
@@ -30,6 +31,7 @@ interface PreMergeConfidenceLauncherProps {
 export function PreMergeConfidenceLauncher({
   projectId,
   conversationId,
+  pullRequestFollow,
   repositoryPath,
   authorityRef,
   forge,
@@ -83,6 +85,7 @@ export function PreMergeConfidenceLauncher({
         open
         projectId={projectId}
         conversationId={conversationId}
+        pullRequestFollow={pullRequestFollow}
         repositoryPath={repositoryPath}
         authorityRef={authorityRef}
         run={run}

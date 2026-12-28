@@ -7,6 +7,7 @@ import { WorkspaceToolReads } from "./persistence/workspace-tool-reads";
 import { HtmlRenderRepository } from "./persistence/html-render-repository";
 import { SentToUserRepository } from "./persistence/sent-to-user-repository";
 import { WatcherLinkRepository } from "./persistence/watcher-link-repository";
+import { PullRequestFollowRepository } from "./persistence/pull-request-follow-repository";
 import { ConversationErpBuildPolicyRepository } from "./persistence/conversation-erp-build-policy-repository";
 import { CodexThreadToolPackRepository } from "./persistence/codex-thread-tool-pack-repository";
 import { IdleCompactionCandidateRepository } from "./persistence/idle-compaction-candidate-repository";
@@ -160,6 +161,7 @@ export class RuntimeStore {
   readonly conversationSelection: ConversationSelectionRepository;
   readonly codexThreadToolPacks = new CodexThreadToolPackRepository(() => this.database); readonly idleCompactionCandidates = new IdleCompactionCandidateRepository(() => this.database);
   readonly watcherLinks: WatcherLinkRepository;
+  readonly pullRequestFollows: PullRequestFollowRepository;
   readonly turnLedgerRepository: TurnLedgerRepository;
   readonly orchestration: OrchestratedTurnRepository;
   private readonly workspaceRunRepository: WorkspaceRunRepository;
@@ -286,6 +288,7 @@ export class RuntimeStore {
         this.contextPackets.materialize(conversationId, packetIds).deliveries,
     });
     this.systemSuspends = new SystemSuspendRepository(this.database);
+    this.pullRequestFollows = new PullRequestFollowRepository(this.database);
     this.orchestration = new OrchestratedTurnRepository(this.database, this, options.runtimeGenerationId, options.systemBootId);
     this.transcriptRepository = new TranscriptRepository({
       assertAgentTurnIdentity: (conversationId, runId, turnId) =>

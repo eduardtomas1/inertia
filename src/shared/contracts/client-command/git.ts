@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { followRepositoryPathSchema, pullRequestHeadSchema, pullRequestIdentitySchema } from "../../pull-request-follow";
 
 import { GIT_HISTORY_LIMITS } from "../git-history-limits";
 import { GIT_COMMIT_SHA_PATTERN, GIT_LOG_CURSOR_PATTERN } from "../git-history";
@@ -20,6 +21,9 @@ const projectWithOptionalConversationAndRepository = {
   repositoryPath: z.string().min(1).max(4096).optional(),
   authorityRef: z.string().uuid().optional(),
 };
+
+const followScope = { projectId: z.string().uuid(), conversationId: z.string().uuid() };
+const linkedPullRequest = { ...followScope, linkId: z.string().uuid() };
 
 function requireRepositoryAuthority(
   payload: { repositoryPath?: string; authorityRef?: string },
@@ -63,6 +67,21 @@ const gitStagingPayload = z
   .superRefine(requireRepositoryAuthority);
 
 export const gitCommandSchemas = [
+  z.object({
+    ...requestBase,
+    type: z.literal("git.pr.follow"),
+    payload: z.discriminatedUnion("action", [
+      z.object({
+        ...followScope, action: z.literal("follow"),
+        repositoryPath: followRepositoryPathSchema,
+        expected: pullRequestIdentitySchema.extend({ head: pullRequestHeadSchema }).strict(),
+        authorityRef: z.string().uuid(),
+      }).strict(),
+      z.object({ ...linkedPullRequest, action: z.literal("refresh") }).strict(),
+      z.object({ ...linkedPullRequest, action: z.literal("acknowledge"), alertId: z.string().uuid() }).strict(),
+      z.object({ ...linkedPullRequest, action: z.literal("unfollow") }).strict(),
+    ]),
+  }).strict(),
   z
     .object({
       ...requestBase,

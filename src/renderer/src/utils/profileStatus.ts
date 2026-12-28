@@ -16,6 +16,7 @@ const EMPTY_ROLLUP: ProfileStatusRollup = Object.freeze({ approval: 0, input: 0,
 const PROFILE_SIGNALS: Record<WorkSignal, ProfileSignal> = {
   approval: "approval",
   input: "input",
+  "pull-request": "input",
   failed: "failed",
   limited: "failed",
   working: "working",

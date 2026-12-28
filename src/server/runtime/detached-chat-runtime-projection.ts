@@ -123,8 +123,9 @@ function detachedChildTurn(conversationId: string, turn: DetachedLatestTurn): De
 }
 
 function detachedChildShell(conversation: DetachedShell): DetachedShell {
+  const { pullRequestFollow: _follow, ...child } = conversation;
   return {
-    ...conversation,
+    ...child,
     providerSessionId: null,
     continuationIdentity: null,
     worktreePath: null,

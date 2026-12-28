@@ -60,17 +60,19 @@ export class OpenCode2Client {
         await response.body?.cancel(); throw new Error("OpenCode 2 returned a non-JSON response.");
       }
       if (!response.body) throw new Error("OpenCode 2 returned an empty response.");
-      const reader = responseReader(response.body, signal);
+      const { reader, release } = responseReader(response.body, signal);
       let total = 0; const chunks: Uint8Array[] = [];
       try {
         while (true) {
-          const next = await reader.read(); if (next.done) break;
+          const next = await reader.read();
+          signal.throwIfAborted();
+          if (next.done) break;
           total += next.value.byteLength;
           if (total > MAX_RESPONSE_BYTES) throw new Error("OpenCode 2 response exceeded its safety limit.");
           chunks.push(next.value);
         }
         return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-      } finally { await reader.close(); }
+      } finally { release(); }
     } catch (error) {
       if (error instanceof OpenCode2RequestError) throw error;
       // Fetch errors may embed URLs, headers or arbitrary provider content.
@@ -93,7 +95,7 @@ export class OpenCode2Client {
         await response.body?.cancel(); throw new Error("Invalid OpenCode 2 event response.");
       }
     } catch { clearTimeout(timer); controller.abort(); throw new OpenCode2RequestError(null); }
-    const reader = responseReader(response.body, signal);
+    const { reader, release } = responseReader(response.body, signal);
     const decoder = new TextDecoder("utf-8", { fatal: true });
     let line = ""; let data: string[] = []; let frameBytes = 0; let total = 0; let count = 0; let afterCr = false;
     const lineEnded = (): void => {
@@ -104,6 +106,7 @@ export class OpenCode2Client {
             throw new Error("Invalid OpenCode 2 event.");
           }
           onEvent(event);
+          signal.throwIfAborted();
         }
         data = []; frameBytes = 0;
       } else if (line === "data") data.push("");
@@ -116,6 +119,7 @@ export class OpenCode2Client {
           clearTimeout(timer);
           timer = setTimeout(() => controller.abort(), boundedTimeout(this.options.eventSilenceMs, 45_000)); timer.unref();
           const next = await reader.read();
+          signal.throwIfAborted();
           if (next.done) { decoder.decode(); if (!intentional) throw new Error("OpenCode 2 event stream ended."); break; }
           total += next.value.byteLength;
           if (total > MAX_STREAM_BYTES) throw new Error("OpenCode 2 event stream exceeded its safety limit.");
@@ -130,7 +134,7 @@ export class OpenCode2Client {
           }
         }
       } catch { if (!intentional) throw new Error("OpenCode 2 event stream failed."); }
-      finally { clearTimeout(timer); controller.abort(); await reader.close(); }
+      finally { clearTimeout(timer); controller.abort(); release(); }
     })();
     // The caller races this promise with run completion; install a handler immediately.
     void done.catch(() => undefined);
@@ -151,14 +155,10 @@ function responseReader(body: NonNullable<Response["body"]>, signal: AbortSignal
   if (signal.aborted) cancel();
   else signal.addEventListener("abort", cancel, { once: true });
   return {
-    async read() {
-      const result = await reader.read();
-      signal.throwIfAborted();
-      return result;
-    },
-    async close() {
+    reader,
+    release() {
       signal.removeEventListener("abort", cancel);
-      await reader.cancel().catch(() => undefined);
+      if (!signal.aborted) cancel();
       reader.releaseLock();
     },
   };

@@ -97,6 +97,21 @@ describe("OpenCode 2 bounded HTTP protocol", () => {
     expect(body.locked).toBe(false);
   });
 
+  it("stops dispatching events from the current chunk when the consumer aborts", async () => {
+    const controller = new AbortController();
+    const onEvent = vi.fn(() => controller.abort());
+    const client = new OpenCode2Client("http://127.0.0.1:1234", password, {
+      signal: controller.signal,
+      fetch: async () => new Response('data: {"type":"first"}\n\ndata: {"type":"second"}\n\n', {
+        headers: { "content-type": "text/event-stream" },
+      }),
+    });
+    const stream = await client.events(onEvent);
+    await expect(stream.done).rejects.toThrow("OpenCode 2 event stream failed.");
+    expect(onEvent).toHaveBeenCalledOnce();
+    expect(onEvent).toHaveBeenCalledWith({ type: "first" });
+  });
+
   it("fails a disconnected, malformed, oversized or silent stream without reconnecting", async () => {
     for (const kind of ["ended", "invalid", "oversized", "silent"]) {
       let requests = 0;

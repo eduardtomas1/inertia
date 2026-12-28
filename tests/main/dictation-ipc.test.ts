@@ -4,12 +4,16 @@ import type { BrowserWindow, Session, WebContents } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DICTATION_MAX_SAMPLES, type DictationState } from "../../src/shared/dictation";
 import { DictationService, registerDictationIpc } from "../../src/main/dictation-ipc";
-import { DictationModels } from "../../src/main/dictation-models";
+import { DictationError, DictationModels } from "../../src/main/dictation-models";
 import { grantDictationMicrophone, hardenDesktopSession } from "../../src/main/preview-session";
 
-const electron = vi.hoisted(() => ({ handle: vi.fn(), askForMediaAccess: vi.fn(async () => true) }));
+const electron = vi.hoisted(() => ({
+  handle: vi.fn(), askForMediaAccess: vi.fn(async () => true), verify: vi.fn(async () => undefined),
+}));
 vi.mock("electron", () => ({ ipcMain: { handle: electron.handle }, systemPreferences: electron, utilityProcess: {} }));
-vi.mock("../../src/main/dictation-runner", () => ({ supportsDictation: () => true, prepareTranscription: vi.fn() }));
+vi.mock("../../src/main/dictation-runner", () => ({
+  supportsDictation: () => true, prepareTranscription: vi.fn(), verifyDictationEngine: electron.verify,
+}));
 
 const url = "inertia://bundle/index.html";
 const state: DictationState = { installed: ["base"], selected: "base", language: "es", downloading: null };
@@ -17,6 +21,7 @@ const state: DictationState = { installed: ["base"], selected: "base", language:
 function chat(focused = true): BrowserWindow {
   return {
     isFocused: () => focused,
+    isDestroyed: () => false,
     webContents: Object.assign(new EventEmitter(), { mainFrame: { url }, isDestroyed: () => false }),
   } as unknown as BrowserWindow;
 }
@@ -26,7 +31,9 @@ function fixture() {
   vi.spyOn(models, "state").mockResolvedValue(state);
   vi.spyOn(models, "verifiedPath").mockResolvedValue("base.gguf");
   const recognize = vi.fn(async (_samples: Int16Array) => "Prueba de voz.");
-  const prepare = vi.fn((_path: string, _language: string, _signal: AbortSignal) => recognize);
+  const prepare = vi.fn((_path: string, _language: string, _signal: AbortSignal) => ({
+    transcribe: recognize, settled: Promise.resolve(),
+  }));
   const service = new DictationService(models, prepare);
   const window = chat();
   const id = randomUUID();
@@ -38,6 +45,7 @@ function fixture() {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -100,6 +108,26 @@ describe("trusted voice operations", () => {
     expect(prepare).not.toHaveBeenCalled();
   });
 
+  it("checks native support before downloading any weights and allows retry", async () => {
+    const { window, id, service, models, begin } = fixture();
+    const download = vi.spyOn(models, "download").mockResolvedValue();
+    electron.verify.mockRejectedValueOnce(new DictationError("Engine missing"));
+    expect(await service.handle(window, { type: "download", id, model: "small" }))
+      .toEqual({ type: "error", message: "Engine missing" });
+    expect(download).not.toHaveBeenCalled();
+    await begin();
+    await service.shutdown();
+  });
+
+  it("rejects macOS microphone denial without starting a worker or leaking a grant", async () => {
+    vi.stubGlobal("process", Object.create(process, { platform: { value: "darwin" } }));
+    const { begin, prepare, window } = fixture();
+    electron.askForMediaAccess.mockResolvedValueOnce(false);
+    expect(await begin()).toMatchObject({ type: "error", message: expect.stringContaining("System Settings") });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(window.webContents.listenerCount("destroyed")).toBe(0);
+  });
+
   it("shares download progress across windows without polling disk or letting other chats cancel", async () => {
     const { window, id, service, models } = fixture();
     vi.mocked(models.state).mockImplementation(async (downloading = null) => ({ ...state, downloading }));
@@ -133,12 +161,32 @@ describe("trusted voice operations", () => {
     const pending = transcribe();
     await service.handle(window, { type: "cancel", id });
     expect(prepare.mock.calls[0][2].aborted).toBe(true);
-    expect(await begin()).toMatchObject({ type: "error" });
+    const retry = begin();
+    expect(prepare).toHaveBeenCalledOnce();
     finish("should not arrive");
     expect(await pending).toEqual({ type: "cancelled" });
-    expect(await begin()).toEqual({ type: "ready" });
-    service.shutdown();
+    expect(await retry).toEqual({ type: "ready" });
+    await service.shutdown();
     expect(await begin()).toEqual({ type: "cancelled" });
+  });
+
+  it.each(["retry", "shutdown"])("awaits worker exit after cancelling a recording before %s", async (action) => {
+    const { begin, window, id, service, prepare, recognize } = fixture();
+    let exit!: () => void;
+    const settled = new Promise<void>((resolve) => { exit = resolve; });
+    prepare.mockReturnValueOnce({ transcribe: recognize, settled });
+    await begin();
+    await service.handle(window, { type: "cancel", id });
+    let done = false;
+    const next = action === "retry" ? begin() : service.shutdown();
+    void next.then(() => { done = true; });
+    await Promise.resolve();
+    expect(done).toBe(false);
+    expect(prepare).toHaveBeenCalledOnce();
+    exit();
+    await next;
+    expect(prepare).toHaveBeenCalledTimes(action === "retry" ? 2 : 1);
+    await service.shutdown();
   });
 
   it.each(["destroyed", "render-process-gone", "did-start-navigation", "timeout", "shutdown"])(
@@ -147,7 +195,7 @@ describe("trusted voice operations", () => {
       const { begin, service, window, prepare, transcribe } = fixture();
       await begin();
       if (reason === "timeout") vi.advanceTimersByTime(361_000);
-      else if (reason === "shutdown") service.shutdown();
+      else if (reason === "shutdown") await service.shutdown();
       else window.webContents.emit(reason as "destroyed", { isMainFrame: true, isSameDocument: false });
       expect(prepare.mock.calls[0][2].aborted).toBe(true);
       expect(await transcribe()).toEqual({ type: "cancelled" });
@@ -201,6 +249,17 @@ describe("microphone permissions", () => {
     expect(request(webContents, {}, "display-capture")).toBe(false);
     expect(request(webContents)).toBe(true);
     expect(request(webContents)).toBe(false);
+  });
+
+  it("denies missing or empty chat frames before and after a grant", () => {
+    const { check } = permissions();
+    const { webContents } = chat();
+    grantDictationMicrophone(webContents);
+    Object.assign(webContents, { mainFrame: null });
+    expect(check(webContents)).toBe(false);
+    expect(() => grantDictationMicrophone(webContents)).toThrow();
+    Object.assign(webContents, { mainFrame: { url: "" } });
+    expect(() => grantDictationMicrophone(webContents)).toThrow();
   });
 
   it("revokes unused permission on cancellation and expires grants automatically", () => {

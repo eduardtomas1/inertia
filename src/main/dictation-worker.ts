@@ -1,6 +1,6 @@
 import { availableParallelism } from "node:os";
 import { join, sep } from "node:path";
-import { artifactDir, getAvailableBackends, initialize, TranscribeModel } from "transcribe-cpp";
+import { artifactDir, getAvailableBackends, initialize, OutputTruncated, TranscribeModel } from "transcribe-cpp";
 import { DICTATION_MAX_SAMPLES } from "../shared/dictation.js";
 import { speechSegments } from "./dictation-audio.js";
 import type { DictationWork } from "./dictation-runner.js";
@@ -23,16 +23,22 @@ async function run(work: DictationWork): Promise<string> {
   }
   const model = await TranscribeModel.load(work.path, { backend: work.backend });
   try {
-    const session = model.createSession({ nThreads: Math.max(1, Math.min(6, availableParallelism() - 1)) });
+    const cores = availableParallelism();
+    const session = model.createSession(work.backend === "cpu"
+      ? { nThreads: cores <= 2 ? cores : Math.min(6, cores - 1) }
+      : {});
     const samples = await incoming;
     if (!(samples instanceof Int16Array) || samples.length > DICTATION_MAX_SAMPLES) throw new Error();
     const parts: string[] = [];
     for (const pcm of speechSegments(samples)) {
-      const result = await session.run(pcm, {
-        timestamps: "none",
-        ...(work.language ? { language: work.language } : {}),
-      });
-      if (result.text.trim()) parts.push(result.text.trim());
+      try {
+        const result = await session.run(pcm, work.language ? { language: work.language } : {});
+        if (result.text.trim()) parts.push(result.text.trim());
+      } catch (error) {
+        if (!(error instanceof OutputTruncated)) throw error;
+        const partial = error.partialResult?.text.trim();
+        if (partial) parts.push(partial);
+      }
     }
     return parts.join(" ");
   } finally {

@@ -647,7 +647,7 @@ export function ChatWorkspace({
   const noteReaderKeyboardIntent = (
     event: React.KeyboardEvent<HTMLDivElement>,
   ): void => {
-    if (!isTranscriptReaderNavigationKey(event.key)) return;
+    if (!isTranscriptReaderNavigationKey(event.key) || (event.target as Element).closest(".timeline-minimap")) return;
     if (
       event.key === "End"
       && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey

@@ -9,6 +9,7 @@ function setup() {
   const getUserMedia = vi.fn(async () => stream);
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
   const context = {
+    sampleRate: DICTATION_SAMPLE_RATE,
     audioWorklet: { addModule: vi.fn(async () => undefined) },
     createMediaStreamSource: vi.fn(() => ({ connect: vi.fn() })),
     resume: vi.fn(async () => undefined),
@@ -31,7 +32,7 @@ function setup() {
   const failure = vi.fn();
   const controller = new AbortController();
   const start = () => startRecorder(controller.signal, level, limit, failure);
-  const emit = (data: Int16Array | null) => node.port.onmessage({ data });
+  const emit = (data: Int16Array | null) => node.port.onmessage?.({ data });
   return { start, track, emit, getUserMedia, stream, context, makeContext, node, level, limit, failure, controller };
 }
 
@@ -41,6 +42,31 @@ afterEach(() => {
 });
 
 describe("microphone lifetime", () => {
+  it("clamps audio into 100 ms blocks, flushes the tail and stops the worklet", async () => {
+    const sent: (Int16Array | null)[] = [];
+    const port = {
+      onmessage: () => undefined,
+      postMessage: (block: Int16Array | null) => sent.push(block?.slice() ?? null),
+    };
+    vi.stubGlobal("AudioWorkletProcessor", class { port = port; });
+    const register = vi.fn();
+    vi.stubGlobal("registerProcessor", register);
+    await import("../../src/renderer/src/components/dictation/capture.worklet");
+    const [name, Capture] = register.mock.calls[0];
+    expect(name).toBe("dictation-capture");
+    const processor = new Capture();
+    expect(processor.process([])).toBe(true);
+    expect(processor.process([[new Float32Array(1_599)]])).toBe(true);
+    expect(sent).toEqual([]);
+    processor.process([[new Float32Array([2, -2, 0, 0.5])]]);
+    expect(sent[0]).toHaveLength(1_600);
+    expect(sent[0]?.at(-1)).toBe(32_767);
+    port.onmessage();
+    expect(sent.slice(1)).toEqual([new Int16Array([-32_767, 0, 16_384]), null]);
+    expect(processor.process([[new Float32Array(1_600)]])).toBe(false);
+    expect(sent).toHaveLength(3);
+  });
+
   it("requests only audio, reports levels and includes the final partial block before closing input", async () => {
     const { start, track, emit, getUserMedia, context, makeContext, node, level, controller } = setup();
     const recorder = await start();
@@ -81,12 +107,20 @@ describe("microphone lifetime", () => {
     await start();
     if (reason === "device") track.dispatchEvent(new Event("ended"));
     else node.onprocessorerror();
-    node.onprocessorerror();
+    node.onprocessorerror?.();
     emit(new Int16Array([5]));
     expect(failure).toHaveBeenCalledOnce();
     expect(context.close).toHaveBeenCalledOnce();
     expect(track.stop).toHaveBeenCalledOnce();
     expect(level).not.toHaveBeenCalled();
+  });
+
+  it("rejects a mismatched sample rate without feeding corrupt audio to the decoder", async () => {
+    const { start, track, context } = setup();
+    context.sampleRate = 48_000;
+    await expect(start()).rejects.toThrow();
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(context.audioWorklet.addModule).not.toHaveBeenCalled();
   });
 
   it("releases the stream if the audio processor cannot load", async () => {

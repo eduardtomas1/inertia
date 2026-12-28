@@ -33,6 +33,100 @@ test.afterAll(async () => {
   await app.close();
 });
 
+test("centres a two-turn index and steps back from the last visible request in a 22-turn chat", async () => {
+  await resizeWindow(1440, 920);
+  const open = () => new RuntimeStore(join(testDirectory, "data", "inertia.sqlite"), workspaceDirectory, { recoverInterruptedRuns: false });
+  const store = open();
+  const { activeProjectId, activeConversationId, settings } = store.shellSnapshot();
+  if (!activeProjectId || !activeConversationId) throw new Error("Missing chat");
+  const short = store.createConversation(activeProjectId, "Short conversation");
+  const review = store.createConversation(activeProjectId, "Review local voice input");
+  for (const [conversation, count] of [[short, 2], [review, 22]] as const) {
+    for (let i = 0; i < count; i++) {
+      const time = Date.now() - (count - i) * 1_000;
+      const requestedAt = new Date(time).toISOString();
+      const completedAt = new Date(time + 500).toISOString();
+      const { turn } = store.beginAgentTurn({
+        id: randomUUID(), conversationId: conversation.id, runId: randomUUID(),
+        content: i === 21 ? "Can I dictate without an internet connection?" : "Review section " + (i + 1),
+        providerId: "codex", harnessId: "codex-app-server", backendProfileId: "native:codex:app-server",
+        model: "gpt-5.6", reasoningEffort: "high", interactionMode: "build", accessMode: "supervised",
+        configurationRevision: 1, association: "authoritative", requestedAt,
+      });
+      const text = i === 21 ? "Yes. Once the model is installed, speech is converted to text on your device. You can edit the draft before sending it."
+        : i === 20 ? [
+          ...Array.from({ length: 20 }, (_, n) => "Step " + (n + 1) + " is complete."),
+          "### Testing the microphone",
+          "Start with a short sentence. Check that the input meter moves while you speak and stops when you finish.",
+          "### Editing a draft",
+          "Place the cursor where you want the new text to go. Select a phrase first if you want to replace it.",
+          "### Working offline",
+          "Restart the app after the download. Disconnect from the network and try a second recording.",
+        ].join("\n\n")
+        : "Section " + (i + 1) + " is ready.";
+      const answer = store.createMessage(conversation.id, text, "assistant", [], null, completedAt);
+      store.updateAgentTurnLifecycle(turn.id, {
+        status: "completed", startedAt: requestedAt, completedAt, updatedAt: completedAt,
+        terminalAssistantMessageId: answer.id, terminalReason: "provider-completed",
+      });
+    }
+  }
+  store.selectConversation(short.id);
+  store.close();
+  const transcript = page.getByLabel("Thread transcript");
+  const index = transcript.getByRole("navigation", { name: "Conversation minimap" });
+  const strips = index.locator(".timeline-minimap-strip");
+  try {
+    await page.reload();
+    await closeWorkspaceTools(page);
+    await expect(strips).toHaveCount(2);
+    await waitForTranscriptSettled(transcript);
+    const shortLayout = await index.evaluate((rail) => {
+      const scroll = rail.closest(".message-scroll")!;
+      const viewport = scroll.getBoundingClientRect();
+      const bounds = rail.getBoundingClientRect();
+      return {
+        overflow: scroll.scrollHeight - scroll.clientHeight,
+        offset: bounds.top + bounds.height / 2 - viewport.top - viewport.height / 2,
+      };
+    });
+    expect(shortLayout.overflow).toBeLessThanOrEqual(1);
+    expect(Math.abs(shortLayout.offset)).toBeLessThanOrEqual(1);
+
+    const next = open();
+    next.updateSettings({ theme: "dark" });
+    next.selectConversation(review.id);
+    next.close();
+    await page.reload();
+    await loadSeededConversationTurns(page, 22);
+    await closeWorkspaceTools(page);
+    await expect(strips).toHaveCount(22);
+    await waitForTranscriptSettled(transcript);
+    const track = index.locator(".timeline-minimap-track");
+    await expect(track).toHaveAccessibleName(/^Go to turn 22:/);
+    await expect(strips.last()).toHaveAttribute("data-in-view", "true");
+    await expect(index).toHaveCSS("height", "168px");
+    await page.mouse.move(1, 1);
+    await page.screenshot({ animations: "disabled", path: test.info().outputPath("index-22.png") });
+    await track.hover({ position: { x: 4, y: 172 } });
+    await expect(index.locator(".timeline-minimap-preview")).toHaveAttribute("data-turn", "22");
+    await page.screenshot({ animations: "disabled", path: test.info().outputPath("index-22-hover.png") });
+    await index.getByRole("button", { name: "Previous turn" }).click();
+    await waitForTranscriptSettled(transcript);
+    await expect(transcript.getByText("Review section 21", { exact: true })).toBeInViewport();
+    await expect(track).toHaveAccessibleName(/^Go to turn 21:/);
+    expect(rendererErrors).toEqual([]);
+  } finally {
+    const cleanup = open();
+    cleanup.updateSettings({ theme: settings.theme });
+    cleanup.selectConversation(activeConversationId);
+    cleanup.deleteConversation(short.id);
+    cleanup.deleteConversation(review.id);
+    cleanup.close();
+    await page.reload();
+  }
+});
+
 test("keeps a long transcript bounded, anchored, and keyboard navigable", async () => {
   await resizeWindow(1440, 920);
   const databasePath = join(testDirectory, "data", "inertia.sqlite");
@@ -344,14 +438,34 @@ test("keeps a long transcript bounded, anchored, and keyboard navigable", async 
     await index.press("Enter");
     const request = (number: number) => transcript.getByText("Virtualized request " + number, { exact: true });
     await expect(request(0)).toBeInViewport();
+    await expect(index).toBeFocused();
+    await waitForTranscriptSettled(transcript);
     await expect(minimap.getByRole("button", { name: "Previous turn" })).toBeDisabled();
-    await minimap.getByRole("button", { name: "Next turn" }).click();
+    const next = minimap.getByRole("button", { name: "Next turn" });
+    await next.focus();
+    await next.press("Enter");
+    await waitForTranscriptSettled(transcript);
     await expect(index).toHaveAccessibleName(/^Go to turn 2:/);
+    await expect(next).toBeFocused();
+    await next.press("Enter");
+    await expect(index).toHaveAccessibleName(/^Go to turn 3:/);
+    await waitForTranscriptSettled(transcript);
+    await expect(next).toBeFocused();
     await minimap.getByRole("button", { name: "Previous turn" }).click();
-    await expect(index).toHaveAccessibleName(/^Go to turn 1:/);
+    await expect(index).toHaveAccessibleName(/^Go to turn 2:/);
+    await waitForTranscriptSettled(transcript);
+    const input = page.getByRole("textbox", { name: "Message", exact: true });
+    await input.focus();
     await index.click({ position: { x: 4, y: 4 + geometry.height * 58 / 119 } });
     await expect(request(58)).toBeInViewport();
+    await waitForTranscriptSettled(transcript);
+    await expect(input).toBeFocused();
+    await expect(minimapPreview).toHaveAttribute("data-turn", "59");
+    const middle = await transcript.evaluate((element) => element.scrollTop);
     await index.press("End");
+    await expect(minimapPreview).toHaveAttribute("data-turn", "120");
+    await waitForTranscriptSettled(transcript);
+    expect(await transcript.evaluate((element) => element.scrollTop)).toBe(middle);
     await index.press("Enter");
     await expect(request(119)).toBeInViewport();
     await waitForTranscriptSettled(transcript);

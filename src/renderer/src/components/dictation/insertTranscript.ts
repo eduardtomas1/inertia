@@ -4,7 +4,7 @@ export interface DictationSelection {
   selectionEnd: number;
 }
 
-const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+const unspaced = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\uff00-\uff65]/u;
 
 function separator(left: string, right: string): string {
   if (!left || !right || /[\s([{/\u2018\u201c]$/u.test(left) || /^[\s.,;:!?)}\]/\u2019\u201d]/u.test(right)) return "";

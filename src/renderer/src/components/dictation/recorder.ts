@@ -42,9 +42,17 @@ export async function startRecorder(
     closed = true;
     window.clearTimeout(deadline);
     signal.removeEventListener("abort", close);
-    node?.disconnect();
-    node?.port.close();
-    for (const track of stream.getTracks()) track.stop();
+    if (node) {
+      node.onprocessorerror = null;
+      node.port.onmessage = null;
+      node.disconnect();
+      node.port.close();
+    }
+    for (const track of stream.getTracks()) {
+      track.removeEventListener("ended", failed);
+      track.stop();
+    }
+    if (signal.aborted || !pending) blocks.length = 0;
     if (context) void context.close().catch(() => undefined);
     pending?.();
   };
@@ -60,6 +68,7 @@ export async function startRecorder(
     if (!track || track.readyState !== "live") throw new Error();
     track.addEventListener("ended", failed, { once: true });
     context = new AudioContext({ sampleRate: DICTATION_SAMPLE_RATE });
+    if (context.sampleRate !== DICTATION_SAMPLE_RATE) throw new Error();
     await context.audioWorklet.addModule(workletUrl);
     signal.throwIfAborted();
     node = new AudioWorkletNode(context, "dictation-capture", {

@@ -47,7 +47,7 @@ describe("local speech worker", () => {
     vi.stubEnv("TRANSCRIBE_LIBRARY", "untrusted");
     vi.stubEnv("NODE_OPTIONS", "untrusted");
     const engine = child();
-    const recognize = prepareTranscription("base.gguf", "es", new AbortController().signal);
+    const { transcribe: recognize } = prepareTranscription("base.gguf", "es", new AbortController().signal);
     expect(fork).toHaveBeenCalledOnce();
     const [module, args, options] = fork.mock.calls[0];
     expect(module).toMatch(/dictation-worker\.js$/u);
@@ -69,7 +69,7 @@ describe("local speech worker", () => {
   it("retries once on CPU after native accelerator failure while loading", async () => {
     const primary = child();
     const secondary = child();
-    const recognize = prepareTranscription("small.gguf", "", new AbortController().signal);
+    const { transcribe: recognize } = prepareTranscription("small.gguf", "", new AbortController().signal);
     primary.emit("spawn");
     expect(primary.postMessage).toHaveBeenCalledWith(expect.objectContaining({ backend: "auto" }));
     primary.emit("exit", 1);
@@ -81,11 +81,17 @@ describe("local speech worker", () => {
     secondary.emit("message", "Recovered.");
     await expect(result).resolves.toBe("Recovered.");
     expect(fork).toHaveBeenCalledTimes(2);
+    const retry = child();
+    const next = prepareTranscription("small.gguf", "", new AbortController().signal);
+    retry.emit("spawn");
+    expect(retry.postMessage).toHaveBeenCalledWith(expect.objectContaining({ backend: "cpu" }));
+    retry.emit("exit", 1);
+    await next.settled;
   });
 
   it("does not forward internal errors or retry failed CPU loads", async () => {
     const engine = child();
-    const result = prepareTranscription("base.gguf", "", new AbortController().signal)(audio);
+    const result = prepareTranscription("base.gguf", "", new AbortController().signal).transcribe(audio);
     engine.emit("error", new Error("/path/to/model"));
     await expect(result).rejects.toThrow(/local speech engine/i);
     expect(fork).toHaveBeenCalledOnce();
@@ -93,7 +99,7 @@ describe("local speech worker", () => {
 
   it.each([null, 34, "a".repeat(MAX_CHAT_MESSAGE_CHARS + 1)])("rejects malformed or oversized output without retry", async (value) => {
     const engine = child();
-    const result = prepareTranscription("small.gguf", "", new AbortController().signal)(audio);
+    const result = prepareTranscription("small.gguf", "", new AbortController().signal).transcribe(audio);
     engine.emit("spawn");
     engine.emit("message", value);
     await expect(result).rejects.toThrow("Invalid transcript");
@@ -104,7 +110,7 @@ describe("local speech worker", () => {
   it("terminates cancelled loading, never posts pending audio and ignores a late reply", async () => {
     const engine = child();
     const controller = new AbortController();
-    const result = prepareTranscription("parakeet.gguf", "", controller.signal)(audio);
+    const result = prepareTranscription("parakeet.gguf", "", controller.signal).transcribe(audio);
     controller.abort();
     engine.emit("spawn");
     engine.emit("message", "Late");
@@ -113,11 +119,29 @@ describe("local speech worker", () => {
     expect(fork).toHaveBeenCalledOnce();
   });
 
+  it("preserves completed text and prevents overlapping workers when exit is delayed", async () => {
+    vi.useFakeTimers();
+    const engine = child();
+    engine.kill.mockReturnValue(false);
+    const signal = new AbortController().signal;
+    const result = prepareTranscription("base.gguf", "", signal).transcribe(audio);
+    engine.emit("spawn");
+    engine.emit("message", "Completed.");
+    vi.advanceTimersByTime(3_001);
+    await expect(result).resolves.toBe("Completed.");
+    expect(() => prepareTranscription("base.gguf", "", signal)).toThrow("did not shut down");
+    engine.emit("exit", 0);
+    const next = child();
+    const worker = prepareTranscription("base.gguf", "", signal);
+    next.emit("exit", 1);
+    await worker.settled;
+  });
+
   it("limits recognition independently of recording and bounds unresponsive shutdown", async () => {
     vi.useFakeTimers();
     const engine = child();
     engine.kill.mockReturnValue(false);
-    const recognize = prepareTranscription("base.gguf", "", new AbortController().signal);
+    const { transcribe: recognize } = prepareTranscription("base.gguf", "", new AbortController().signal);
     engine.emit("spawn");
     vi.advanceTimersByTime(299_000);
     const result = recognize(audio);
@@ -127,31 +151,47 @@ describe("local speech worker", () => {
     expect(engine.kill).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(3_001);
     await expect(result).rejects.toThrow("did not shut down");
+    engine.emit("exit", 0);
     expect(vi.getTimerCount()).toBe(0);
   });
 });
 
 describe("audio segmentation", () => {
+  function tone(length: number): Int16Array {
+    const pcm = new Int16Array(length);
+    for (let i = 0; i < length; i++) pcm[i] = i % 64 < 32 ? -128 : 128;
+    return pcm;
+  }
+
+  it("ignores DC offset, preserves short words and avoids tiny final segments", () => {
+    expect([...speechSegments(new Int16Array(rate).fill(200))]).toEqual([]);
+    expect([...speechSegments(tone(rate / 10))]).toHaveLength(1);
+    const clip = tone(28.1 * rate);
+    const segments = [...speechSegments(clip)];
+    expect(segments).toHaveLength(1);
+    expect(segments[0]).toHaveLength(clip.length);
+  });
+
   it("removes silence and isolated impulses, preserving quiet speech with surrounding context", () => {
     const clip = new Int16Array(3 * rate);
     clip[0] = 32_767;
     expect([...speechSegments(clip)]).toHaveLength(0);
     clip[0] = 0;
-    clip.fill(-128, rate, 2 * rate);
+    clip.set(tone(rate), rate);
     const blocks = [...speechSegments(clip)];
     expect(blocks).toHaveLength(1);
     expect(blocks[0]).toHaveLength(1.5 * rate);
-    expect(blocks[0][rate / 2]).toBe(-128 / 32_768);
+    expect(blocks[0][rate / 2]).toBe(clip[rate + rate / 4] / 32_768);
   });
 
   it("splits long speech at a natural pause and never drops continuous speech across the five minute limit", () => {
-    const clip = new Int16Array(2 * 24 * rate).fill(200);
+    const clip = tone(2 * 24 * rate);
     clip.fill(0, 24 * rate, 24.2 * rate);
     const blocks = [...speechSegments(clip)];
     expect(blocks).toHaveLength(2);
     expect(blocks[0].length).toBeGreaterThan(24 * rate);
     expect(blocks[0].length).toBeLessThan(24.2 * rate);
-    const full = [...speechSegments(new Int16Array(DICTATION_MAX_SAMPLES).fill(200))];
+    const full = [...speechSegments(tone(DICTATION_MAX_SAMPLES))];
     expect(full.every((block) => block.length <= 30 * rate)).toBe(true);
     expect(full.reduce((total, block) => total + block.length, 0)).toBe(DICTATION_MAX_SAMPLES);
   });

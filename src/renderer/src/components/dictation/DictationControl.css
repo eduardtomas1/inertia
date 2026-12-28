@@ -33,7 +33,9 @@
   background: var(--surface);
 }
 .dictation-strip progress {
-  width: 34%;
+  flex: 1;
+  min-width: 24px;
+  width: 0;
   height: 6px;
   appearance: none;
 }
@@ -78,6 +80,7 @@
   overflow: hidden;
 }
 .dictation-levels i {
+  height: 22px;
   flex: 0 0 2px;
   border-radius: 2px;
   background: var(--text-muted);

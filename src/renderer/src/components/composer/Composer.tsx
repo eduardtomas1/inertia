@@ -744,7 +744,7 @@ export const Composer = memo(function Composer({
   const queuedEdit = useQueuedMessageEdit({
     conversationId: conversation.id, providers, message, attachments, fileReferences, promptContext,
     previewContextSelected, contextPacketIds, calledAgentId: agentCall.calledAgentId, attachmentFallback,
-    hasPendingQuestionOrApproval, disabled, submitting, sending, conversationUpdatePending, onQueueCommand,
+    hasPendingQuestionOrApproval, disabled, dictating, submitting, sending, conversationUpdatePending, onQueueCommand,
     refs: { attachmentsRef, draftValueRef, isEditingRef: editingQueuedRef, queueOwnedAttachmentIdsRef, releaseAttachmentRef, selectedPreviewUrlRef, textareaRef },
     setMessage, setAttachments, setFileReferences, setPreviewContextSelected, setAttachmentError,
     flushDraftPersistence, markEditorChanged, visiblePreviewContextUrl,
@@ -1046,9 +1046,8 @@ export const Composer = memo(function Composer({
     submit, stopAndKeepFocus, resumeAndKeepFocus,
   });
   const canStashPrompt = Boolean(message.trim()) && attachments.length === 0;
-  const dictationDisabled = disabled || sending || submitting || queuedEdit.saving || conversationUpdatePending;
+  const dictationDisabled = disabled || sending || submitting || queuedEdit.saving;
   const editId = queuedEdit.queueEdit.editingId;
-  useLayoutEffect(() => { dictationRef.current?.checkDraft(messageText); }, [messageText]);
   const dictation = useMemo(() => typeof window.inertia?.dictation === "function" && (
     <Suspense fallback={null}>
       <DictationControl key={conversation.id + ":" + editId} ref={dictationRef}
@@ -1137,10 +1136,8 @@ export const Composer = memo(function Composer({
           textareaRef={textareaRef} message={messageText}
           reservedCharacters={message.length - messageText.length}
           citationChips={citations.renderChips(queuedEdit.isEditing)}
-          onMessageChange={(text) => {
-            dictationRef.current?.editing(text);
-            promptHistoryController.onMessageChange(citations.textChanged(text));
-          }} onNavigatePromptHistory={promptHistoryController.navigate}
+          onMessageChange={(text) => promptHistoryController.onMessageChange(citations.textChanged(text))}
+          onNavigatePromptHistory={promptHistoryController.navigate}
           onDictationKey={(event) => dictationRef.current?.handleKey(event) ?? false}
           onImportAttachments={importAttachments} onSubmit={submit} canQueue={canQueue}
           onQueue={() => void queueCurrentMessage()}
@@ -1209,7 +1206,7 @@ export const Composer = memo(function Composer({
           latestTurn={latestTurn} onUsageDisplayModeChange={onUsageDisplayModeChange}
           primaryAction={visiblePrimaryAction} compactOnReturn={compactOnReturn.action}
           compacting={compactOnReturn.compactingOnReturn} promptCache={compactOnReturn.promptCache}
-          canSendQueuedNow={!disabled && !sending && !shellCompacting && !attachmentImporting
+          canSendQueuedNow={!dictating && !disabled && !sending && !shellCompacting && !attachmentImporting
             && (!running || (!stopping && !submitting && steerCapabilities.canSteer))}
           canSteer={steerCapabilities.canSteer} canInterrupt={steerCapabilities.canInterrupt}
           hasPendingQuestionOrApproval={hasPendingQuestionOrApproval}

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { ipcMain, systemPreferences, type BrowserWindow, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { z } from "zod";
 import { DESKTOP_IPC } from "../shared/desktop-ipc.js";
@@ -10,7 +11,7 @@ import {
   type DictationState,
 } from "../shared/dictation.js";
 import { DictationError, DictationModels } from "./dictation-models.js";
-import { supportsDictation, prepareTranscription } from "./dictation-runner.js";
+import { supportsDictation, prepareTranscription, verifyDictationEngine } from "./dictation-runner.js";
 import { grantDictationMicrophone } from "./preview-session.js";
 
 const model = z.enum(DICTATION_MODELS.map((item) => item.id));
@@ -35,7 +36,8 @@ interface Operation {
   owner: WebContents;
   controller: AbortController;
   download?: DictationState;
-  recording?: { transcribe: ReturnType<typeof prepareTranscription>; revoke: () => void };
+  recording?: { transcribe: ReturnType<typeof prepareTranscription>["transcribe"]; revoke: () => void };
+  done: Promise<void>;
   dispose: () => void;
 }
 
@@ -44,15 +46,24 @@ const cancelled = { type: "cancelled" } as const;
 export class DictationService {
   private active?: Operation;
   private closed = false;
+  private verifiedEngine = false;
 
   constructor(
     private readonly models: DictationModels,
     private readonly prepare = prepareTranscription,
   ) {}
 
-  shutdown(): void {
+  async shutdown(): Promise<void> {
     this.closed = true;
-    this.active?.controller.abort();
+    const active = this.active;
+    active?.controller.abort();
+    await active?.done;
+  }
+
+  private async checkEngine(signal: AbortSignal): Promise<void> {
+    if (this.verifiedEngine) return;
+    await verifyDictationEngine(signal);
+    this.verifiedEngine = true;
   }
 
   private claim(owner: WebContents, operationId: string | null): Operation {
@@ -62,16 +73,19 @@ export class DictationService {
     const navigation = (details: { isMainFrame: boolean; isSameDocument: boolean }): void => {
       if (details.isMainFrame && !details.isSameDocument) abort();
     };
+    let resolve!: () => void;
     const operation: Operation = {
       id: operationId,
       owner,
       controller,
+      done: new Promise<void>((complete) => { resolve = complete; }),
       dispose: () => {
         operation.recording?.revoke();
         owner.removeListener("destroyed", abort);
         owner.removeListener("render-process-gone", abort);
         owner.removeListener("did-start-navigation", navigation);
         if (this.active === operation) this.active = undefined;
+        resolve();
       },
     };
     owner.once("destroyed", abort);
@@ -101,7 +115,7 @@ export class DictationService {
           return cancelled;
         }
         const recording = active.recording;
-        if (!recording) return cancelled;
+        if (!recording || active.controller.signal.aborted) return cancelled;
         operation = active;
         active.recording = undefined;
         recording.revoke();
@@ -112,27 +126,51 @@ export class DictationService {
         if (!text) throw new DictationError("No speech detected. Check your microphone and try again.");
         return { type: "transcript", text };
       }
+      if (this.active?.controller.signal.aborted) {
+        const frame = owner.mainFrame;
+        await this.active.done;
+        if (this.closed || owner.isDestroyed() || owner.mainFrame !== frame) return cancelled;
+      }
       operation = this.claim(owner, "id" in request ? request.id : null);
       const { controller } = operation;
       const { signal } = controller;
       if (request.type === "prepare") {
         const state = await this.models.state();
         if (!state.selected) return { type: "state", state };
+        if (window.isDestroyed() || signal.aborted) return cancelled;
         if (!window.isFocused()) throw new DictationError("Focus this chat to start dictation.");
         const path = await this.models.verifiedPath(state.selected, signal);
         signal.throwIfAborted();
-        if (process.platform === "darwin" && !await systemPreferences.askForMediaAccess("microphone")) {
-          throw new DictationError("Allow microphone access for Inertia in System Settings, then reopen Inertia.");
-        }
+        await this.checkEngine(signal);
         signal.throwIfAborted();
+        if (process.platform === "darwin") {
+          const permission = systemPreferences.askForMediaAccess("microphone");
+          const aborted = new Promise<false>((resolve) => signal.addEventListener("abort", () => resolve(false), { once: true }));
+          if (!await Promise.race([permission, aborted])) {
+            throw new DictationError("Allow microphone access for Inertia in System Settings, then reopen Inertia.");
+          }
+          if (!window.isDestroyed() && !window.isFocused()) await delay(250, undefined, { signal });
+        }
+        if (window.isDestroyed() || signal.aborted) return cancelled;
         if (!window.isFocused()) throw new DictationError("Focus this chat to start dictation.");
-        const transcribe = this.prepare(path, state.language, signal);
         const revoke = grantDictationMicrophone(owner);
+        let worker: ReturnType<typeof this.prepare>;
+        try {
+          worker = this.prepare(path, state.language, signal);
+        } catch (error) {
+          revoke();
+          throw error;
+        }
         const expire = setTimeout(() => controller.abort(), (DICTATION_MAX_SECONDS + 60) * 1_000);
-        const release = operation.dispose;
+        const dispose = operation.dispose;
+        const release = (): void => {
+          revoke();
+          clearTimeout(expire);
+          void worker.settled.then(dispose);
+        };
         signal.addEventListener("abort", release, { once: true });
         operation.recording = {
-          transcribe,
+          transcribe: worker.transcribe,
           revoke: () => {
             clearTimeout(expire);
             signal.removeEventListener("abort", release);
@@ -145,6 +183,8 @@ export class DictationService {
         const download = { model: request.model, received: 0 };
         operation.download = await this.models.state(download);
         signal.throwIfAborted();
+        await this.checkEngine(signal);
+        signal.throwIfAborted();
         await this.models.download(request.model, signal, (received) => { download.received = received; });
       } else if (request.type === "select") {
         await this.models.select(request.model, request.language);
@@ -155,6 +195,7 @@ export class DictationService {
       return { type: "state", state: await this.models.state() };
     } catch (error) {
       if (operation?.controller.signal.aborted) return cancelled;
+      operation?.controller.abort();
       return {
         type: "error",
         message: error instanceof DictationError ? error.message : "Local dictation is unavailable. Check your disk space and permissions.",

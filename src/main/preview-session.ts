@@ -5,7 +5,9 @@ const hardenedSessions = new WeakSet<Session>();
 const microphoneGrants = new WeakMap<WebContents, { url: string; expires: number }>();
 
 export function grantDictationMicrophone(contents: WebContents): () => void {
-  const grant = { url: contents.mainFrame.url, expires: Date.now() + 30_000 };
+  const url = contents.isDestroyed() ? null : contents.mainFrame?.url;
+  if (!url) throw new Error("Chat frame unavailable.");
+  const grant = { url, expires: Date.now() + 30_000 };
   microphoneGrants.set(contents, grant);
   return () => {
     if (microphoneGrants.get(contents) === grant) microphoneGrants.delete(contents);
@@ -16,7 +18,7 @@ function canRecord(contents: WebContents | null, details: { isMainFrame: boolean
   if (!contents || !details.isMainFrame || contents.isDestroyed()) return false;
   const grant = microphoneGrants.get(contents);
   return Boolean(grant && grant.expires >= Date.now()
-    && contents.mainFrame.url === grant.url && details.requestingUrl === grant.url);
+    && contents.mainFrame?.url === grant.url && details.requestingUrl === grant.url);
 }
 
 export function createPreviewPartition(prefix = "inertia-preview"): string {

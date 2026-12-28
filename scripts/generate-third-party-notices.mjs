@@ -110,8 +110,8 @@ function noticeFiles(entry, manifest, license) {
   );
   if (entry.dependencyName.startsWith("@transcribe-cpp/")) {
     const directory = join(entry.path, "licenses");
-    const info = lstatSync(directory);
-    if (!info.isDirectory() || info.isSymbolicLink()) fail("Invalid transcription engine license directory");
+    const info = lstatSync(directory, { throwIfNoEntry: false });
+    if (!info?.isDirectory() || info.isSymbolicLink()) fail("Invalid transcription engine license directory");
     for (const name of readdirSync(directory)) {
       if (/^LICENSE(?:\.|$)/iu.test(name)) names.add(`licenses/${name}`);
     }

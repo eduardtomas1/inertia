@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { constants, type BigIntStats } from "node:fs";
 import { lstat, mkdir, open, realpath, rename, unlink } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { session } from "electron";
 import { FILE_OPEN_NO_FOLLOW } from "../node/platform-file-open-flags.js";
 import {
   DICTATION_MODELS,
@@ -59,20 +60,28 @@ function identity(info: BigIntStats): string {
 }
 
 async function modelResponse(asset: ModelAsset, signal: AbortSignal): Promise<Response> {
-  let url = new URL(`https://huggingface.co/handy-computer/${asset.file}-gguf/resolve/${asset.revision}/${asset.file}-Q8_0.gguf`);
-  for (let hop = 0; hop < 6; hop++) {
-    if (
-      url.protocol !== "https:" || url.port || url.username || url.password
-      || !/^(?:[a-z0-9-]+\.)*(?:huggingface\.co|hf\.co)$/u.test(url.hostname)
-    ) break;
-    const response = await fetch(url, { signal, redirect: "manual", credentials: "omit" });
+  const network = session.fromPartition("inertia-model-downloads", { cache: false });
+  const source = `https://huggingface.co/handy-computer/${asset.file}-gguf/resolve/${asset.revision}/${asset.file}-Q8_0.gguf`;
+  let requests = 0;
+  let blocked = false;
+  network.webRequest.onBeforeRequest(({ url }, respond) => {
+    const target = URL.parse(url);
+    blocked = !target || ++requests > 6 || target.protocol !== "https:" || Boolean(target.port || target.username || target.password)
+      || !/^(?:[a-z0-9-]+\.)*(?:huggingface\.co|hf\.co)$/u.test(target.hostname);
+    respond({ cancel: blocked });
+  });
+  const unavailable = "The model could not be downloaded from Hugging Face. Try again.";
+  try {
+    const response = await network.fetch(source, { signal, credentials: "omit", cache: "no-store" });
     if (response.status === 200 && response.body) return response;
     await response.body?.cancel();
-    const location = response.headers.get("location");
-    if (response.status < 300 || response.status >= 400 || !location) break;
-    url = new URL(location, url);
+    throw new DictationError(unavailable);
+  } catch (error) {
+    if (blocked) throw new DictationError(unavailable);
+    throw error;
+  } finally {
+    network.webRequest.onBeforeRequest(null);
   }
-  throw new DictationError("The model could not be downloaded from Hugging Face. Try again.");
 }
 
 export async function saveModel(
@@ -83,12 +92,13 @@ export async function saveModel(
 ): Promise<void> {
   signal.throwIfAborted();
   const directory = await realpath(dirname(path));
-  const temporary = path + ".part";
+  const target = join(directory, basename(path));
+  const temporary = target + ".part";
   if (await metadata(temporary)) await unlink(temporary);
-  const output = await open(temporary, "wx", 0o600);
+  const output = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | FILE_OPEN_NO_FOLLOW, 0o600);
   const stall = new AbortController();
   const timeout = setTimeout(() => stall.abort(), 45_000);
-  const combined = AbortSignal.any([signal, stall.signal, AbortSignal.timeout(30 * 60_000)]);
+  const combined = AbortSignal.any([signal, stall.signal]);
   let installed = false;
   let opened: BigIntStats | undefined;
   const sameFile = async (): Promise<boolean> => {
@@ -128,9 +138,9 @@ export async function saveModel(
     await pipeline(chunks(), writer, { signal: combined });
     if (received !== asset.bytes || hash.digest("hex") !== asset.sha256) throw new DictationError(invalidModel);
     if (!await sameFile()) throw new DictationError(unsafePath);
-    await metadata(path);
+    await metadata(target);
     combined.throwIfAborted();
-    await rename(temporary, path);
+    await rename(temporary, target);
     installed = true;
   } catch (error) {
     if (signal.aborted || error instanceof DictationError) throw error;
@@ -141,7 +151,7 @@ export async function saveModel(
     throw new DictationError("Download failed. Check your connection and try again.");
   } finally {
     clearTimeout(timeout);
-    await output.close();
+    await output.close().catch(() => undefined);
     if (!installed && await sameFile().catch(() => false)) await unlink(temporary).catch(() => undefined);
   }
 }
@@ -179,11 +189,13 @@ export class DictationModels {
     return { installed, selected, language, downloading };
   }
 
-  async select(model: DictationModelId, language: string): Promise<void> {
+  async select(model: DictationModelId, language: string, signal?: AbortSignal): Promise<void> {
     if ((language && !dictationLanguages(model).includes(language)) || !(await this.state()).installed.includes(model)) {
       throw new DictationError("Choose an installed model and a supported language.");
     }
-    writeSecureAtomicState(join(await this.directory(), "settings"), model + ":" + language, 128);
+    const root = await this.directory();
+    signal?.throwIfAborted();
+    writeSecureAtomicState(join(root, "settings"), model + ":" + language, 128);
   }
 
   async download(model: DictationModelId, signal: AbortSignal, progress: (bytes: number) => void): Promise<void> {
@@ -192,7 +204,9 @@ export class DictationModels {
     await saveModel(path, { ...assets[model], bytes }, signal, progress);
     this.corrupt.delete(model);
     this.verified.delete(model);
-    await this.select(model, "");
+    signal.throwIfAborted();
+    const { language } = await this.state();
+    await this.select(model, dictationLanguages(model).includes(language) ? language : "", signal);
   }
 
   async remove(model: DictationModelId): Promise<void> {
@@ -213,7 +227,7 @@ export class DictationModels {
     try {
       if (identity(await file.stat({ bigint: true })) !== marker) throw new DictationError(invalidModel);
       const hash = createHash("sha256");
-      for await (const chunk of file.createReadStream({ signal, end: bytes, highWaterMark: 512 * 1024 })) {
+      for await (const chunk of file.createReadStream({ signal, end: bytes - 1, highWaterMark: 512 * 1024 })) {
         hash.update(chunk);
       }
       const after = await metadata(path);
@@ -225,7 +239,7 @@ export class DictationModels {
       this.verified.set(model, marker);
       return path;
     } finally {
-      await file.close();
+      await file.close().catch(() => undefined);
     }
   }
 }

@@ -34,13 +34,14 @@ export function DictationDialog({ initialError, onClose, onStart }: {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
-  const downloadId = useRef<string | null>(null);
+  const pending = useRef<DictationRequest | null>(null);
+  const downloadId = pending.current?.type === "download" ? pending.current.id : null;
   const selected = choice ?? state?.selected ?? "base";
   const model = DICTATION_MODELS.find((item) => item.id === selected)!;
   const installed = state?.installed.includes(selected);
   const current = state?.selected === selected;
   const progress = state?.downloading;
-  const downloading = Boolean(progress || downloadId.current);
+  const downloading = Boolean(progress || downloadId);
   const hasState = Boolean(state);
   const active = DICTATION_MODELS.find((item) => item.id === progress?.model) ?? model;
   const shortcut = navigator.platform.includes("Mac") ? "⌘⇧D" : "Ctrl+Shift+D";
@@ -49,47 +50,53 @@ export function DictationDialog({ initialError, onClose, onStart }: {
   useLayoutEffect(() => {
     const restore = captureModalFocus();
     return () => {
-      const id = downloadId.current;
-      if (id) void window.inertia?.dictation({ type: "cancel", id }).catch(() => undefined);
+      const request = pending.current;
+      pending.current = null;
+      if (request?.type === "download") void window.inertia?.dictation({ type: "cancel", id: request.id }).catch(() => undefined);
       restore();
     };
   }, []);
 
   useLayoutEffect(() => {
     focusModalInitially(actionRef.current ?? closeRef.current);
-  }, [busy, confirm, downloading, hasState]);
+  }, [confirm, downloading, hasState]);
 
-  useDictationStatus(!hasState || downloading, setState, setError);
+  useDictationStatus(!busy || downloading, setState, setError, downloading);
   const act = async (request: DictationRequest): Promise<void> => {
-    if (busy) return;
+    if (pending.current) return;
+    pending.current = request;
     setError(null);
     setBusy(true);
     setConfirm(false);
-    if (request.type === "download") downloadId.current = request.id;
     try {
       const reply = await window.inertia!.dictation(request);
+      if (pending.current !== request) return;
       if (reply.type === "state") setState(reply.state);
       else {
         setState((previous) => previous ? { ...previous, downloading: null } : previous);
         if (reply.type === "error") setError(reply.message);
       }
     } catch {
-      setError("Could not update local dictation. Please try again.");
+      if (pending.current === request) setError("Could not update local dictation. Please try again.");
     } finally {
-      downloadId.current = null;
-      setBusy(false);
+      if (pending.current === request) {
+        pending.current = null;
+        setBusy(false);
+      }
     }
   };
 
   const cancel = (): void => {
-    const id = downloadId.current;
-    if (id) void window.inertia!.dictation({ type: "cancel", id }).catch(() => setError("Could not cancel the download."));
+    if (downloadId) void window.inertia!.dictation({ type: "cancel", id: downloadId }).catch(() => setError("Could not cancel the download."));
   };
   const submit = (): void => {
     if (busy) return;
     if (confirm) void act({ type: "remove", model: selected });
     else if (!installed) void act({ type: "download", id: crypto.randomUUID(), model: selected });
-    else if (!current) void act({ type: "select", model: selected, language: "" });
+    else if (!current) {
+      const language = state?.language ?? "";
+      void act({ type: "select", model: selected, language: dictationLanguages(selected).includes(language) ? language : "" });
+    }
     else if (onStart) onStart();
     else onClose();
   };
@@ -113,7 +120,7 @@ export function DictationDialog({ initialError, onClose, onStart }: {
       else onClose();
     }}
     footerStart={<span className="dictation-shortcut"><kbd>{shortcut}</kbd> in the composer</span>}
-    footer={downloadId.current
+    footer={downloadId
       ? <button type="button" ref={actionRef} className="secondary-button" onClick={cancel}>Cancel download</button>
       : <>
         {confirm && <button type="button" ref={actionRef} className="secondary-button" onClick={() => setConfirm(false)}>Keep</button>}
@@ -135,13 +142,13 @@ export function DictationDialog({ initialError, onClose, onStart }: {
     </fieldset>}
     {!state && !error && <p role="status">Checking installed models…</p>}
     {downloading && <div className="dictation-progress">
-      <div role="status"><span>Downloading {active.name}</span><span>{size(progress?.received ?? 0)} / {size(active.bytes)}</span></div>
+      <div><span role="status">Downloading {active.name}</span><span>{size(progress?.received ?? 0)} / {size(active.bytes)}</span></div>
       <progress aria-label="Model download" max={active.bytes} value={progress?.received ?? 0} />
     </div>}
     {installed && !downloading && !confirm && <div className="dictation-options">
       {current && dictationLanguages(selected).length > 0
         ? <label>Language
-          <select value={state?.language} disabled={busy}
+          <select value={state?.language} aria-disabled={busy}
             onChange={(event) => void act({ type: "select", model: selected, language: event.target.value })}>
             <option value="">Auto-detect</option>
             {languages.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}

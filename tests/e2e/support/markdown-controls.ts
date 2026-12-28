@@ -82,7 +82,7 @@ async function collectTimelineRevealDiagnostics(input: {
       scrollHeight: element.scrollHeight,
       clientHeight: element.clientHeight,
     })),
-    minimapMarkers: await minimap.getByRole("button").count(),
+    minimapMarkers: await minimap.locator(".timeline-minimap-strip").count(),
   };
 }
 

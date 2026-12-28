@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { utilityProcess, type UtilityProcess } from "electron";
+import { DICTATION_MAX_SECONDS, DICTATION_SAMPLE_RATE } from "../shared/dictation.js";
 import { MAX_CHAT_MESSAGE_CHARS } from "../shared/diff-review.js";
 import { DictationError } from "./dictation-models.js";
 
@@ -10,6 +11,17 @@ export type DictationWork =
 export const supportsDictation = (platform = process.platform, arch = process.arch): boolean =>
   (platform === "win32" && arch === "x64")
   || ((platform === "darwin" || platform === "linux") && (arch === "x64" || arch === "arm64"));
+
+const shutdownFailure = "The speech engine did not shut down. Restart Inertia to try again.";
+let pendingExit: UtilityProcess | undefined;
+let acceleratorFailed = false;
+
+function engineFailure(error: unknown): DictationError {
+  if (error instanceof DictationError) return error;
+  return new DictationError(process.platform === "win32"
+    ? "The local speech engine could not start. Check the Microsoft Visual C++ x64 runtime (14.40 or later) and try again."
+    : "The local speech engine stopped. Try again with Whisper Base.");
+}
 
 function spawnWorker(): UtilityProcess {
   const env: NodeJS.ProcessEnv = {};
@@ -27,6 +39,7 @@ function startDictationWorker(
   work: DictationWork,
   signal: AbortSignal,
 ): { result: Promise<string>; send: (samples: Int16Array) => void } {
+  if (pendingExit) throw new DictationError(shutdownFailure);
   let send = (_samples: Int16Array): void => undefined;
   const resultPromise = new Promise<string>((resolve, reject) => {
     signal.throwIfAborted();
@@ -53,7 +66,8 @@ function startDictationWorker(
       stopping = true;
       failure = error;
       killDeadline = setTimeout(() => {
-        failure = new DictationError("The speech engine did not shut down. Restart Inertia to try again.");
+        pendingExit = child;
+        if (result === undefined) failure = new DictationError(shutdownFailure);
         finish();
       }, 3_000);
       child.kill();
@@ -62,12 +76,12 @@ function startDictationWorker(
     const expire = (): void => {
       stop(new DictationError("Local transcription timed out. Try a shorter recording or Whisper Base."));
     };
-    let timer = setTimeout(expire, work.type === "probe" ? 30_000 : 370_000);
+    let timer = setTimeout(expire, work.type === "probe" ? 30_000 : (DICTATION_MAX_SECONDS + 70) * 1_000);
     send = (samples) => {
       if (stopping || submitted) return;
       submitted = true;
       clearTimeout(timer);
-      timer = setTimeout(expire, 180_000);
+      timer = setTimeout(expire, Math.max(180_000, 2_000 * samples.length / DICTATION_SAMPLE_RATE));
       if (!spawned) {
         audio = samples;
         return;
@@ -106,42 +120,50 @@ function startDictationWorker(
       if (spawned) stop(new Error("Local engine unavailable."));
       else finish();
     });
-    child.once("exit", finish);
+    child.once("exit", () => {
+      if (pendingExit === child) pendingExit = undefined;
+      finish();
+    });
   });
   return { result: resultPromise, send };
 }
 
-export async function verifyDictationEngine(): Promise<void> {
-  if (supportsDictation() && await startDictationWorker({ type: "probe" }, new AbortController().signal).result !== "ready") {
-    throw new Error("Local dictation engine failed verification.");
+export async function verifyDictationEngine(signal = new AbortController().signal): Promise<void> {
+  if (!supportsDictation()) return;
+  try {
+    if (await startDictationWorker({ type: "probe" }, signal).result !== "ready") {
+      throw new DictationError("Local dictation engine failed verification.");
+    }
+  } catch (error) {
+    throw engineFailure(error);
   }
 }
 
-export function prepareTranscription(
-  path: string,
-  language: string,
-  signal: AbortSignal,
-): (samples: Int16Array) => Promise<string> {
+export function prepareTranscription(path: string, language: string, signal: AbortSignal) {
   const work = { type: "transcribe", path, language } as const;
-  const backend = path.endsWith("base.gguf") ? "cpu" : "auto";
-  const worker = startDictationWorker({ ...work, backend }, signal);
-  void worker.result.catch(() => undefined);
-  return async (samples) => {
-    try {
+  const backend = path.endsWith("base.gguf") || acceleratorFailed ? "cpu" : "auto";
+  let worker = startDictationWorker({ ...work, backend }, signal);
+  let audio: Int16Array | undefined;
+  const result = worker.result.catch((error: unknown) => {
+    if (backend === "cpu" || signal.aborted || error instanceof DictationError) throw error;
+    acceleratorFailed = true;
+    worker = startDictationWorker({ ...work, backend: "cpu" }, signal);
+    if (audio) worker.send(audio);
+    return worker.result;
+  });
+  const settled: Promise<void> = result.then(() => undefined, () => undefined);
+  return {
+    settled,
+    async transcribe(samples: Int16Array): Promise<string> {
+      audio = samples;
       worker.send(samples);
       try {
-        return await worker.result;
+        return await result;
       } catch (error) {
-        if (backend === "cpu" || signal.aborted || error instanceof DictationError) throw error;
-        const fallback = startDictationWorker({ ...work, backend: "cpu" }, signal);
-        fallback.send(samples);
-        return await fallback.result;
+        throw engineFailure(error);
+      } finally {
+        audio = undefined;
       }
-    } catch (error) {
-      if (signal.aborted || error instanceof DictationError) throw error;
-      throw new DictationError(process.platform === "win32"
-        ? "The local speech engine could not start. Check the Microsoft Visual C++ x64 runtime (14.40 or later) and try again."
-        : "The local speech engine stopped. Try again with Whisper Base.");
-    }
+    },
   };
 }

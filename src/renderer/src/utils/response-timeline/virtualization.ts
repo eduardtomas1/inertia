@@ -1,4 +1,5 @@
 import { assistantCitationsToPlainText } from "@shared/assistant-citations";
+import { redactCredentialUrls, removeTrailingSecretFragment, SECRET_PATTERNS } from "@shared/private-connect/credential-redaction";
 import type {
   AgentActivity,
   AgentInputRequest,
@@ -803,39 +804,66 @@ export interface TimelineMinimapMarker {
 }
 
 function minimapText(value: string): string {
-  return value.slice(0, 1024)
-    .replace(/!?\[([^\]\n]*)\]\([^\n)]*\)/gu, "$1")
+  let text = assistantCitationsToPlainText(value.slice(0, 1024))
+    .replace(/!?\[([^\]\n]*)\]\([^\n)]*(?:\)|$)/gu, "$1")
     .replace(/^\s*(?:#{1,6}|>|[-*+])\s+/gmu, "")
     .replace(/\*\*|~~|`+/gu, "")
     .replace(/\s+/gu, " ").trim();
+  text = redactCredentialUrls(text);
+  for (const pattern of SECRET_PATTERNS) text = text.replace(pattern, "[redacted]");
+  return value.length > 1024 ? removeTrailingSecretFragment(text) : text;
 }
 
 export function buildTimelineMinimapMarkers(timeline: ResponseTimelineItem[]): TimelineMinimapMarker[] {
   const markers: TimelineMinimapMarker[] = [];
   timeline.forEach((item, timelineIndex) => {
     if (item.kind !== "turn") return;
-    const { turn } = item;
+    const { id, index, userMessage, watcherWake, terminalAssistantMessage } = item.turn;
+    let label: string | undefined;
+    let summary: string | null | undefined;
     markers.push({
       timelineIndex,
-      id: turn.id,
-      number: turn.index,
+      id,
+      number: index,
       get label() {
-        const request = turn.watcherWake
-          ? watcherCheckTitle(turn.watcherWake)
-          : turn.userMessage.delegatedCompletion
+        if (label !== undefined) return label;
+        const request = watcherWake
+          ? minimapText(watcherCheckTitle(watcherWake))
+          : userMessage.delegatedCompletion
             ? DELEGATED_RESULTS_REQUEST_LABEL
-            : turn.userMessage.duoComparison
+            : userMessage.duoComparison
               ? DUO_COMPARISON_REQUEST_LABEL
-              : minimapText(assistantCitationsToPlainText(turn.userMessage.content));
-        return request.length > 120 ? `${request.slice(0, 119)}…` : request || `Turn ${turn.index}`;
+              : minimapText(userMessage.content);
+        label = request.length > 120 ? `${request.slice(0, 119)}…` : request || `Turn ${index}`;
+        return label;
       },
       get summary() {
-        return minimapText(turn.terminalAssistantMessage?.content ?? "") || null;
+        if (summary === undefined) summary = minimapText(terminalAssistantMessage?.content ?? "").slice(0, 240) || null;
+        return summary;
       },
     });
   });
   return markers;
 }
+
+export function createTimelineMinimapSelector() {
+  let previous: ResponseTimelineItem[] = [];
+  let markers: TimelineMinimapMarker[] = [];
+  return (timeline: ResponseTimelineItem[]): TimelineMinimapMarker[] => {
+    const unchanged = timeline.length === previous.length && timeline.every((item, index) => {
+      const before = previous[index];
+      if (before === item) return true;
+      if (item.kind !== "turn") return before.kind !== "turn";
+      return before.kind === "turn" && before.turn.id === item.turn.id && before.turn.index === item.turn.index
+        && before.turn.userMessage === item.turn.userMessage && before.turn.watcherWake === item.turn.watcherWake
+        && before.turn.terminalAssistantMessage === item.turn.terminalAssistantMessage;
+    });
+    if (!unchanged) markers = buildTimelineMinimapMarkers(timeline);
+    previous = timeline;
+    return markers;
+  };
+}
+
 interface TimelineKeyboardIntent {
   index: number;
   target: "turn" | "request" | "final" | "artifact";

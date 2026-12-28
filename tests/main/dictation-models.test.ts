@@ -12,17 +12,26 @@ const asset = {
   file: "whisper-base", revision: "a".repeat(40),
   bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
 };
-const fetchModel = vi.fn<typeof fetch>();
+const network = vi.hoisted(() => ({ fetch: vi.fn<typeof fetch>(), webRequest: { onBeforeRequest: vi.fn() } }));
+vi.mock("electron", () => ({ session: { fromPartition: () => network } }));
+const fetchModel = network.fetch;
 const progress = vi.fn();
+
+function blocked(url: string): boolean {
+  const respond = vi.fn();
+  network.webRequest.onBeforeRequest.mock.lastCall![0]({ url }, respond);
+  return respond.mock.calls[0][0].cancel;
+}
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "inertia-dictation-model-"));
-  vi.stubGlobal("fetch", fetchModel.mockReset());
+  fetchModel.mockReset();
+  network.webRequest.onBeforeRequest.mockReset();
   progress.mockReset();
 });
 
 afterEach(async () => {
-  vi.unstubAllGlobals();
+  vi.useRealTimers();
   await rm(root, { recursive: true, force: true });
 });
 
@@ -32,20 +41,24 @@ function save(signal = new AbortController().signal) {
 
 describe("speech model installation", () => {
   it("streams a pinned revision through trusted HTTPS redirects with no credentials and publishes after verification", async () => {
-    fetchModel.mockResolvedValueOnce(Response.redirect("https://cas-bridge.xethub.hf.co/file"))
-      .mockResolvedValueOnce(new Response(new ReadableStream({
+    fetchModel.mockImplementationOnce(async (url) => {
+      expect(blocked(String(url))).toBe(false);
+      expect(blocked("https://cas-bridge.xethub.hf.co/file")).toBe(false);
+      return new Response(new ReadableStream({
         start(controller) {
           controller.enqueue(bytes.subarray(0, 3));
           controller.enqueue(bytes.subarray(3));
           controller.close();
         },
-      }), { headers: { "content-length": String(bytes.length) } }));
+      }), { headers: { "content-length": String(bytes.length) } });
+    });
     await writeFile(join(root, "base.gguf.part"), "interrupted");
     await save();
     expect(fetchModel.mock.calls[0][0].toString()).toBe(
       "https://huggingface.co/handy-computer/whisper-base-gguf/resolve/" + asset.revision + "/whisper-base-Q8_0.gguf",
     );
-    for (const [, options] of fetchModel.mock.calls) expect(options).toMatchObject({ credentials: "omit", redirect: "manual" });
+    expect(fetchModel.mock.calls[0][1]).toMatchObject({ credentials: "omit", cache: "no-store" });
+    expect(network.webRequest.onBeforeRequest).toHaveBeenLastCalledWith(null);
     expect(progress.mock.calls).toEqual([[3], [bytes.length]]);
     expect(await readdir(root)).toEqual(["base.gguf"]);
     expect(await readFile(join(root, "base.gguf"))).toEqual(bytes);
@@ -68,12 +81,26 @@ describe("speech model installation", () => {
 
   it.each(["https://hf.co.example.com/file", "http://hf.co/file", "https://user@hf.co/file", "https://hf.co:8080/file", "https://127.0.0.1/"])(
     "refuses redirects outside the model source %s", async (location) => {
-      fetchModel.mockResolvedValueOnce(Response.redirect(location));
+      fetchModel.mockImplementationOnce(async () => {
+        if (blocked(location)) throw new Error("blocked");
+        return new Response(bytes);
+      });
       await expect(save()).rejects.toThrow("Hugging Face");
       expect(fetchModel).toHaveBeenCalledOnce();
       expect(await readdir(root)).toEqual([]);
     },
   );
+
+  it("stops an approved host redirect loop and clears its request filter", async () => {
+    fetchModel.mockImplementationOnce(async () => {
+      for (let hop = 0; hop < 7; hop++) {
+        if (blocked("https://hf.co/" + hop)) throw new Error("blocked");
+      }
+      return new Response(bytes);
+    });
+    await expect(save()).rejects.toThrow("Hugging Face");
+    expect(network.webRequest.onBeforeRequest).toHaveBeenLastCalledWith(null);
+  });
 
   it("cancels a partial transfer, cleans up and allows an immediate retry", async () => {
     const controller = new AbortController();
@@ -108,6 +135,22 @@ describe("speech model installation", () => {
     expect(await readFile(temporary, "utf8")).toBe("unrelated");
     expect(await readFile(join(root, "moved"))).toEqual(bytes);
     expect(await readdir(root)).not.toContain("base.gguf");
+  });
+
+  it("times out a stalled transfer after 45 seconds without external cancellation", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const cancel = vi.fn();
+    const started = new Promise<void>((resolve) => { progress.mockImplementationOnce(() => resolve()); });
+    fetchModel.mockResolvedValueOnce(new Response(new ReadableStream({
+      start(stream) { stream.enqueue(bytes.subarray(0, 3)); },
+      cancel,
+    })));
+    const timedOut = expect(save()).rejects.toThrow("timed out");
+    await started;
+    await vi.advanceTimersByTimeAsync(45_001);
+    await timedOut;
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(await readdir(root)).toEqual([]);
   });
 
   it("aborts stalled reads and leaves no partial file", async () => {

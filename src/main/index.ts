@@ -748,12 +748,12 @@ function createPrivilegedCleanupOwners(): RetryablePrivilegedCleanup {
 
 function runPrivilegedCleanup(): Promise<boolean> {
   mainWindowCreation.beginShutdown();
-  dictationService?.shutdown();
   if (privilegedCleanup) return privilegedCleanup;
+  const stoppingDictation = dictationService?.shutdown();
   privilegedCleanupOwners ??= createPrivilegedCleanupOwners();
   const owners = privilegedCleanupOwners;
   const cleanup = cleanupWithSnapshots(snapshotService, async () => {
-    await detachedChatClose.closeDetachedChatsForShutdown(detachedChatMain);
+    await Promise.all([stoppingDictation, detachedChatClose.closeDetachedChatsForShutdown(detachedChatMain)]);
     previewBroker.close();
     runtimeDiagnostics?.record("app.stop");
     const confirmed = await owners.cleanup();
@@ -902,14 +902,15 @@ async function bootstrap(safetyAssets: ReturnType<typeof resolveDesktopRuntimePr
   } = packageSmoke;
   let packageSmokeScheduled = false;
   const finishPackageSmoke = (snapshot: RuntimeSupervisorSnapshot): void => {
-    void Promise.all([snapshotService!.verifyBindings(), verifyDictationEngine()]).then(() => writeFile(
+    const ready = snapshotService!.verifyBindings().then(() => Date.now());
+    void Promise.all([ready, verifyDictationEngine()]).then(([timestampMs]) => writeFile(
       packageSmokeFilePath!,
       JSON.stringify({
         mainPid: process.pid,
         runtimePid: snapshot.pid,
         generation: snapshot.generation,
         websocketUrl: snapshot.websocketUrl,
-        timestampMs: Date.now(),
+        timestampMs,
         ownerToken: packageSmokeOwnerToken,
         appImageFileDescriptorIdentity: packageSmoke.appImageFileDescriptorIdentity,
       }),
@@ -925,7 +926,7 @@ async function bootstrap(safetyAssets: ReturnType<typeof resolveDesktopRuntimePr
           image: packageSmokeImageResult,
         }),
       ]);
-    }).catch(() => undefined).finally(() => app.quit());
+    }).catch(() => console.error("Packaged runtime or native binding verification failed.")).finally(() => app.quit());
   };
   const liveDarwinRecovery = new RuntimeLiveDarwinRecoveryCoordinator({
     dataDirectory,

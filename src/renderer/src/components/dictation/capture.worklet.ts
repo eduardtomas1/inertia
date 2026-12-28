@@ -1,3 +1,5 @@
+export {};
+
 declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }

@@ -18,14 +18,13 @@ import {
 import { foldedCommentaryIds, resolveMessageSearchDestination, useMessageSearchFocus } from "./useMessageSearchFocus";
 import { useTimelineEstimateLayout } from "./useTimelineEstimateLayout";
 import { useViewportSyncedVirtualizer } from "./useViewportSyncedVirtualizer";
-import { subagentEstimateSignature } from "../../utils/response-timeline/virtualization";
+import { createTimelineMinimapSelector, subagentEstimateSignature } from "../../utils/response-timeline/virtualization";
 import type { SubagentTrace } from "@shared/contracts";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import { isTranscriptReaderNavigationKey } from "../../utils/transcriptNavigation";
 import { applyTerminalTurnProjections } from "../../utils/terminalTurnProjection";
 import {
   buildResponseTimeline,
-  buildTimelineMinimapMarkers,
   estimateTimelineItemRenderWeight,
   estimateTimelineRowSize,
   resolveTimelineKeyboardIntent,
@@ -940,12 +939,24 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
   }, [props.scrollElementRef, props.timelineElementRef]);
 
   const virtualItems = virtualized ? virtualizer.getVirtualItems() : [];
-  const markers = useMemo(() => buildTimelineMinimapMarkers(timeline), [timeline]);
+  const selectMarkers = useMemo(() => createTimelineMinimapSelector(), []);
+  const markers = useMemo(() => selectMarkers(timeline), [selectMarkers, timeline]);
   const cancelTimelineItemFocus = useRef<(() => void) | null>(null);
   useLayoutEffect(() => () => {
     cancelTimelineItemFocus.current?.();
     cancelTimelineItemFocus.current = null;
   }, [props.conversationId]);
+
+  const scrollToRequest = useCallback((index: number): void => {
+    const item = timelineRef.current[index];
+    if (item?.kind !== "turn") return;
+    cancelTimelineItemFocus.current?.();
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    if (virtualized) virtualizer.scrollToIndex(index, { align: "start", behavior });
+    else findTurnElement(props.timelineElementRef?.current, item.turn.id)?.scrollIntoView({
+      block: "start", inline: "nearest", behavior,
+    });
+  }, [props.timelineElementRef, virtualized, virtualizer]);
 
   const focusTimelineItem = useCallback((
     index: number,
@@ -1059,11 +1070,11 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
       {shouldShowTimelineMinimap(markers.length) && (
         <TimelineMinimap
           key={props.conversationId}
-          visibleStart={virtualized ? virtualizer.range?.startIndex : undefined}
-          visibleEnd={virtualized ? virtualizer.range?.endIndex : undefined}
+          visibleStart={virtualized ? virtualizer.range?.startIndex ?? 0 : undefined}
+          visibleEnd={virtualized ? virtualizer.range?.endIndex ?? 0 : undefined}
           markers={markers}
           onNavigationIntent={beginReaderTimelineNavigation}
-          onNavigate={focusTimelineItem}
+          onNavigate={scrollToRequest}
         />
       )}
       {virtualized

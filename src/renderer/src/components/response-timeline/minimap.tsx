@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
+  memo,
   useLayoutEffect,
   useRef,
   useState,
@@ -8,6 +9,7 @@ import {
   type MouseEvent,
 } from "react";
 import type { TimelineMinimapMarker } from "../../utils/response-timeline/virtualization";
+import { TooltipButton } from "../TooltipButton";
 
 export function minimapGeometry(gutter: number, viewportHeight: number, count: number) {
   const available = Math.max(0, Math.floor(gutter));
@@ -34,44 +36,73 @@ function markerAt(markers: TimelineMinimapMarker[], row: number): number {
 
 function useIndexLayout(count: number, virtualized: boolean) {
   const anchor = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState({ offset: 0, gutter: 0, height: 0 });
-  const [range, setRange] = useState({ start: 0, end: 0, atEnd: false });
+  const [layout, setLayout] = useState({ offset: 0, top: 0, gutter: 0, height: 0 });
+  const [range, setRange] = useState({ start: 0, end: 0, request: -1, atEnd: false });
   useLayoutEffect(() => {
-    const root = anchor.current?.parentElement;
+    const origin = anchor.current;
+    const root = origin?.parentElement;
     const scroll = root?.closest<HTMLElement>(".message-scroll");
-    if (!root || !scroll) return;
+    if (!root || !scroll || !origin) return;
     let frame = 0;
+    let height = 0;
+    let width = 0;
+    let rootWidth = 0;
+    const atBottom = (): boolean => scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 1;
     const readRange = (): void => {
       frame = 0;
-      const atEnd = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 40;
+      const atEnd = atBottom();
       let start = 0;
       let end = 0;
-      if (!virtualized) {
-        const viewport = scroll.getBoundingClientRect();
-        const rows = root.querySelectorAll<HTMLElement>(":scope > .response-static-item");
-        for (const [index, row] of rows.entries()) {
-          const rect = row.getBoundingClientRect();
-          if (rect.top >= viewport.bottom) break;
-          if (rect.bottom <= viewport.top) start = index + 1;
-          end = index;
+      let request = -1;
+      const viewport = scroll.getBoundingClientRect();
+      const rows = root.querySelectorAll<HTMLElement>(virtualized
+        ? ":scope > .response-virtual-window > .response-virtual-item"
+        : ":scope > .response-static-item");
+      for (const [index, row] of rows.entries()) {
+        const rect = row.getBoundingClientRect();
+        if (rect.top >= viewport.bottom) break;
+        if (rect.bottom <= viewport.top) {
+          start = index + 1;
+          continue;
+        }
+        end = index;
+        if (request >= 0) continue;
+        const prompt = row.querySelector<HTMLElement>('[data-turn-jump-target="request"]')?.getBoundingClientRect();
+        if (prompt && prompt.bottom > viewport.top + 25 && prompt.top < viewport.bottom) {
+          request = virtualized ? Number(row.dataset.index) : index;
+          if (virtualized) break;
         }
       }
-      setRange((old) => old.start === start && old.end === end && old.atEnd === atEnd
-        ? old : { start, end, atEnd });
+      end = Math.max(start, end);
+      setRange((old) => old.start === start && old.end === end && old.request === request && old.atEnd === atEnd
+        ? old : { start, end, request, atEnd });
+    };
+    const schedule = (): void => {
+      if (!frame) frame = requestAnimationFrame(readRange);
     };
     const measure = (): void => {
-      const left = scroll.getBoundingClientRect().left;
+      if (width === scroll.clientWidth && rootWidth === root.clientWidth && height === scroll.clientHeight && width > 0) {
+        if (!virtualized) schedule();
+        else {
+          const atEnd = atBottom();
+          setRange((old) => old.atEnd === atEnd ? old : { ...old, atEnd });
+        }
+        return;
+      }
+      width = scroll.clientWidth;
+      rootWidth = root.clientWidth;
+      height = scroll.clientHeight;
+      const { left, top } = scroll.getBoundingClientRect();
       const offset = left - root.getBoundingClientRect().left;
-      const row = root.querySelector<HTMLElement>(".response-turn");
-      const gutter = row ? row.getBoundingClientRect().left - left : -offset;
-      const height = scroll.clientHeight;
-      setLayout((old) => old.offset === offset && old.gutter === gutter && old.height === height
-        ? old : { offset, gutter, height });
+      const center = top + height / 2 - origin.getBoundingClientRect().top;
+      const turn = root.querySelector<HTMLElement>(".response-turn")?.getBoundingClientRect();
+      setLayout((old) => {
+        const gutter = turn ? turn.left - left : old.gutter || -offset;
+        return old.offset === offset && old.top === center && old.gutter === gutter && old.height === height
+          ? old : { offset, top: center, gutter, height };
+      });
       schedule();
     };
-    function schedule(): void {
-      if (!frame) frame = requestAnimationFrame(readRange);
-    }
     const observer = new ResizeObserver(measure);
     observer.observe(scroll);
     observer.observe(root);
@@ -82,35 +113,38 @@ function useIndexLayout(count: number, virtualized: boolean) {
       scroll.removeEventListener("scroll", schedule);
       cancelAnimationFrame(frame);
     };
-  }, [count, virtualized]);
-  return { anchor, range, offset: layout.offset, ...minimapGeometry(layout.gutter, layout.height, count) };
+  }, [virtualized]);
+  return { anchor, range, offset: layout.offset, top: layout.top, ...minimapGeometry(layout.gutter, layout.height, count) };
 }
 
-export function TimelineMinimap({
+export const TimelineMinimap = memo(function TimelineMinimap({
   visibleStart, visibleEnd, markers, onNavigationIntent, onNavigate,
 }: {
   visibleStart?: number;
   visibleEnd?: number;
   markers: TimelineMinimapMarker[];
   onNavigationIntent?: () => void;
-  onNavigate: (index: number, target: "request") => void;
+  onNavigate: (index: number) => void;
 }): JSX.Element {
   const [active, setActive] = useState<number | null>(null);
+  const [focused, setFocused] = useState(false);
+  const dragging = useRef(false);
   const count = markers.length;
-  const { anchor, range, offset, left, width, height, persistent, strips } = useIndexLayout(count, visibleStart !== undefined);
+  const { anchor, range, offset, top, left, width, height, persistent, strips } = useIndexLayout(count, visibleStart !== undefined);
   const first = markerAt(markers, visibleStart ?? range.start);
   const last = markerAt(markers, visibleEnd ?? range.end);
+  const current = range.request < 0 ? first : Math.min(last, Math.max(first, markerAt(markers, range.request)));
   const selected = active === null ? null : markers[active] ?? null;
   const strip = (index: number): number => Math.round(index * (strips - 1) / (count - 1));
   const highlighted = selected ? strip(active!) : -1;
   const firstLit = strip(first);
   const lastLit = strip(last);
-  const go = (index: number): void => {
+  const go = (index: number, keepPreview = false): void => {
     const marker = markers[index];
     if (!marker) return;
-    setActive(null);
+    setActive(keepPreview ? index : null);
     onNavigationIntent?.();
-    onNavigate(marker.timelineIndex, "request");
+    onNavigate(marker.timelineIndex);
   };
   const pointer = (event: MouseEvent<HTMLButtonElement>): number => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -119,7 +153,7 @@ export function TimelineMinimap({
   };
   const navigate = (event: KeyboardEvent<HTMLButtonElement>): void => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const base = active ?? first;
+    const base = active ?? current;
     switch (event.key) {
       case "Home": setActive(0); break;
       case "End": setActive(count - 1); break;
@@ -134,32 +168,38 @@ export function TimelineMinimap({
     event.preventDefault();
     event.stopPropagation();
   };
-  const current = selected ?? markers[first];
+  const target = selected ?? markers[current];
+  const label = `Go to turn ${target.number}: ${target.label}`;
   return <div ref={anchor} className="timeline-minimap-anchor">
     <nav className="timeline-minimap" aria-label="Conversation minimap" data-persistent={persistent}
-      style={{ left: offset + left, width, height }}>
-      {width >= 14 && <button className="timeline-step previous" aria-label="Previous turn" type="button"
-        disabled={first === 0} onClick={() => go(first - 1)}><ChevronUp size={16} /></button>}
+      style={{ left: offset + left, top, width, height }}>
+      {width >= 14 && <TooltipButton className="timeline-step previous" aria-label="Previous turn" tooltip="Previous turn"
+        onMouseDown={(event) => event.preventDefault()} disabled={current === 0}
+        onClick={() => go(current - 1)}><ChevronUp size={16} /></TooltipButton>}
       <button type="button" className="timeline-minimap-track"
-        aria-label={`Go to turn ${current.number}: ${current.label}`}
-        onFocus={() => setActive((value) => value ?? first)}
-        onBlur={() => setActive(null)}
+        aria-label={label}
+        onFocus={() => { setFocused(true); setActive((value) => value ?? current); }}
+        onBlur={() => { setFocused(false); setActive(null); }}
         onKeyDownCapture={navigate}
-        onMouseDown={(event) => event.preventDefault()}
-        onMouseMove={(event) => { if (!event.buttons) setActive(pointer(event)); }}
-        onMouseLeave={() => setActive(null)}
-        onClick={(event) => go(event.detail ? pointer(event) : active ?? first)}
+        onMouseDown={(event) => { event.preventDefault(); dragging.current = event.button === 0; }}
+        onMouseUp={() => { dragging.current = false; }}
+        onMouseMove={(event) => { if (!event.buttons || dragging.current) setActive(pointer(event)); }}
+        onMouseLeave={() => { dragging.current = false; setActive(null); }}
+        onClick={(event) => go(event.detail ? pointer(event) : active ?? current, event.detail > 0)}
       />
+      <span className="visually-hidden" aria-live="polite">{focused && selected ? label : ""}</span>
       {Array.from({ length: strips }, (_, index) => {
         const distance = highlighted < 0 ? Infinity : Math.abs(index - highlighted);
-        const scale = distance === 0 ? 1 : distance === 1 ? 2 / 3 : distance === 2 ? 10 / 24 : 1 / 3;
+        const pixels = distance === 0 ? 24 : distance === 1 ? 16 : distance === 2 ? 10 : 8;
+        const scale = Math.min(1, pixels / Math.min(width || 24, 24));
         return <span aria-hidden="true" key={index} className="timeline-minimap-strip"
           data-in-view={index >= firstLit && index <= lastLit}
           data-emphasized={distance === 0 || undefined}
           style={{ top: `${100 * index / (strips - 1)}%`, transform: `translateY(-50%) scaleX(${scale})` }} />;
       })}
-      {width >= 14 && <button className="timeline-step next" aria-label="Next turn" type="button"
-        disabled={range.atEnd || first >= count - 1} onClick={() => go(first + 1)}><ChevronDown size={16} /></button>}
+      {width >= 14 && <TooltipButton className="timeline-step next" aria-label="Next turn" tooltip="Next turn"
+        onMouseDown={(event) => event.preventDefault()} disabled={range.atEnd || current >= count - 1}
+        onClick={() => go(current + 1)}><ChevronDown size={16} /></TooltipButton>}
       {selected && <span className="timeline-minimap-preview" aria-hidden="true" data-turn={selected.number}
         style={{ top: `${100 * active! / (count - 1)}%` }}>
         <strong dir="auto">{selected.label}</strong>
@@ -167,4 +207,4 @@ export function TimelineMinimap({
       </span>}
     </nav>
   </div>;
-}
+});

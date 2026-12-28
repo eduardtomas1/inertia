@@ -32,6 +32,7 @@ import {
   type ResponseTurn,
 } from "../../src/renderer/src/utils/responseTimeline";
 import {
+  createTimelineMinimapSelector,
   estimateCompletedTurnSpacing,
   groupSubagentsByTurn,
   readerScrollReachesLatest,
@@ -385,6 +386,23 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     expect(estimateTimelineItemRenderWeight(checkItem)).toBeLessThan(estimateTimelineItemRenderWeight(plain));
     expect(buildTimelineMinimapMarkers([checkItem])[0]?.label)
       .toBe("Check 4 · 9 events");
+  });
+
+  it("retains the index through stream updates and redacts bounded previews", () => {
+    const item = buildItem({
+      id: "index", request: "Check password=sensitive and [docs](https://example.com/" + "a".repeat(1200) + ")",
+      answer: "See https://dev:hidden@example.org and ghp_1234567890 " + "x".repeat(1000),
+    });
+    if (item.kind !== "turn") throw new Error("Missing turn");
+    const select = createTimelineMinimapSelector();
+    const first = select([item]);
+    expect(first[0].label).toBe("Check [redacted] and docs");
+    expect(first[0].summary).not.toMatch(/hidden|ghp_|1234567890/u);
+    expect(first[0].summary).toHaveLength(240);
+    expect(select([{ ...item, turn: { ...item.turn, toolCallCount: 9 } }])).toBe(first);
+    const next = select([{ ...item, turn: { ...item.turn, terminalAssistantMessage: null } }]);
+    expect(next).not.toBe(first);
+    expect(next[0].summary).toBeNull();
   });
 
   it("sizes a flagged Duo judge brief as its compact card, not as the long prompt", () => {

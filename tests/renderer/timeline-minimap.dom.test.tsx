@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { minimapGeometry, TimelineMinimap } from "../../src/renderer/src/components/response-timeline/minimap";
 
@@ -50,9 +50,10 @@ describe("conversation index", () => {
     expect(document.querySelectorAll(".timeline-minimap-preview")).toHaveLength(1);
     fireEvent.click(track, { detail: 1, clientY: 86 });
     expect(intent).toHaveBeenCalledBefore(jump);
-    expect(jump).toHaveBeenCalledWith(600, "request");
-    expect(preview()).toBeNull();
-    fireEvent.mouseMove(track, { clientY: 120 });
+    expect(jump).toHaveBeenCalledWith(600);
+    expect(preview()).toHaveAttribute("data-turn", "301");
+    fireEvent.mouseDown(track, { button: 0 });
+    fireEvent.mouseMove(track, { buttons: 1, clientY: 120 });
     expect(preview()).toHaveAttribute("data-turn", "600");
     fireEvent.mouseLeave(track);
     fireEvent.mouseMove(track, { buttons: 1, clientY: 56 });
@@ -73,7 +74,7 @@ describe("conversation index", () => {
     expect(track).toHaveFocus();
     expect(document.querySelectorAll('[data-in-view="true"]').length).toBeGreaterThan(1);
     fireEvent.click(track);
-    expect(jump).toHaveBeenCalledWith(2, "request");
+    expect(jump).toHaveBeenCalledWith(2);
     fireEvent.keyDown(track, { key: "End" });
     fireEvent.keyDown(track, { key: "ArrowDown" });
     expect(track).toHaveAccessibleName("Go to turn 600: Request 599");
@@ -81,6 +82,30 @@ describe("conversation index", () => {
     expect(document.querySelector(".timeline-minimap-preview")).toBeNull();
     expect(track).toHaveAccessibleName("Go to turn 26: Request 25");
     expect(jump).toHaveBeenCalledOnce();
+  });
+
+  it("lights a partial reply but steps from the first visible request in a short chat", async () => {
+    const jump = vi.fn();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("message-scroll")) return new DOMRect(0, 0, 840, 620);
+      if (this.dataset.prompt) return new DOMRect(120, Number(this.dataset.prompt), 720, 48);
+      if (this.dataset.row) return new DOMRect(120, Number(this.dataset.row), 720, 600);
+      return new DOMRect(120, 0, 720, 620);
+    });
+    render(<div className="message-scroll">
+      <div className="response-timeline">
+        <TimelineMinimap markers={markers.slice(0, 2).map((mark, timelineIndex) => ({ ...mark, timelineIndex }))}
+          onNavigate={jump} />
+        {[-450, 150].map((top) => <div key={top} data-row={top} className="response-static-item">
+          <div className="response-turn"><div data-turn-jump-target="request" data-prompt={top} /></div>
+        </div>)}
+      </div>
+    </div>);
+    await waitFor(() => expect(document.querySelectorAll('[data-in-view="true"]')).toHaveLength(2));
+    expect(screen.getByRole("button", { name: /Go to turn 2/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
+    expect(jump).toHaveBeenCalledWith(0);
+    expect(screen.getByRole("button", { name: "Next turn" })).toBeDisabled();
   });
 
   it("steps from the first visible turn and disables the controls at the boundaries", () => {
@@ -98,10 +123,10 @@ describe("conversation index", () => {
     const next = screen.getByRole("button", { name: "Next turn" });
     expect(previous).toBeDisabled();
     fireEvent.click(next);
-    expect(jump).toHaveBeenLastCalledWith(2, "request");
+    expect(jump).toHaveBeenLastCalledWith(2);
     view.rerender(pane(16));
     fireEvent.click(previous);
-    expect(jump).toHaveBeenLastCalledWith(14, "request");
+    expect(jump).toHaveBeenLastCalledWith(14);
     view.rerender(pane(1198));
     expect(next).toBeDisabled();
   });

@@ -2,7 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DictationBridge, DictationReply, DictationState } from "../../src/shared/dictation";
 import { MAX_CHAT_MESSAGE_CHARS } from "../../src/shared/diff-review";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { Composer } from "../../src/renderer/src/components/composer/Composer";
+import { composeComposerCitations } from "../../src/renderer/src/utils/composerCitations";
+import type { QueueCommandRunner } from "../../src/renderer/src/components/composer/runtimeQueueClient";
 import { DictationSettings } from "../../src/renderer/src/components/dictation/DictationSettings";
 import { insertTranscript } from "../../src/renderer/src/components/dictation/insertTranscript";
 import { startRecorder } from "../../src/renderer/src/components/dictation/recorder";
@@ -49,14 +52,19 @@ afterEach(() => {
 
 describe("composer dictation", () => {
   it("installs the default model inline on first click and waits for another click before recording", async () => {
-    const { dictation } = await fixture();
+    const { dictation, rerender, props } = await fixture();
     const download = deferred<DictationReply>();
     const missing: DictationState = { selected: null, installed: [], language: "", downloading: null };
     dictation.mockResolvedValueOnce({ type: "state", state: missing })
       .mockReturnValueOnce(download.promise)
-      .mockResolvedValueOnce({ type: "state", state: { ...missing, downloading: { model: "base", received: 42_481_440 } } });
+      .mockResolvedValueOnce({ type: "state", state: { ...missing, downloading: { model: "base", received: 42_481_440 } } })
+      .mockResolvedValueOnce({ type: "state", state: { ...missing, downloading: { model: "base", received: 63_722_160 } } });
     fireEvent.click(button("Start dictation"));
-    await screen.findByText(/Downloading Whisper Base · 50%/);
+    await screen.findByText("50%");
+    expect(screen.getByRole("status").textContent).toBe("Downloading Whisper Base");
+    rerender(<Composer {...props} conversation={conversation("two")} />);
+    await screen.findByText("75%");
+    expect(dictation).not.toHaveBeenCalledWith({ type: "cancel", id: expect.any(String) });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(startRecorder).not.toHaveBeenCalled();
     expect(dictation).toHaveBeenCalledWith({ type: "download", id: expect.any(String), model: "base" });
@@ -117,6 +125,104 @@ describe("composer dictation", () => {
     await speak("Next.");
     expect(input().value).toBe("My edits stay. Next.");
     await waitFor(() => expect([input().selectionStart, input().selectionEnd]).toEqual([3, 8]));
+  });
+
+  it("keeps a quote attached when adding speech and sending the reviewed draft", async () => {
+    const { speak, onSend } = await fixture();
+    const quote = {
+      version: 1 as const, conversationId: "one", messageId: "message", text: "Verify offline",
+      start: 0, end: 14, prefix: "", suffix: "",
+    };
+    const value = composeComposerCitations([quote], "Please");
+    fireEvent.change(input(), { target: { value } });
+    expect(input().value).toBe("Please");
+    input().setSelectionRange(6, 6);
+    await begin();
+    fireEvent.click(button("Finish"));
+    await speak("check this.");
+    expect(input().value).toBe("Please check this.");
+    fireEvent.keyDown(input(), { key: "Enter" });
+    await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+    expect(vi.mocked(onSend).mock.calls.at(-1)).toContain(composeComposerCitations([quote], "Please check this."));
+  });
+
+  it("keeps recording and accepts the transcript during a pending chat setting change", async () => {
+    const { speak, rerender, props } = await fixture();
+    const update = deferred<void>();
+    const current = conversation("one");
+    current.modelSelection = providerNativeModelSelection({ providerId: "codex", modelId: "agent" });
+    current.model = "agent";
+    const fast = {
+      ...routedProvider,
+      models: [{ ...routedProvider.models[0], fastMode: {
+        providerValue: "priority", label: "Fast", description: "Faster responses", isDefault: false,
+      } }],
+    };
+    rerender(<Composer {...props} conversation={current} providers={[fast]} onUpdateConversation={() => update.promise} />);
+    await begin();
+    fireEvent.click(button(/Choose response speed/));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Fast/ }));
+    await waitFor(() => expect(input()).toBeDisabled());
+    fireEvent.click(button("Finish"));
+    await speak("Kept while updating.");
+    await act(async () => update.resolve());
+    expect(input()).toBeEnabled();
+    expect(input().value).toBe("Kept while updating.");
+  });
+
+  it("appends speech when prompt history replaced the draft during recording", async () => {
+    const { speak, props, rerender } = await fixture();
+    rerender(<Composer {...props} promptHistory={[{ id: "last", content: "From history" }]} />);
+    await begin();
+    fireEvent.keyDown(input(), { key: "ArrowUp" });
+    await waitFor(() => expect(input().value).toBe("From history"));
+    fireEvent.click(button("Finish"));
+    await speak("with new instructions.");
+    expect(input().value).toBe("From history with new instructions.");
+  });
+
+  it.each(["Finish", "Stop and transcribe"])("returns focus from %s before transcription so Escape can discard", async (label) => {
+    const { speak } = await fixture();
+    await begin();
+    const finish = button(label);
+    finish.focus();
+    fireEvent.click(finish);
+    await screen.findByText("Transcribing on this device…");
+    expect(document.activeElement).toBe(input());
+    fireEvent.keyDown(input(), { key: "Escape" });
+    await speak("Discarded");
+    expect(input().value).toBe("");
+  });
+
+  it("keeps a queued edit separate and locks its actions until the transcript is ready", async () => {
+    const { props, rerender, speak } = await fixture();
+    const current = conversation("80808080-8080-4080-8080-808080808084");
+    const run = vi.fn<QueueCommandRunner>(async () => ({
+      kind: "message.queue", conversationId: current.id, receipt: null,
+      entries: [{
+        id: "81818181-8181-4181-8181-818181818181", conversationId: current.id, content: "Queued",
+        attachments: [], state: "waiting", createdAt: "2026-11-26T00:00:00.000Z",
+        editRevision: 1, error: null, turnId: null, userMessageId: null,
+      }],
+    }));
+    rerender(<Composer {...props} conversation={current} onQueueCommand={run} />);
+    fireEvent.change(input(), { target: { value: "Separate draft" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit queued message" }, { timeout: 5_000 }));
+    fireEvent.change(input(), { target: { value: "Updated" } });
+    input().setSelectionRange(7, 7);
+    await begin();
+    expect(button("Save")).toBeDisabled();
+    expect(button("Cancel")).toBeDisabled();
+    fireEvent.click(button("Save"));
+    fireEvent.click(button("Finish"));
+    expect(button("Save")).toBeDisabled();
+    expect(run.mock.calls.some(([cmd]) => cmd.type === "message.queue.edit")).toBe(false);
+    await speak("by voice");
+    expect(input().value).toBe("Updated by voice");
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(input().value).toBe("Separate draft"));
+    expect(run.mock.calls.find(([cmd]) => cmd.type === "message.queue.edit")?.[0].payload)
+      .toMatchObject({ content: "Updated by voice", expectedRevision: 1 });
   });
 
   it("keeps IME composition intact, including a result arriving before compositionend", async () => {
@@ -200,6 +306,24 @@ describe("composer dictation", () => {
 });
 
 describe("model management", () => {
+  it("accepts only one install at a time and cancels the original request on close", async () => {
+    const state: DictationState = { installed: [], selected: null, language: "", downloading: null };
+    const pending = deferred<DictationReply>();
+    const dictation = vi.fn<DictationBridge>(async (request) =>
+      request.type === "download" ? pending.promise : { type: "state", state });
+    vi.stubGlobal("inertia", { dictation });
+    const view = render(<DictationSettings />);
+    fireEvent.click(button("Manage speech models"));
+    const install = await screen.findByRole("button", { name: "Download 85 MB" });
+    act(() => { install.click(); install.click(); });
+    const requests = dictation.mock.calls.map(([request]) => request).filter((request) => request.type === "download");
+    expect(requests).toHaveLength(1);
+    expect(button("Cancel download")).toBeEnabled();
+    view.unmount();
+    expect(dictation).toHaveBeenCalledWith({ type: "cancel", id: requests[0].id });
+    await act(async () => pending.resolve({ type: "cancelled" }));
+  });
+
   it("changes language, selects another installed model and confirms before removal", async () => {
     const state: DictationState = { installed: ["base", "parakeet"], selected: "base", language: "", downloading: null };
     const dictation = vi.fn<DictationBridge>(async (request) => {
@@ -211,8 +335,10 @@ describe("model management", () => {
     render(<DictationSettings />);
     fireEvent.click(button("Manage speech models"));
     const language = await screen.findByRole("combobox", { name: "Language" });
+    language.focus();
     fireEvent.change(language, { target: { value: "es" } });
     await waitFor(() => expect((language as HTMLSelectElement).value).toBe("es"));
+    expect(document.activeElement).toBe(language);
     fireEvent.click(screen.getByRole("radio", { name: /Parakeet/ }));
     fireEvent.click(button("Use model"));
     await screen.findByText("Language detected automatically");
@@ -234,6 +360,9 @@ describe("transcript spacing", () => {
     ["hello!", 5, "world", "hello world!"],
     ["hola\n", 5, "mundo", "hola\nmundo"],
     ["日本", 1, "語", "日語本"],
+    ["你好。", 3, "世界", "你好。世界"],
+    ["你好", 2, "，世界", "你好，世界"],
+    ["スーパー", 4, "マーケット", "スーパーマーケット"],
     ["🤝 here", 2, "done", "🤝 done here"],
     ["untouched", 0, "  ", "untouched"],
   ] as const)("inserts into %s at %i", (value, point, text, expected) => {

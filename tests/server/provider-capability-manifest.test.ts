@@ -131,14 +131,12 @@ describe("provider capability manifests", () => {
     expect(manifest("codex-app-server").bundledSdkVersion).toBeNull();
     expect(manifest("claude-agent-sdk").bundledSdkVersion)
       .toBe(packageJson.dependencies["@anthropic-ai/claude-agent-sdk"]);
-    expect(manifest("cursor-acp").bundledSdkVersion)
-      .toBe(packageJson.dependencies["@agentclientprotocol/sdk"]);
-    expect(manifest("kimi-acp").bundledSdkVersion)
-      .toBe(packageJson.dependencies["@agentclientprotocol/sdk"]);
-    expect(manifest("antigravity-acp").bundledSdkVersion)
-      .toBe(packageJson.dependencies["@agentclientprotocol/sdk"]);
-    expect(manifest("grok-acp").bundledSdkVersion)
-      .toBe(packageJson.dependencies["@agentclientprotocol/sdk"]);
+    const acpVersion = packageJson.dependencies["@agentclientprotocol/sdk"];
+    for (const id of ["cursor-acp", "kimi-acp", "antigravity-acp", "grok-acp"] as const) {
+      const value = manifest(id);
+      expect(value.bundledSdkVersion).toBe(acpVersion);
+      expect(value.protocolRevision).toBe(`acp-v1/sdk-${acpVersion}/${value.providerId}`);
+    }
     expect(manifest("opencode-sdk").bundledSdkVersion)
       .toBe(packageJson.dependencies["@opencode-ai/sdk"]);
   });

@@ -212,14 +212,14 @@ describe("pending requests while their controls load", () => {
     expect(item()).not.toHaveAttribute("aria-busy");
     expect(item()).toHaveAttribute("data-status-form", "pill");
     expect(item().querySelector(".status-detail")).toHaveTextContent("The controls did not load.");
-    expect(spoken().map((line) => line.textContent)).toEqual(["Approval needed. The controls did not load."]);
+    await waitFor(() => expect(spoken().map((line) => line.textContent)).toEqual(["Approval needed. The controls did not load."]));
     expect(retry).toHaveAttribute("data-emphasis", "primary");
 
     loader.requests = controls;
     fireEvent.click(retry);
     expect(await screen.findByRole("button", { name: "Approve once" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(spoken().map((line) => line.textContent)).toEqual(["Approval needed: npm test"]);
+    await waitFor(() => expect(spoken().map((line) => line.textContent)).toEqual(["Approval needed: npm test"]));
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
   });

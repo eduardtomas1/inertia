@@ -1,6 +1,6 @@
 // @inertia-test-suite portable
 import { createServer, type ServerResponse } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenCode2Client } from "../../src/server/provider/opencode2-client";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -63,6 +63,98 @@ describe("OpenCode 2 bounded HTTP protocol", () => {
     await expect.poll(() => events.length).toBe(1);
     expect(events).toEqual([{ type: "session.text.delta", data: { text: "a\u2028b🙂" } }]);
     await stream.close(); expect(requests).toBe(1);
+  });
+
+  it("rejects a timed-out body even when its partial JSON parses and fetch no longer handles abort", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(new TextEncoder().encode('{"id":"partial"}')); },
+      cancel,
+    });
+    const client = new OpenCode2Client("http://127.0.0.1:1234", password, {
+      timeoutMs: 20,
+      fetch: async () => new Response(body, { headers: { "content-type": "application/json" } }),
+    });
+    await expect(client.request("GET", "/api/info")).rejects.toThrow("OpenCode 2 request failed.");
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(body.locked).toBe(false);
+  });
+
+  it.each(["silence", "abort", "close"])("releases a stalled reader on %s after fetch hands off the stream", async (reason) => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ cancel });
+    const controller = new AbortController();
+    const client = new OpenCode2Client("http://127.0.0.1:1234", password, {
+      signal: controller.signal,
+      eventSilenceMs: reason === "silence" ? 20 : undefined,
+      fetch: async () => new Response(body, { headers: { "content-type": "text/event-stream" } }),
+    });
+    const stream = await client.events(() => {});
+    if (reason === "abort") controller.abort();
+    if (reason === "close") await expect(stream.close()).resolves.toBeUndefined();
+    else await expect(stream.done).rejects.toThrow("OpenCode 2 event stream failed.");
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(body.locked).toBe(false);
+  });
+
+  it("measures silence from the most recent event stream heartbeat", async () => {
+    vi.useFakeTimers();
+    try {
+      let source!: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({ start(controller) { source = controller; } });
+      const client = new OpenCode2Client("http://127.0.0.1:1234", password, {
+        eventSilenceMs: 50,
+        fetch: async () => new Response(body, { headers: { "content-type": "text/event-stream" } }),
+      });
+      const stream = await client.events(() => {});
+      await vi.advanceTimersByTimeAsync(30);
+      source.enqueue(new TextEncoder().encode(": heartbeat\n\n"));
+      await vi.advanceTimersByTimeAsync(49);
+      expect(body.locked).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(stream.done).rejects.toThrow("OpenCode 2 event stream failed.");
+      expect(body.locked).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(["events", "no content"])("rejects %s if cancellation wins the response handoff", async (kind) => {
+    const controller = new AbortController();
+    const cancel = vi.fn();
+    const client = new OpenCode2Client("http://127.0.0.1:1234", password, {
+      signal: controller.signal,
+      fetch: async () => {
+        controller.abort();
+        return kind === "events"
+          ? new Response(new ReadableStream<Uint8Array>({ cancel }), { headers: { "content-type": "text/event-stream" } })
+          : new Response(null, { status: 204 });
+      },
+    });
+    const result = kind === "events" ? client.events(() => {}) : client.request("DELETE", "/api/session");
+    await expect(result).rejects.toThrow("OpenCode 2 request failed.");
+    if (kind === "events") expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("reports a bounded error if a subscription body is already locked", async () => {
+    const response = new Response("", { headers: { "content-type": "text/event-stream" } });
+    const reader = response.body!.getReader();
+    const client = new OpenCode2Client("http://127.0.0.1:1234", password, { fetch: async () => response });
+    try { await expect(client.events(() => {})).rejects.toThrow("OpenCode 2 request failed."); }
+    finally { reader.releaseLock(); }
+  });
+
+  it("stops dispatching events from the current chunk when the consumer aborts", async () => {
+    const controller = new AbortController();
+    const onEvent = vi.fn(() => controller.abort());
+    const client = new OpenCode2Client("http://127.0.0.1:1234", password, {
+      signal: controller.signal,
+      fetch: async () => new Response('data: {"type":"first"}\n\ndata: {"type":"second"}\n\n', {
+        headers: { "content-type": "text/event-stream" },
+      }),
+    });
+    const stream = await client.events(onEvent);
+    await expect(stream.done).rejects.toThrow("OpenCode 2 event stream failed.");
+    expect(onEvent).toHaveBeenCalledOnce();
+    expect(onEvent).toHaveBeenCalledWith({ type: "first" });
   });
 
   it("fails a disconnected, malformed, oversized or silent stream without reconnecting", async () => {

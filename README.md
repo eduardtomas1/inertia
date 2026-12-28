@@ -129,7 +129,7 @@ Every release ships `SHA256SUMS.txt`; compare the checksum before opening a pack
 
 ## Run from source
 
-Use Node.js **22.13 or newer in the Node 22 line**.
+Building from source requires **Node.js 22.22.2 or newer in the Node 22 line**.
 
 ```sh
 npm ci

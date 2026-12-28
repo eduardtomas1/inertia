@@ -1,6 +1,6 @@
 import type WebSocket from "ws";
 
-import type { AgentTurn, ChatMessage, ServerEvent } from "../../../shared/contracts";
+import type { ChatMessage, ServerEvent } from "../../../shared/contracts";
 import { supportsActiveParentFollowUp } from "../../../shared/follow-up-steer";
 import { clipCodeUnits } from "../../../shared/code-units";
 import {
@@ -9,7 +9,6 @@ import {
   type QueueItemProjection,
 } from "../../../shared/orchestration-queue";
 import type { MessageQueueResult, QueuedMessage } from "../../../shared/queued-messages";
-import { isAgentTurnTerminalStatus } from "../../../shared/turn-lifecycle";
 import { watcherAgentLabel } from "../../../shared/watcher-agent-label";
 import {
   MAX_WATCHER_NOTE_CHARS,
@@ -32,6 +31,7 @@ import {
 import type { TurnController } from "../turns/turn-controller";
 import { neutralizeUntrustedAgentText } from "../untrusted-agent-text";
 import { watcherNoteDelivery, watcherSteerContent } from "./watcher-note-instruction";
+import { WATCHER_NOTE_SUPERSEDED, watcherCanAutoDeliver, watcherNoteStaleReason, watcherTargetStopped } from "./watcher-note-state";
 
 export const WATCHER_DELIVERY_DETAIL = Object.freeze({
   turnEnded: "the turn ended before the note arrived",
@@ -40,7 +40,7 @@ export const WATCHER_DELIVERY_DETAIL = Object.freeze({
   dispatchedLater: "after the turn ended",
   steeredFromQueue: "into the running turn",
   removed: WATCHER_NOTE_REMOVED_REASON,
-  superseded: "a newer note from this watcher replaced it",
+  superseded: WATCHER_NOTE_SUPERSEDED,
   stale: "the finding was no longer current",
 });
 
@@ -100,55 +100,6 @@ function watcherLabel(
 export function watcherNoteText(finding: string): string {
   const normalized = watcherNormalizeLineBreaks(finding).trim();
   return clipCodeUnits(neutralizeUntrustedAgentText(normalized), MAX_WATCHER_NOTE_CHARS).trimEnd();
-}
-
-export function watcherCanAutoDeliver(link: WatcherLinkRecord | null): link is WatcherLinkRecord {
-  return link !== null && link.delivery !== "manual" && link.status !== "detached"
-    && (link.status !== "paused" || link.pauseReason === "wake-budget");
-}
-
-function watcherTargetStopped(store: RuntimeStore, turn: AgentTurn | null): boolean {
-  if (!turn || isAgentTurnTerminalStatus(turn.status)) return !releasesQueue(turn);
-  return turn.runState?.state === "cancelling" || store.orchestration.runControl.interruptRequested(turn.conversationId);
-}
-
-function watcherNoteStaleReason(
-  store: RuntimeStore,
-  conversationId: string,
-  attribution: WatcherNoteAttribution,
-  requestedAt: string,
-  unreadMessageId: string | null = null,
-): string | null {
-  const link = store.watcherLinks.get(attribution.linkId);
-  if (!link || link.status === "detached" || link.watchedConversationId !== conversationId) {
-    return "the watcher is no longer watching this chat";
-  }
-  if (attribution.automatic && !watcherCanAutoDeliver(link)) return "the watcher stopped automatic delivery";
-  const wake = store.watcherLinks.getWake(attribution.wakeId);
-  if (!wake || wake.linkId !== attribution.linkId) {
-    return "the finding no longer exists";
-  }
-  if (wake.delivery?.state === "dismissed") {
-    return "the finding was dismissed";
-  }
-  if (wake.delivery?.state === "sent" && (!unreadMessageId || wake.deliveredMessageId !== unreadMessageId)) {
-    return "the finding was already sent";
-  }
-  if (attribution.automatic && wake.resolvedBySequence !== null) {
-    return `the watcher resolved this finding in check ${wake.resolvedBySequence}`;
-  }
-  if (wake.watchedTurnId !== null && store.orchestration.history.rolledBack(wake.watchedTurnId)) {
-    return "the reviewed turn was rolled back";
-  }
-  if (attribution.automatic && wake.watchedTurnId !== null) {
-    const turn = store.watcherLinks.digest.turn(conversationId, wake.watchedTurnId);
-    if (watcherTargetStopped(store, turn)) return "the reviewed turn stopped";
-    if (!unreadMessageId && attribution.delivery === "steer" && turn?.status !== "running") return "the reviewed turn is no longer running";
-  }
-  if (attribution.delivery === "queue" && store.watcherLinks.hasNewerDelivery(link.id, wake.sequence, requestedAt)) {
-    return WATCHER_DELIVERY_DETAIL.superseded;
-  }
-  return null;
 }
 
 function queuedWatcherNote(store: RuntimeStore, item: QueueItemProjection): WatcherNoteAttribution | undefined {

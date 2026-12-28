@@ -1146,6 +1146,35 @@ describe("watcher wake runner", () => {
     }
   });
 
+  it.each(["idle", "queued"])("checks delivery again after preparing a new turn (%s)", async (path) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const pause = vi.fn(async () => { await f.command("watcher.pause", { linkId: link.id }); });
+      f.interaction.verifyProviderInstallation = pause;
+      if (path === "queued") {
+        await wakeOnce(f, link.id);
+        await f.finishTurn(link.watcherConversationId, "Check the empty line case.");
+        expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+      }
+      await f.finishTurn(f.watched.id, "Done.");
+      if (path === "idle") {
+        await f.advance(WATCHER_SETTLE_DELAY_MS + 1);
+        await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+        await f.finishTurn(link.watcherConversationId, "Check the empty line case.");
+      }
+      await vi.waitFor(() => expect(pause).toHaveBeenCalledOnce());
+      await f.flush();
+      expect(f.store.conversationDetail(f.watched.id)!.messages.some((message) => message.watcherNote)).toBe(false);
+      expect(f.provider.inputs.filter(({ conversationId }) => conversationId === f.watched.id)).toHaveLength(1);
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe("failed");
+    } finally {
+      await f.close();
+    }
+  });
+
   it("preserves a manually queued note ahead of later automatic feedback", async () => {
     const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
     try {

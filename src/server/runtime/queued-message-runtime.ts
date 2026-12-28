@@ -13,7 +13,7 @@ import { QueuedMessageLimitError, queuedRouteIdentity, releasesQueue } from "../
 import { publicRuntimeError, RuntimeRequestError } from "../runtime-errors";
 import { hasIncompleteWorktreeSetup } from "../workspace-path-authority";
 import { defineRuntimeCommandHandler } from "./commands/command-router";
-import { sendMessageCommand } from "./commands/message-send-command";
+import { QUEUE_ATTRIBUTION_STALE_CODE, sendMessageCommand } from "./commands/message-send-command";
 import { createTurnInteractionCommandHandler, type TurnInteractionCommandDependencies } from "./commands/turn-interaction-commands";
 import type { QueuedMessagePersistence } from "./commands/turn-interaction-types";
 import { commandRejection } from "./commands/command-rejection";
@@ -474,6 +474,9 @@ export function createQueuedMessageRuntime(
         releaseClaimItem,
         blockItem,
       });
+      if (error instanceof RuntimeRequestError && error.code === QUEUE_ATTRIBUTION_STALE_CODE) {
+        undelivered(fresh, error.message);
+      }
     } finally {
       changed(conversationId);
     }

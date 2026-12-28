@@ -211,8 +211,10 @@ for (const mode of ["full", "supervised"] as const) {
       },
     });
     const fixtures: ElectronApplication[] = [];
+    let cursor: { x: number; y: number } | undefined;
     try {
       const { page } = app;
+      cursor = await app.electronApp.evaluate(({ screen }) => screen.dipToScreenPoint(screen.getCursorScreenPoint()));
       await app.resizeWindow(1352, 840);
       const notes = await desktopApp(app.testDirectory, "Notes");
       fixtures.push(notes.app);
@@ -268,8 +270,15 @@ for (const mode of ["full", "supervised"] as const) {
       }
       await expect.poll(() => panel.isClosed()).toBe(true);
     } finally {
-      for (const fixture of fixtures.reverse()) await fixture.close();
-      await app.close();
+      try {
+        if (cursor) {
+          const { inputSim } = await import("@crowecawcaw/xa11y");
+          await inputSim().moveTo([cursor.x, cursor.y]);
+        }
+      } finally {
+        for (const fixture of fixtures.reverse()) await fixture.close();
+        await app.close();
+      }
     }
   });
 }

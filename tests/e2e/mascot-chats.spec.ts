@@ -152,8 +152,10 @@ test("mascot follows three provider chats by priority, lists the others and spea
     await expect(title).toHaveText(TITLES.B);
     await expect(mascot).toHaveAttribute("data-phase", "waiting-for-approval");
     await expect(activity).toHaveAttribute("src", "./mascot/sprout/approval-loop.webp");
+    await configure({ character: "inky" });
+    await expect(activity).toHaveAttribute("src", "./mascot/inky/approval-loop.webp");
     await overlay.emulateMedia({ reducedMotion: "reduce" });
-    await expect(activity).toHaveAttribute("src", "./mascot/sprout/approval.webp");
+    await expect(activity).toHaveAttribute("src", "./mascot/inky/approval.webp");
     await overlay.emulateMedia({ reducedMotion: "no-preference" });
     await expect(message).toHaveText("Run rm -rf node_modules/.vite && npm ci? — Clear the Vite cache and reinstall dependencies, because the failure only appears with a stale optimized dependency bundle.");
     await gate("A-4");

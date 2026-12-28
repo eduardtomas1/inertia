@@ -27,14 +27,15 @@ clips = {
     "lift": (13, 1),
     "pickup": (48, 1),
 }
-variants = ["Orbit", "Sprout", "Ember"]
+variants = [group for group in scene.collection.children if group.name != "Studio"]
 for variant in variants:
-    for name in variants:
-        group = bpy.data.collections[name]
-        group.hide_render = group.hide_viewport = name != variant
+    if not variant.name.isascii() or not variant.name.isalpha():
+        raise ValueError(f"Invalid character collection: {variant.name}")
+    for group in variants:
+        group.hide_render = group.hide_viewport = group != variant
     for clip, (count, stride) in clips.items():
         start = scene.timeline_markers[clip].frame
-        folder = args.output.resolve() / variant.lower() / clip
+        folder = args.output.resolve() / variant.name.lower() / clip
         folder.mkdir(parents=True, exist_ok=True)
         for index in range(count):
             scene.frame_set(start + index * stride)

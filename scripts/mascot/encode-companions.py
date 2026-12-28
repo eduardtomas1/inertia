@@ -10,6 +10,8 @@ size = 192
 
 def frame(path):
     with Image.open(path) as image:
+        if image.mode != "RGBA" or image.width != image.height:
+            raise ValueError(f"Expected a square RGBA pose in {path}")
         bounds = image.getbbox()
         if not bounds:
             raise ValueError(f"Empty pose in {path}")
@@ -19,7 +21,7 @@ def frame(path):
         return image.resize((size, size), Image.Resampling.BICUBIC)
 
 
-for name in ["orbit", "sprout", "ember"]:
+for name in ["orbit", "sprout", "ember", "pip", "button", "inky", "wisp", "byte", "comet"]:
     folder = source / name
     target = assets / name
     target.mkdir(parents=True, exist_ok=True)

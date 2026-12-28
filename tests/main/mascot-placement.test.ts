@@ -6,7 +6,7 @@ import {
   mascotBounds, mascotDisplay, mascotPosition, readMascotWindowState, rememberMascotPosition, supportsMascotPlacement, writeMascotWindowState,
 } from "../../src/main/mascot-placement";
 import { mascotChatChoices } from "../../src/shared/mascot-choices";
-import { emptyMascotStatus, parseMascotChats, parseMascotPreferences, parseMascotStatus, type MascotStatus } from "../../src/shared/mascot";
+import { emptyMascotStatus, MASCOT_CHARACTERS, parseMascotChats, parseMascotPreferences, parseMascotStatus, type MascotStatus } from "../../src/shared/mascot";
 import { parseRuntimeWorkerCommand, parseRuntimeWorkerEvent } from "../../src/node/runtime-process-protocol";
 
 const primary = { workArea: { x: 0, y: 24, width: 1440, height: 876 } };
@@ -87,13 +87,15 @@ describe("mascot placement and contracts", () => {
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 
-  it("round trips a character and status view without accepting extra fields or paths", () => {
+  it("round trips every character and status view without accepting extra fields or paths", () => {
     const directory = mkdtempSync(join(tmpdir(), "mascot-character-"));
     try {
       const path = join(directory, "state.json");
-      const preferences = { enabled: true, motion: false, character: "ember", statusOnly: true } as const;
-      writeMascotWindowState(path, { preferences, positions: [] });
-      expect(readMascotWindowState(path).preferences).toEqual(preferences);
+      const preferences = { enabled: true, motion: false, statusOnly: true };
+      for (const character of MASCOT_CHARACTERS) {
+        writeMascotWindowState(path, { preferences: { ...preferences, character }, positions: [] });
+        expect(readMascotWindowState(path).preferences).toEqual({ ...preferences, character });
+      }
       for (const change of [
         { character: "../file" }, { character: "toString" }, { character: null }, { character: undefined },
         { character: ["orbit"] }, { statusOnly: 1 }, { statusOnly: null }, { extra: false },

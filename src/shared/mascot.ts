@@ -37,7 +37,9 @@ interface MascotSteps {
 }
 export const MASCOT_CHAT_LIMIT = 8;
 export const MASCOT_ROW_LIMIT = 5;
-export const MASCOT_CHARACTERS = ["classic", "orbit", "sprout", "ember", "custom"] as const;
+export const MASCOT_CHARACTERS = [
+  "classic", "orbit", "sprout", "ember", "pip", "button", "inky", "wisp", "byte", "comet", "custom",
+] as const;
 export type MascotCharacter = (typeof MASCOT_CHARACTERS)[number];
 export interface MascotPreferences {
   enabled: boolean;

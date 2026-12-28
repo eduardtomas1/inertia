@@ -228,7 +228,9 @@ Press ⌘K (Ctrl+K elsewhere) to find commands, projects, chats and saved messag
 
 ## Optional desktop mascot
 
-In **Settings → Notifications → Desktop mascot**, choose **Classic**, **Orbit**, **Sprout** or **Ember**, then turn on **Show mascot**. Use **Preview** to compare poses without changing the live status. Orbit, Sprout and Ember hold up a question mark for input, a shield for approval, a warning triangle when work fails or stops unexpectedly, and a check mark when it finishes. You can switch back to an imported character with **Custom**.
+In **Settings → Notifications → Desktop mascot**, choose a character and turn on **Show mascot**. **Classic** is the default. The nine 3D characters are **Orbit**, **Sprout**, **Ember**, **Pip**, **Button**, **Inky**, **Wisp**, **Byte** and **Comet**. Select **Custom** to return to an imported character.
+
+Use **Preview** to compare poses without changing the live status. The 3D characters show a question mark for input, a shield for approval, a warning triangle when work fails or stops unexpectedly, and a check mark when it finishes.
 
 The bubble shows the chat that needs you most and up to five other active or unread chats. Click the bubble or a row to open that chat. Choose **Auto** to pin a chat, then **Pinned → Most urgent chat** to return to automatic selection.
 

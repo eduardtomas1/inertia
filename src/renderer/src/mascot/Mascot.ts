@@ -15,6 +15,7 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
   const main = select("main");
   const image = select<HTMLImageElement>("img");
   const pickupImage = select<HTMLImageElement>(".mascot-pickup");
+  const lift = select(".mascot-lift");
   const handle = select(".mascot-drag");
   const bubble = select(".mascot-status");
   const button = select<HTMLButtonElement>(".mascot-open");
@@ -166,7 +167,10 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     main.dataset.dragging = String(dragging);
     main.dataset.motion = String(moving);
     main.dataset.placement = snapshot.placement ?? "manual";
-    main.dataset.character = character;
+    if (main.dataset.character !== character) {
+      lift.style.backgroundImage = model ? `url("./mascot/${model}/lift.webp")` : "";
+      main.dataset.character = character;
+    }
     main.dataset.sprites = character === "custom" ? "custom" : "default";
     main.dataset.phase = status.phase;
     main.dataset.tone = mascotTone(status.phase);

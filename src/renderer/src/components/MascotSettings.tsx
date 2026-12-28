@@ -140,7 +140,7 @@ export function MascotSettings({ showAction, motionAction, characterAction, stat
             aria-disabled={held} data-character={character}>
             <img src={poster(character)} width={96} height={96} alt="" draggable={false} />
             {character[0]!.toUpperCase() + character.slice(1)}
-            {character === current && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
+            {character === current && <Check size={14} aria-hidden="true" />}
           </button>)}
         </div>
       </div>

@@ -11,9 +11,6 @@ body { user-select: none; }
 .mascot-pickup, .mascot-lift { opacity: 0; }
 .mascot-lift { position: absolute; inset: 0; width: 96px; height: 96px; visibility: visible; pointer-events: none; background: 0 0 / 1248px 96px no-repeat; }
 .mascot[data-character="classic"] .mascot-lift { image-rendering: pixelated; background-image: url("../assets/mascot/pickup-lift.webp?no-inline"); }
-.mascot[data-character="orbit"] .mascot-lift { background-image: url("/mascot/orbit/lift.webp"); }
-.mascot[data-character="sprout"] .mascot-lift { background-image: url("/mascot/sprout/lift.webp"); }
-.mascot[data-character="ember"] .mascot-lift { background-image: url("/mascot/ember/lift.webp"); }
 .mascot[data-dragging="true"] .mascot-drag { cursor: grabbing; }
 .mascot[data-dragging="true"] .mascot-activity { opacity: 0; }
 .mascot[data-dragging="true"] .mascot-pickup { opacity: 1; }

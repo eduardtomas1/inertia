@@ -2,13 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MascotSettings as MascotRows } from "../../src/renderer/src/components/MascotSettings";
 import { useSettingAction } from "../../src/renderer/src/components/settings/useSettingAction";
+import { emptyMascotStatus, type MascotSettingsBridge, type MascotSnapshot } from "../../src/shared/mascot";
+import { MASCOT_SPRITE_STATES, type MascotSprites } from "../../src/shared/mascot-sprites";
 import { deferred } from "./composer-fixtures";
 
 function MascotSettings(): React.JSX.Element {
   return <MascotRows showAction={useSettingAction()} motionAction={useSettingAction()} characterAction={useSettingAction()} statusAction={useSettingAction()} />;
 }
-import { emptyMascotStatus, type MascotSettingsBridge, type MascotSnapshot } from "../../src/shared/mascot";
-import { MASCOT_SPRITE_STATES, type MascotSprites } from "../../src/shared/mascot-sprites";
 
 afterEach(() => { Reflect.deleteProperty(window, "inertiaMascot"); });
 
@@ -44,11 +44,15 @@ describe("mascot appearance", () => {
     render(<MascotSettings />);
     const group = screen.getByRole("radiogroup", { name: "Character" });
     const choices = await within(group).findAllByRole("radio");
-    expect(choices.map((option) => option.textContent)).toEqual(["Classic", "Orbit", "Sprout", "Ember"]);
+    expect(choices.map((option) => option.textContent)).toEqual([
+      "Classic", "Orbit", "Sprout", "Ember", "Pip", "Button", "Inky", "Wisp", "Byte", "Comet",
+    ]);
     expect(choices[0]).toHaveAttribute("aria-checked", "true");
     fireEvent.change(screen.getByRole("combobox", { name: "Preview pose" }), { target: { value: "approval" } });
     expect(choices[0]!.querySelector("img")!.getAttribute("src")).toContain("thinking.png");
-    expect(choices[1]!.querySelector("img")).toHaveAttribute("src", "./mascot/orbit/approval.webp");
+    for (const choice of choices.slice(1)) {
+      expect(choice.querySelector("img")).toHaveAttribute("src", `./mascot/${choice.textContent!.toLowerCase()}/approval.webp`);
+    }
     expect(bridge.configure).not.toHaveBeenCalled();
     fireEvent.keyDown(choices[0]!, { key: "ArrowRight" });
     await waitFor(() => expect(choices[1]).toHaveAttribute("aria-checked", "true"));
@@ -59,6 +63,22 @@ describe("mascot appearance", () => {
     expect(bridge.configure).toHaveBeenLastCalledWith({ enabled: false, motion: true, character: "orbit", statusOnly: true });
     fireEvent.click(screen.getByRole("switch", { name: "Show mascot" }));
     await waitFor(() => expect(bridge.configure).toHaveBeenLastCalledWith({ enabled: true, motion: true, character: "orbit", statusOnly: true }));
+  });
+
+  it("wraps keyboard selection between Classic and the last available character", async () => {
+    install();
+    render(<MascotSettings />);
+    const classic = await screen.findByRole("radio", { name: "Classic" });
+    const comet = screen.getByRole("radio", { name: "Comet" });
+    for (const [from, key, to] of [
+      [classic, "End", comet], [comet, "ArrowRight", classic], [classic, "ArrowLeft", comet], [comet, "Home", classic],
+    ] as const) {
+      fireEvent.keyDown(from, { key });
+      await waitFor(() => expect(to).toHaveAttribute("aria-checked", "true"));
+      expect(to).toHaveFocus();
+      expect(to).toHaveAttribute("tabindex", "0");
+      expect(from).toHaveAttribute("tabindex", "-1");
+    }
   });
 
   it("holds keyboard focus during a save and distinguishes session changes from saved choices", async () => {

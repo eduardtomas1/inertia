@@ -78,7 +78,7 @@ test("mascot previews are local, keyboard accessible and independent of the live
     app.page.context().off("request", record);
     expect(requested).toContain("/mascot/orbit/idle.webp");
     expect(requested.every((path) => /^\/mascot\/orbit\/(idle|pickup|lift)\.webp$/u.test(path))).toBe(true);
-    for (const name of ["Sprout", "Ember"]) {
+    for (const name of ["Sprout", "Ember", "Pip", "Button", "Inky", "Wisp", "Byte", "Comet"]) {
       await option(name).click();
       await expect(live).toHaveAttribute("src", `./mascot/${name.toLowerCase()}/idle.webp`);
       await live.evaluate((image) => (image as HTMLImageElement).decode());
@@ -96,11 +96,11 @@ test("mascot previews are local, keyboard accessible and independent of the live
     await app.restart();
     const restored = app.electronApp.windows().find((page) => page.url().endsWith("/mascot.html"))
       ?? await app.electronApp.waitForEvent("window", (page) => page.url().endsWith("/mascot.html"));
-    await expect(restored.locator(".mascot-activity")).toHaveAttribute("src", "./mascot/ember/idle.webp");
+    await expect(restored.locator(".mascot-activity")).toHaveAttribute("src", "./mascot/comet/idle.webp");
     expect(await restored.evaluate(async () => {
       const { mascot } = window as unknown as { mascot: MascotBridge };
       return (await mascot.snapshot()).preferences;
-    })).toMatchObject({ character: "ember", statusOnly: true });
+    })).toMatchObject({ character: "comet", statusOnly: true });
     expect(app.rendererErrors).toEqual([]);
   } finally { await app.close(); }
 });
@@ -198,8 +198,8 @@ test("custom mascot sprites export a template, preview, apply to the overlay, pe
     const restored = app.page.getByRole("region", { name: "Custom sprites" });
     await expect(restored).toContainText("Using your sprites: 5 states, 1 animated.");
     const choices = app.page.getByRole("radiogroup", { name: "Character" });
-    await choices.getByRole("radio", { name: "Orbit" }).click();
-    await expect(overlay.locator(".mascot-activity")).toHaveAttribute("src", "./mascot/orbit/idle.webp");
+    await choices.getByRole("radio", { name: "Byte" }).click();
+    await expect(overlay.locator(".mascot-activity")).toHaveAttribute("src", "./mascot/byte/idle.webp");
     await expect(restored).toContainText("Saved sprites: 5 states, 1 animated.");
     await choices.getByRole("radio", { name: "Custom" }).click();
     await expect(overlay.locator(".mascot-activity")).toHaveAttribute("src", /\/mascot-sprites\/[0-9a-f]{16}\/idle\.png$/u);

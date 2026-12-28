@@ -500,6 +500,7 @@ describe("mascot rendering", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
     const image = view.container.querySelector(".mascot-activity")!;
     const pickup = view.container.querySelector(".mascot-pickup")!;
+    const lift = view.container.querySelector<HTMLElement>(".mascot-lift")!;
     app.preferences({ character: "sprout" });
     for (const [phase, file] of [
       ["idle", "idle"], ["starting", "thinking-loop"], ["running", "working-loop"],
@@ -511,16 +512,20 @@ describe("mascot rendering", () => {
     }
     app.interaction(true);
     expect(pickup).toHaveAttribute("src", "./mascot/sprout/pickup-loop.webp");
-    app.preferences({ character: "ember" });
-    expect(pickup).toHaveAttribute("src", "./mascot/ember/pickup-loop.webp");
-    expect(image).toHaveAttribute("src", "./mascot/ember/idea.webp");
+    for (const character of ["ember", "pip", "button", "inky", "wisp", "byte", "comet"] as const) {
+      app.preferences({ character });
+      expect(pickup).toHaveAttribute("src", `./mascot/${character}/pickup-loop.webp`);
+      expect(lift.style.backgroundImage).toContain(`./mascot/${character}/lift.webp`);
+      expect(image).toHaveAttribute("src", `./mascot/${character}/idea.webp`);
+    }
     app.list(chat("b", "waiting-for-input"), []);
     Object.defineProperty(app.media, "matches", { value: true });
     app.media.dispatchEvent(new Event("change"));
-    expect(pickup).toHaveAttribute("src", "./mascot/ember/pickup.webp");
+    expect(pickup).toHaveAttribute("src", "./mascot/comet/pickup.webp");
     app.interaction(false);
-    expect(image).toHaveAttribute("src", "./mascot/ember/question.webp");
+    expect(image).toHaveAttribute("src", "./mascot/comet/question.webp");
     app.preferences({ character: "custom" });
+    expect(lift.style.backgroundImage).toBe("");
     expect(image.getAttribute("src")).toContain("thinking.png");
   });
 

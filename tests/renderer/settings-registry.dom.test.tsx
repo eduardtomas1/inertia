@@ -7,7 +7,7 @@ import type { SettingsSummaryContext } from "../../src/renderer/src/components/s
 import { legacySettingsTarget, parseSettingsTarget } from "../../src/renderer/src/lib/settingsTarget";
 import { SETTINGS_SECTION_IDS } from "../../src/shared/settings-sections";
 import { defaultSettings, type Conversation, type Project } from "../../src/shared/contracts";
-import { emptyMascotStatus, type MascotSnapshot } from "../../src/shared/mascot";
+import { emptyMascotStatus, MASCOT_CHARACTERS, type MascotSnapshot } from "../../src/shared/mascot";
 import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { conversation, deferred } from "./composer-fixtures";
 import { RoutedSettingsView, settingsCategoryRow, settingsProvider, settingsViewProps } from "./settings-view-fixtures";
@@ -212,6 +212,11 @@ describe("Settings row metadata coverage", () => {
 });
 
 describe("Settings anchors", () => {
+  it("indexes each mascot name in the character row", () => {
+    const character = SETTINGS_SECTION_ROWS.flatMap((section) => section.rows).find((row) => row.id === "mascot-character");
+    expect(character?.keywords).toEqual(expect.arrayContaining([...MASCOT_CHARACTERS]));
+  });
+
   it("focuses the selected mascot when a character search opens before the snapshot arrives", async () => {
     installFullBridge();
     const pending = deferred<MascotSnapshot>();

@@ -31,7 +31,7 @@
 
 .mascot-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(78px, 18%)), 1fr));
   gap: 8px;
 }
 
@@ -81,6 +81,19 @@
 
 .mascot-choices :is([data-character="classic"], [data-character="custom"]) img {
   image-rendering: pixelated;
+}
+
+.mascot-choices [data-character="custom"] {
+  grid-column: 1 / -1;
+  grid-auto-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+}
+
+.mascot-choices [data-character="custom"] img {
+  width: 48px;
 }
 
 .mascot-settings-controls {

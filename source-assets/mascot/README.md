@@ -1,15 +1,22 @@
 # Desktop mascots
 
-## Orbit, Sprout and Ember
+## 3D characters
 
-[Studio render](../../docs/screenshots/mascot/companions.png) · [Desktop capture](../../docs/screenshots/mascot/companions.gif) · [Dark settings](../../docs/screenshots/mascot/characters-dark.png) · [Light settings](../../docs/screenshots/mascot/characters-light.png)
+[Desktop capture](../../docs/screenshots/mascot/companions.gif) · [Dark settings](../../docs/screenshots/mascot/characters-dark.png) · [Light settings](../../docs/screenshots/mascot/characters-light.png)
 
-[`inertia-companions.blend`](inertia-companions.blend) contains three editable character collections and a shared Cycles studio. Each figure has an articulated hierarchy for its head, eyes, arms, gloves, boots and props. The chest and laptop badges reuse the front cursor shell from Inertia study 06 below. Enable one character collection at a time for both viewport and render. The timeline markers identify each pose or loop at 24 fps.
+| Blender file | Character collections |
+| --- | --- |
+| [inertia-companions.blend](inertia-companions.blend) | [Orbit, Sprout and Ember](../../docs/screenshots/mascot/companions.png) |
+| [inertia-friends.blend](inertia-friends.blend) | [Pip, Button and Inky](../../docs/screenshots/mascot/pocket.png) · [Wisp, Byte and Comet](../../docs/screenshots/mascot/night.png) |
 
-Render into a fresh directory with Blender 5.2 and encode with Python 3 and Pillow with WebP animation support. Add `--optix` after the output directory to render with a compatible NVIDIA GPU.
+Each file has a Cycles studio and one editable collection per character. Enable one character collection at a time for both viewport and render. Timeline markers identify each pose or loop at 24 fps. The chest and laptop badges reuse the front cursor shell from Inertia study 06 below.
+
+Render both files into the same fresh directory with Blender 5.2. Add `--optix` after the output directory to use a compatible NVIDIA GPU. Then encode with Python 3 and Pillow with WebP animation support.
 
 ```sh
 blender --background --disable-autoexec source-assets/mascot/inertia-companions.blend \
+  --python-exit-code 1 --python scripts/mascot/render-companions.py -- /tmp/inertia-companions
+blender --background --disable-autoexec source-assets/mascot/inertia-friends.blend \
   --python-exit-code 1 --python scripts/mascot/render-companions.py -- /tmp/inertia-companions
 python3 scripts/mascot/encode-companions.py /tmp/inertia-companions
 ```

@@ -277,6 +277,7 @@ export function detachedChatCommandRejection(
     case "git.blame":
     case "git.push":
     case "git.pr.open":
+    case "git.pr.prepare":
     case "git.pr.confidence":
     case "git.pr.create":
     case "review.selection.ask":

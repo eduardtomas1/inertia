@@ -7,6 +7,7 @@ const scenarioFile = /\.spec\.[cm]?[jt]sx?$/u;
 const explicitScenarioResources = new Map<string, E2eResource>([
   ["computer-use.spec.ts", "primary-display"],
   ["history-rollback-merge-back.spec.ts", "isolated"],
+  ["pull-request-draft.spec.ts", "isolated"],
 ]);
 
 export function scenarioResource(source: string, file: string): E2eResource {

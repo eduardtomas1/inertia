@@ -208,6 +208,7 @@ const RUNTIME_COMMAND_POLICIES = {
   "git.commit": gitMutation,
   "git.diff": gitRead,
   "git.pr.open": gitMutation,
+  "git.pr.prepare": gitRead,
   "git.pr.confidence": gitRead,
   "git.log": gitRead,
   "git.commit.show": gitRead,

@@ -71,16 +71,18 @@ export function GitDialogs({
           />
         </Suspense>
       )}
-      {dialogs.pullRequestOpen && project && repository && (
+      {dialogs.pullRequestOpen && project && (
         <Suspense fallback={null}>
           <PullRequestDialog
             open
             initialTitle={conversation?.title ?? gitStatus?.branch ?? "Pull request"}
+            target={repository ? JSON.stringify([gitStatus?.branch, gitStatus?.pullRequest?.remoteName]) : undefined}
+            revision={JSON.stringify([gitStatus?.upstream, gitStatus?.ahead, gitStatus?.behind])}
             busy={busyAction === "git.pr.create" || busyAction === "git.pr.open"}
             projectId={project.id}
             conversationId={conversation?.id}
-            repositoryPath={repository.repositoryPath}
-            authorityRef={repository.authorityRef}
+            repositoryPath="."
+            authorityRef={repository?.authorityRef}
             forge={gitStatus?.pullRequest?.forge ?? "github"}
             run={actions.run}
             onClose={dialogs.closePullRequest}

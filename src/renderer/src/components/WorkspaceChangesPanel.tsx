@@ -116,20 +116,12 @@ function repositoryStatus(repository: WorkspaceGitRepositorySnapshot): string {
 function pullRequestActionRevision(
   repository: WorkspaceGitRepositorySnapshot | null,
 ): string | null {
-  if (!repository) return null;
+  if (!repository || repository.state !== "ready") return null;
   return JSON.stringify([
     repository.repositoryPath,
-    repository.state,
-    repository.truncated,
     repository.branch,
-    repository.upstream,
-    repository.ahead,
-    repository.behind,
-    repository.hasRemote,
-    repository.pullRequest?.available ?? null,
     repository.pullRequest?.remoteName ?? null,
     repository.pullRequest?.forge ?? null,
-    repository.pullRequest?.unavailableReason ?? null,
   ]);
 }
 
@@ -271,6 +263,10 @@ export function WorkspaceChangesPanel({
   const activePullRequestActionRevision = pullRequestActionRevision(
     activeRepository,
   );
+  const [lastPullRequestTarget, setLastPullRequestTarget] = useState(activePullRequestActionRevision);
+  useEffect(() => {
+    if (activePullRequestActionRevision) setLastPullRequestTarget(activePullRequestActionRevision);
+  }, [activePullRequestActionRevision]);
   const activeRepositoryActionRevision = activeRepository
     ? JSON.stringify([
         activeRepository.repositoryPath,
@@ -689,10 +685,8 @@ export function WorkspaceChangesPanel({
     );
     const nested = activeRepository.repositoryPath !== ".";
     const single = snapshot.repositories.length === 1;
-    const canRunRepositoryActions = activeRepository.state === "ready"
-      && projectId
-      && run;
-    const authorityRef = activeRepository.authorityRef ?? undefined;
+    const canRunRepositoryActions = projectId && run;
+    const authorityRef = activeRepository.state === "ready" ? activeRepository.authorityRef ?? undefined : undefined;
     const commitAction = nestedGitActions.find(({ id }) => id === "commit");
     const pullAction = nestedGitActions.find(({ id }) => id === "pull");
     const pushAction = nestedGitActions.find(({ id }) => id === "push");
@@ -831,7 +825,8 @@ export function WorkspaceChangesPanel({
                   key={JSON.stringify([
                     projectId,
                     conversationId ?? null,
-                    activePullRequestActionRevision,
+                    activeRepository.repositoryPath,
+                    activePullRequestActionRevision ?? lastPullRequestTarget,
                   ])}
                   projectId={projectId}
                   conversationId={conversationId}
@@ -839,6 +834,7 @@ export function WorkspaceChangesPanel({
                   authorityRef={authorityRef}
                   forge={activeRepository.pullRequest?.forge ?? undefined}
                   initialTitle={activeRepository.branch ?? "Pull request"}
+                  pullRequestRevision={JSON.stringify([activeRepository.upstream, activeRepository.ahead, activeRepository.behind])}
                   pullRequestBusy={busyAction === "git.pr.create" || busyAction === "git.pr.open"}
                   pullRequestDisabled={pullRequestAction?.disabled ?? true}
                   pullRequestDetail={pullRequestAction?.detail}
@@ -854,6 +850,7 @@ export function WorkspaceChangesPanel({
     );
   }, [
     activePullRequestActionRevision,
+    lastPullRequestTarget,
     activeRepository,
     busyAction,
     commitDiffLoading,

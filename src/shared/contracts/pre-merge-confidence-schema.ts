@@ -1,4 +1,5 @@
 import { plainObject } from "../plain-object";
+import { isGitHubCheckUrl, requiredCheckOutcome } from "../github-checks";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -35,20 +36,38 @@ function arrayOf(value: unknown, validate: (entry: unknown) => boolean): boolean
   return Array.isArray(value) && value.every(validate);
 }
 
-function check(value: unknown): boolean {
+function checkResult(value: unknown): value is UnknownRecord {
   return strings(value, "name", "state")
-    && oneOf(value, "state", EVIDENCE_STATES)
+    && oneOf(value, "state", EVIDENCE_STATES);
+}
+
+function check(value: unknown): boolean {
+  return checkResult(value)
     && nullableString(value, "workflow")
-    && nullableString(value, "detailsUrl")
+    && (value.detailsUrl === null || isGitHubCheckUrl(value.detailsUrl))
     && nullableString(value, "startedAt")
     && nullableString(value, "completedAt");
+}
+
+function requiredChecks(value: unknown, ready: boolean): boolean {
+  return strings(value, "state", "detail")
+    && oneOf(value, "state", ["passed", "none", "failed", "pending", "missing", "unknown"])
+    && Array.isArray(value.checks)
+    && value.checks.length <= 200
+    && (!ready || value.state !== "unknown")
+    && value.checks.every((entry: unknown) =>
+      strings(entry, "name", "state")
+      && oneOf(entry, "state", [...EVIDENCE_STATES, "approval"])
+      && (entry.detailsUrl === null || isGitHubCheckUrl(entry.detailsUrl))
+      && (entry.sourceAppId === null || (integer(entry, "sourceAppId") && Number(entry.sourceAppId) > 0)))
+    && ((value.state === "unknown" && value.checks.length === 0) || requiredCheckOutcome(value.checks) === value.state);
 }
 
 function platform(value: unknown): boolean {
   return strings(value, "platform", "state")
     && oneOf(value, "platform", ["Linux", "Windows", "macOS"])
     && oneOf(value, "state", EVIDENCE_STATES)
-    && arrayOf(value.checks, (entry) => typeof entry === "string");
+    && arrayOf(value.checks, checkResult);
 }
 
 function reviewThread(value: unknown): boolean {
@@ -85,6 +104,7 @@ export function validatePreMergeConfidence(value: unknown): boolean {
     || typeof value.local.filesTruncated !== "boolean"
     || !strings(value.identity, "state", "detail")
     || !oneOf(value.identity, "state", ["exact", "mismatch", "changed", "unavailable"])
+    || !requiredChecks(value.requiredChecks, value.state === "ready")
     || !arrayOf(value.checks, check)
     || typeof value.checksTruncated !== "boolean"
     || !arrayOf(value.platforms, platform)

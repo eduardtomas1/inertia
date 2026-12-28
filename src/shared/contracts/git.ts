@@ -54,6 +54,19 @@ export interface GitPreMergeCheck {
   completedAt: string | null;
 }
 
+export interface GitHubRequiredCheck {
+  name: string;
+  state: GitPreMergeEvidenceState | "approval";
+  detailsUrl: string | null;
+  sourceAppId: number | null;
+}
+
+export interface GitHubRequiredChecks {
+  state: "passed" | "none" | "failed" | "pending" | "missing" | "unknown";
+  detail: string;
+  checks: GitHubRequiredCheck[];
+}
+
 export interface GitPreMergeReviewThread {
   id: string;
   path: string;
@@ -80,7 +93,7 @@ export interface GitPreMergeArea {
 export interface GitPreMergePlatformCoverage {
   platform: "Linux" | "Windows" | "macOS";
   state: GitPreMergeEvidenceState;
-  checks: string[];
+  checks: Pick<GitPreMergeCheck, "name" | "state">[];
 }
 
 export interface GitPreMergeConfidence {
@@ -112,6 +125,7 @@ export interface GitPreMergeConfidence {
     state: "exact" | "mismatch" | "changed" | "unavailable";
     detail: string;
   };
+  requiredChecks: GitHubRequiredChecks;
   checks: GitPreMergeCheck[];
   checksTruncated: boolean;
   platforms: GitPreMergePlatformCoverage[];

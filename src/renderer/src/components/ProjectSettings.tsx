@@ -175,7 +175,7 @@ function ProjectEditor({ project, conversations, providers, backendDefaults, bac
           onChange={(value) => void setPreference("project-browser-access", "browserAccess", value === "inherit" ? null : value === "true")} />
       </SettingRow>
       <SettingRow id="project-desktop-access" title="Computer use" description={desktopSupported
-        ? "Full Access can find and control an app window without asking. Other modes ask you to share. Starts next turn. Existing Codex chats may need a new chat."
+        ? "Lets agents view and control one window per turn. Full access skips approval. Changes apply next turn. Codex may need a new chat."
         : "Window sharing requires Windows or macOS."} notice={notice("project-desktop-access")}>
         <ProjectSelect label="Computer use" value={desktopSupported && preferences.desktopAccess === true ? "true" : "false"} disabled={unavailable || !desktopSupported} inactive={saving}
           options={{ false: "Off", true: "On" }}

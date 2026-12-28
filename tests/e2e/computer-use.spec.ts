@@ -109,7 +109,7 @@ async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local
       panel = await opened;
       await expect.poll(async () => panel.isClosed() ? closedReason()
         : await panel.getByText(title).isVisible().catch(() => false)).toBe(true);
-      await expect(panel.locator("header")).toContainText("Full Access");
+      await expect(panel.locator("header")).toContainText("Full access");
       await expect(approvalStatus(page)).toHaveCount(0);
       await evidence(panel, "full-access");
     } else {
@@ -135,7 +135,7 @@ async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local
       if (mode === "supervised") await evidence(panel, "select-window");
       await selection.click();
       await expect.poll(async () => panel.isClosed() ? closedReason()
-        : await panel.locator("h1").textContent().catch(() => null)).toBe("Allow this action?");
+        : await panel.locator("h1").textContent().catch(() => null)).toBe("Allow Codex to activate this control?");
       await expect(panel.locator("p")).toHaveText("Submit");
       await expect(workshop.locator("#status")).toHaveText("Ready for Ada");
       await expect(panel.getByText(title + " · Preview", { exact: true })).toBeVisible();

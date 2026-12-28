@@ -164,11 +164,10 @@ export class DesktopHostTools {
       if (start && !session.fullAccess) {
         const decision = await call.requestApproval({
           title: session.control ? "Allow control of one app window?" : "Share a view of one app window?",
-          detail: "You choose the window next. The agent can read its accessibility labels"
-            + (images ? " and masked screenshots" : "") + (session.control ? ", activate controls and replace text" : "")
-            + ". Use a test window without private data. To stop, switch windows or press "
-            + (process.platform === "darwin" ? "⌃⇧U." : "Ctrl+Shift+U."),
-          reason: "The window you choose is shared with this chat’s provider. Sharing ends with this turn or after five minutes.",
+          detail: "This chat’s provider receives the window’s text" + (images ? " and masked screenshots." : ".")
+            + (session.control ? " The agent can activate controls and replace text." : "")
+            + " Use a test window without private data.",
+          reason: "You choose the window next. Sharing ends with this turn or after five minutes.",
           permissionRoots: [],
         });
         if (decision !== "approve") {

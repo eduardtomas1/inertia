@@ -5,6 +5,7 @@ import { DesktopPanel } from "../../src/main/desktop/panel";
 
 const native = vi.hoisted(() => ({
   configure: vi.fn(), loadURL: vi.fn(async (_url: string) => {}), show: vi.fn(), protect: vi.fn(),
+  bounds: vi.fn(() => ({ x: 90, y: 120, width: 408, height: 140 })), resize: vi.fn(),
   register: vi.fn((_key: string, _accept: () => void) => true), unregister: vi.fn(),
   open: vi.fn(), intercept: vi.fn(), accept: vi.fn(), stop: vi.fn(),
 }));
@@ -17,12 +18,18 @@ const contents = Object.assign(new EventEmitter(), {
 vi.mock("electron", async () => ({
   nativeTheme: { shouldUseDarkColors: true },
   globalShortcut: { register: native.register, unregister: native.unregister },
-  screen: { getCursorScreenPoint: vi.fn(), getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1024 } }) },
+  screen: {
+    getCursorScreenPoint: vi.fn(),
+    getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1024, height: 768 } }),
+    getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1024, height: 768 } }),
+  },
   BrowserWindow: class extends (await import("node:events")).EventEmitter {
     constructor(options: unknown) { super(); native.configure(options); }
     webContents = contents;
     setContentProtection = native.protect;
     loadURL = native.loadURL;
+    getBounds = native.bounds;
+    setBounds = native.resize;
     showInactive = native.show;
     isDestroyed = () => false;
     destroy() { this.emit("closed"); }
@@ -49,6 +56,24 @@ afterEach(() => {
 });
 
 describe("desktop sharing panel", () => {
+  it("keeps the window identity separate from instructions and the stop control on screen after dragging", async () => {
+    const window = panel();
+    await window.show({ ...state, kind: "sharing", token: null });
+    const live = decodeURIComponent(native.loadURL.mock.calls[0]![0]);
+    expect(live).toContain("Sharing with OpenCode");
+    expect(live).toContain('<p role="status" title="Test"><bdi>Test</bdi></p>');
+    expect(native.resize).not.toHaveBeenCalled();
+    await window.show(state);
+    expect(native.resize).toHaveBeenLastCalledWith({ x: 90, y: 120, width: 408, height: 160 });
+    native.bounds.mockReturnValueOnce({ x: 715, y: 615, width: 408, height: 140 });
+    await window.show({ ...state, kind: "confirm", label: "Submit my workshop registration" });
+    expect(native.resize).toHaveBeenLastCalledWith({ x: 616, y: 588, width: 408, height: 180 });
+    const prompt = decodeURIComponent(native.loadURL.mock.calls[2]![0]);
+    expect(prompt).toContain("<h1>Allow OpenCode to activate this control?</h1>");
+    expect(prompt).toContain("<bdi>Submit my workshop registration</bdi>");
+    window.close();
+  });
+
   it("isolates untrusted labels, blocks web navigation and only accepts a shown token once", async () => {
     const window = panel();
     await window.show({ ...state, title: '<script>bad()</script>"\u202e\ud800' });

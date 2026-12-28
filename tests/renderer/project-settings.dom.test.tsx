@@ -344,7 +344,7 @@ describe("project settings", () => {
         expect(row).toHaveTextContent("Windows or macOS");
       } else {
         expect(select).toBeEnabled();
-        expect(row).toHaveTextContent("Full Access");
+        expect(row).toHaveTextContent("Full access skips approval");
         fireEvent.change(select, { target: { value: "true" } });
         await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
           type: "project.update", payload: expect.objectContaining({ preferences: expect.objectContaining({ desktopAccess: true }) }),

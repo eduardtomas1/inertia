@@ -4,7 +4,7 @@ import { stopMacWindowCaptures } from "../snapshot-macos-window.js";
 import { DesktopDriver } from "./driver.js";
 import { desktopIO, ScreenDriver } from "./screen-driver.js";
 import { desktopWindows, foregroundTarget, sameView, sameWindow, selectTarget, targetPixels, type DesktopTarget } from "./target.js";
-import { activeWindow } from "./windows.js";
+import { activeWindow, physicalDisplay } from "./windows.js";
 import { desktopWorkerCommand } from "./worker-protocol.js";
 
 const parent = process.parentPort!;
@@ -132,6 +132,11 @@ parent.on("message", ({ data: message }) => {
     inertiaPid = data.inertiaPid;
     if (grant.scope === "desktop") {
       if (!data.displays.length) return end();
+      let displays = data.displays;
+      if (process.platform === "win32") {
+        try { displays = displays.map(physicalDisplay); }
+        catch { return end(); }
+      }
       desktop = new ScreenDriver(desktopIO(inertiaPid, grant.images, {
         confirm: (prompt) => confirm(prompt.label, prompt),
         observed(app, title, hidden) {
@@ -139,7 +144,7 @@ parent.on("message", ({ data: message }) => {
           foreground = { app, title, hidden };
           show("sharing");
         },
-      }), data.displays, grant);
+      }), displays, grant);
     }
     if (grant.fullAccess || desktop) {
       show("ready");

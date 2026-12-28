@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activeWindow, allowWorkerActivation, captureWindowPixels, inputHeld, listWindows, nativeWindowId, windowAt, windowsFrame,
+  activeWindow, allowWorkerActivation, captureWindowPixels, inputHeld, listWindows, nativeWindowId, physicalDisplay, windowAt, windowsFrame,
 } from "../../src/main/desktop/windows";
 
 interface Invocation {
@@ -51,6 +51,23 @@ function calls(name: string) {
 }
 
 describe("Windows window capture", () => {
+  it("uses the monitor's exact pixel bounds for fractional scaling and rejects a different display", () => {
+    ffi.load.mockImplementation(({ funcName, paramsValue: args }: Invocation) => {
+      if (funcName === "MonitorFromPoint") return dc;
+      if (funcName !== "GetMonitorInfoW") throw new Error(funcName);
+      const info = args[1] as Buffer;
+      expect(info.readUInt32LE()).toBe(40);
+      [-1920, -180, 0, 900].forEach((value, i) => info.writeInt32LE(value, 4 + i * 4));
+      return 1;
+    });
+    const monitor = { x: -1920, y: -180, width: 1920, height: 1080 };
+    expect(physicalDisplay({ ...monitor, width: 1921, height: 1079 })).toEqual(monitor);
+    expect(calls("MonitorFromPoint")).toEqual([[(359n << 32n) | 0xfffffc40n, 0]]);
+    expect(() => physicalDisplay({ ...monitor, x: 0 })).toThrow("display");
+    ffi.load.mockReturnValueOnce(0n);
+    expect(() => physicalDisplay(monitor)).toThrow("display");
+  });
+
   it("uses signed coordinates and preserves native handle bits during hit testing", () => {
     ffi.load.mockImplementation(({ funcName }: Invocation) => funcName === "WindowFromPoint" ? dc : native);
     expect(windowAt({ x: -160, y: -8 })).toBe(id);
@@ -84,13 +101,20 @@ describe("Windows window capture", () => {
         (paramsValue[1] as Buffer).write("Test", "utf16le");
         return 4;
       }
-      if (funcName === "DwmGetWindowAttribute") return 0;
+      if (funcName === "DwmGetWindowAttribute") {
+        if (paramsValue[1] === 9) {
+          if (paramsValue[0] !== native) return -1;
+          [-120, 30, -118, 31].forEach((value, i) => (paramsValue[2] as Buffer).writeInt32LE(value, i * 4));
+        }
+        return 0;
+      }
       return respond(args);
     });
     expect(listWindows()).toEqual([id, 7].map((handle) => ({
       id: handle, title: "Test", app: "Editor", pid: 99, active: handle === id, bounds: frame, minimized: false,
     })));
     expect(calls("CloseHandle")).toEqual([[dc]]);
+    expect(calls("GetWindowRect")).toHaveLength(1);
     ffi.load.mockImplementation((call: Invocation) => ["GetTopWindow", "GetWindow"].includes(call.funcName) ? native
       : call.funcName === "IsWindowVisible" ? 0 : respond(call));
     expect(() => listWindows()).toThrow("Unstable window order");

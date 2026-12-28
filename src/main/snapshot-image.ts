@@ -1,4 +1,6 @@
 import { createCanvas, ImageData, loadImage, type Image } from "@napi-rs/canvas";
+import type { ProviderId } from "../shared/provider.js";
+import { MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES } from "../shared/provider-host-tools.js";
 import type { SnapshotRect } from "../shared/snapshots.js";
 import { snapshotMaskRect, windowImageSize } from "./snapshot-geometry.js";
 
@@ -39,5 +41,16 @@ export function maskedWindowImage(
       scaled.fillRect(mask.x, mask.y, mask.width, mask.height);
     }
   }
-  return { png: output.toBuffer("image/png"), scale, width: output.width, height: output.height };
+  return { canvas: output, scale, width: output.width, height: output.height };
+}
+
+export function encodeDesktopImage({ canvas }: ReturnType<typeof maskedWindowImage>, provider: ProviderId): string | undefined {
+  const limit = provider === "claude" || provider === "codex" || provider === "pi" ? MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES : 640 * 1024;
+  const png = canvas.toBuffer("image/png");
+  if (png.length <= limit) return png.toString("base64");
+  for (const quality of [82, 50, 28]) {
+    const jpeg = canvas.toBuffer("image/jpeg", quality);
+    if (jpeg.length <= limit) return jpeg.toString("base64");
+  }
+  return undefined;
 }

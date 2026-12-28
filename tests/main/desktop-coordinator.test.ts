@@ -129,9 +129,12 @@ describe("desktop IPC", () => {
     const client = new DesktopBridgeClient(post);
     const signal = new AbortController().signal;
     const pending = client.perform(owner(), { kind: "click", ref: "e1", observationId: randomUUID() }, signal);
-    vi.advanceTimersByTime(75_001);
+    vi.advanceTimersByTime(140_000);
+    expect(post).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(10_001);
     expect(await pending).toEqual({ ok: false, code: "uncertain" });
     const next = client.perform(owner(), start, signal);
+    vi.advanceTimersByTime(150_000);
     client.handle({ type: "runtime.desktop-result", requestId: post.mock.lastCall![0].requestId, result: ok });
     expect(await next).toEqual(ok);
     expect(vi.getTimerCount()).toBe(0);

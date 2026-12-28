@@ -105,7 +105,8 @@ async function captureOnce(progress: { phase: SnapshotCapturePhase }, pixels?: S
     || (await foreground(progress.phase, pixels)).identity !== identity) throw new SnapshotCaptureFailure("changed");
   progress.phase = "encoding";
   const { x: scaleX, y: scaleY } = imageScale;
-  const { png, scale, width, height } = maskedWindowImage(shot, bounds, imageScale, context.redactions, 2048);
+  const { canvas, scale, width, height } = maskedWindowImage(shot, bounds, imageScale, context.redactions, 2048);
+  const png = canvas.toBuffer("image/png");
   if (png.length > SNAPSHOT_MAX_IMAGE_BYTES) throw new SnapshotCaptureFailure("large");
   const source: SnapshotSource = {
     appName: app.name.slice(0, 200), windowTitle: (window.name ?? "Captured window").slice(0, 500),

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DesktopPanel } from "../../src/main/desktop/panel";
 
 const native = vi.hoisted(() => ({
-  configure: vi.fn(), loadURL: vi.fn(async (_url: string) => {}), show: vi.fn(), protect: vi.fn(),
+  configure: vi.fn(), loadURL: vi.fn(async (_url: string) => {}), show: vi.fn(), protect: vi.fn(), workspaces: vi.fn(),
   bounds: vi.fn(() => ({ x: 90, y: 120, width: 408, height: 140 })), resize: vi.fn(),
   register: vi.fn((_key: string, _accept: () => void) => true), unregister: vi.fn(),
   open: vi.fn(), intercept: vi.fn(), accept: vi.fn(), stop: vi.fn(),
@@ -30,7 +30,10 @@ vi.mock("electron", async () => ({
     loadURL = native.loadURL;
     getBounds = native.bounds;
     setBounds = native.resize;
-    showInactive = native.show;
+    setVisibleOnAllWorkspaces = native.workspaces;
+    private shown = false;
+    isVisible() { return this.shown; }
+    showInactive() { this.shown = true; native.show(); }
     isDestroyed = () => false;
     destroy() { this.emit("closed"); }
   },
@@ -51,11 +54,24 @@ function navigate(url: string) {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   contents.removeAllListeners();
   vi.clearAllMocks();
 });
 
 describe("desktop sharing panel", () => {
+  it("keeps Stop available on macOS full-screen spaces without repeatedly showing the panel", async () => {
+    vi.stubGlobal("process", Object.create(process, { platform: { value: "darwin" } }));
+    const window = panel("desktop");
+    const visible = { ...state, kind: "sharing", token: null } as const;
+    await window.show(visible);
+    await window.show({ ...state, kind: "confirm", label: "Press Enter" });
+    await window.show({ ...visible, title: "Another app" });
+    expect(native.workspaces).toHaveBeenCalledExactlyOnceWith(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    expect(native.show).toHaveBeenCalledOnce();
+    window.close();
+  });
+
   it("keeps whole-desktop reach prominent, moves to reveal content and hides protected titles", async () => {
     const window = panel("desktop");
     await window.show({ ...state, kind: "sharing", token: null, hidden: true });

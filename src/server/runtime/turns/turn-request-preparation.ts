@@ -64,7 +64,8 @@ import {
   runtimeInterruptionInstruction,
   sharesInterruptionEndpoint,
 } from "./turn-runtime-interruption-note";
-import { routeUsesTrustedHostBridge } from "./turn-provider-host-tools";
+import { cursorSdkDesktopRoute, routeUsesTrustedHostBridge } from "./turn-provider-host-tools";
+import { DESKTOP_INSTRUCTION } from "../desktop-host-tools";
 import {
   instructionPack,
   resolveHiddenInstructionDelivery,
@@ -553,6 +554,10 @@ export function resolveTurnRequest(
     ? dependencies.hooks.capabilityOfferForTurn?.({ conversation })
       ?? { instructions: [], offer: FULL_HARNESS_CAPABILITY_OFFER }
     : undefined;
+  const sdkOffer = !watcherTurn && cursorSdkDesktopRoute(route)
+    ? dependencies.hooks.capabilityOfferForTurn?.({ conversation }) : undefined;
+  const toolOffer = capabilityOffer?.offer
+    ?? (sdkOffer?.instructions.some(({ label }) => label === DESKTOP_INSTRUCTION.label) ? sdkOffer.offer : undefined);
   const capabilityInstructions = watcherTurn
     ? []
     : capabilityOffer?.instructions ?? [SECRET_REQUEST_FALLBACK_HIDDEN_INSTRUCTION];
@@ -1173,7 +1178,7 @@ export function resolveTurnRequest(
           turn: queued.turn,
           conversation: activeConversation,
           providerInput,
-          ...(capabilityOffer ? { capabilityOffer: capabilityOffer.offer } : {}),
+          ...(toolOffer ? { capabilityOffer: toolOffer } : {}),
           attachmentIds: attachments.map(({ id }) => id),
           generatedAttachmentPaths: [...(request.generatedAttachmentPaths ?? [])],
           checkpointId: readOnlyWatcher ? null : request.checkpointId ?? null,

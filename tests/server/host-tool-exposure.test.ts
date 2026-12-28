@@ -26,7 +26,9 @@ import {
   SUBAGENT_WITHHOLDING,
   toolExposure,
   withDeferredProxy,
+  withRunImageCapability,
 } from "../../src/server/provider/host-tool-exposure";
+import { harnessCapabilityPacksOf } from "../../src/server/runtime/harness-capabilities";
 import { ProviderHostToolRuntime } from "../../src/server/provider/host-tool-runtime";
 import {
   AGENT_THREAD_TOOL_DEFINITIONS,
@@ -508,7 +510,8 @@ describe("host-tool exposure tiers and deferred proxy", () => {
       invoke: async () => ({ success: true, text: "{}" }),
     });
     const raw = registry.bridgeFor({ conversation: {} as never, turn: {} as never });
-    const annotated = annotateExposure(raw);
+    const annotated = withRunImageCapability(annotateExposure(raw), () => true);
+    expect(harnessCapabilityPacksOf(annotated)?.map(({ id }) => id)).toEqual(harnessCapabilityPacksOf(raw)?.map(({ id }) => id));
     expect(annotated.definitions.find(({ name }) => name === "inertia_delegate_task")?.exposure).toBe("eager");
     expect(annotated.definitions.find(({ name }) => name === "inertia_create_conversation")?.exposure).toBe("deferred");
   });

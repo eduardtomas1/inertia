@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createCanvas } from "@napi-rs/canvas";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DesktopBridge, DesktopEnd, DesktopResult } from "../../src/node/desktop-protocol";
 import type { ProviderHostToolBridge, ProviderHostToolCall } from "../../src/server/provider/contracts";
@@ -325,7 +326,28 @@ describe("desktop host tools", () => {
     const providers = [{ id, models: [{ id: "vision", inputModalities: ["text", "image"] }] }] as ProviderInfo[];
     expect(desktopImagesAccepted(turn, providers)).toBe(!["cursor-sdk", "antigravity-cli"].includes(harnessId));
     expect(desktopImagesAccepted(turn, [])).toBe(false);
+    expect(desktopImagesAccepted({ ...turn, modelSelection: { ...turn.modelSelection, modelId: "provider-default" } } as AgentTurn, providers)).toBe(false);
     expect(desktopImagesAccepted({ ...turn, modelSelection: { ...turn.modelSelection, backendProfileId: "external" } } as AgentTurn, providers)).toBe(false);
+  });
+
+  it("uses the current run's image negotiation even when cached model metadata advertises vision", async () => {
+    const { bridge, desktop } = await surface(true, false, "grok");
+    const requestApproval = vi.fn<ProviderHostToolCall["requestApproval"]>(async () => "approve");
+    desktop.perform.mockResolvedValueOnce({ ok: true, text: "{}", image: png });
+    const result = await call(bridge, "observe", {}, { requestApproval, imageInputAvailable: false });
+    expect(result.success).toBe(true);
+    expect(result.images).toBeUndefined();
+    expect(requestApproval.mock.calls[0]?.[0].detail).not.toContain("screenshots");
+    expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ images: false });
+  });
+
+  it("closes a vision session before dispatch when the replacement provider loses image access", async () => {
+    const { bridge, desktop } = await surface(true, true, "cursor");
+    await call(bridge, "observe", {}, { imageInputAvailable: true });
+    const result = await call(bridge, "click", { observationId: randomUUID(), ref: "e1" }, { imageInputAvailable: false });
+    expect(result.text).toContain("desktop_stopped");
+    expect(desktop.close).toHaveBeenCalledOnce();
+    expect(desktop.perform).toHaveBeenCalledOnce();
   });
 
   it.each(PROVIDER_IDS)("discovers and invokes computer use through the %s turn surface", async (providerId) => {
@@ -388,20 +410,41 @@ describe("desktop host tools", () => {
     expect(requestApproval).not.toHaveBeenCalled();
   });
 
-  it.each(["codex", "claude", "mcp"] as const)("performs an approved loop on %s", async (transport) => {
-    const runtime = await surface(true, false, transport === "mcp" ? "opencode" : transport);
+  it("delivers a compact JPEG with the correct media type on an image-capable connection", async () => {
+    const { bridge, desktop } = await surface(true, true, "kimi");
+    const image = createCanvas(12, 12).toBuffer("image/jpeg", 82).toString("base64");
+    desktop.perform.mockResolvedValueOnce({ ok: true, text: '{"screenshot":true}', image });
+    const result = await call(bridge, "observe", {}, { imageInputAvailable: true });
+    expect(result.images).toEqual([{ mimeType: "image/jpeg", data: image }]);
+  });
+
+  it.each(PROVIDER_IDS)("performs an approved image and input loop through the %s transport", async (providerId) => {
+    const runtime = await surface(true, false, providerId);
+    const bridge = applyTurnHostToolExposure(runtime.bridge, {
+      providerId, harnessId: providerNativeHarnessId(providerId),
+      backendProfile: providerNativeBackendProfile(providerId), installedVersion: "0.172.0",
+    });
     runtime.desktop.perform.mockResolvedValueOnce({ ok: true, text: JSON.stringify({ observationId: randomUUID() }), image: png });
-    const session = await openToolTransport(transport, runtime.bridge);
+    const transport = providerId === "claude" || providerId === "codex" ? providerId : "mcp";
+    const session = await openToolTransport(transport, bridge);
+    const proxy = bridge.definitions.some(({ name }) => name === "inertia_tool_search");
+    const invoke = (name: string, args: object) => proxy
+      ? session.call("inertia_tool_call", { name, arguments: args })
+      : session.call(name, args);
     try {
-      const first = await session.call("inertia_desktop_observe", { control: true });
+      if (proxy) {
+        const found = await session.call("inertia_tool_search", { query: "computer use" });
+        expect(found.text).toContain("inertia_desktop_observe");
+      }
+      const first = await invoke("inertia_desktop_observe", { control: true });
       expect(first.success, first.text).toBe(true);
       expect(first.image).toBe(png);
       const observationId = (JSON.parse(first.text) as { observationId: string }).observationId;
-      const next = await session.call("inertia_desktop_click", { observationId, ref: "e1" });
+      const next = await invoke("inertia_desktop_click", { observationId, ref: "e1" });
       expect(next.success, next.text).toBe(true);
       expect(runtime.desktop.perform).toHaveBeenCalledTimes(2);
       expect(runtime.desktop.perform.mock.calls[0]![0]).toEqual(runtime.desktop.perform.mock.calls[1]![0]);
-      expect((await session.call("inertia_desktop_stop", {})).success).toBe(true);
+      expect((await invoke("inertia_desktop_stop", {})).success).toBe(true);
       expect(runtime.desktop.close).toHaveBeenCalledTimes(1);
     } finally { await session.close(); }
   });

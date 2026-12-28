@@ -823,7 +823,7 @@ export class TurnController {
     };
     active.providerStartAcknowledgement = acknowledge;
     try {
-      const hostTools = resolveTurnHostTools(active, this.hooks, this.store);
+      const hostTools = resolveTurnHostTools(active, this.hooks, this.store, this.providers);
       this.store.providerRunOwnership.record(
         active.turn.id,
         active.conversation.id,

@@ -12,7 +12,7 @@ Computer use lets an agent operate the desktop of the computer running Inertia. 
 
 In **Supervised** and **Auto-accept edits**, review the initial request in chat. Check whether it asks for a view or for control, and whether it covers the desktop or a single window. Choose **Allow for this turn** to begin. The sharing panel asks before actions such as submitting a form or pressing a shortcut that can change something. Review the proposed action and choose **Allow once** within 45 seconds or **Stop sharing** to end the session.
 
-In **Full Access**, the agent can use the enabled project’s desktop tools without approval prompts. It can open apps, change files or submit a form immediately. Only enable this for projects you trust. **Plan** mode permits viewing only, including in Full Access.
+In **Full Access**, the agent can use the enabled project’s desktop tools without approval prompts. It can open apps, change files or submit a form immediately. This includes scheduled tasks and delegated chats when both the chat and the turn have Full Access. Only enable this for projects you trust. **Plan** mode permits viewing only, including in Full Access.
 
 ## Stop sharing
 
@@ -33,7 +33,7 @@ In Full Access, desktop sharing ends after five minutes without a tool call. In 
 
 ## Availability
 
-Computer use is available on Windows and macOS through Inertia’s provider tool bridge. The supported connections are Codex, Claude, Cursor ACP, Kimi, OpenCode, Antigravity ACP, Grok and Pi. Cursor SDK, legacy Antigravity CLI and connections without the tool bridge cannot use these tools. Image support depends on the model and connection.
+Computer use is available on Windows and macOS through Inertia’s provider tool bridge for Codex, Claude, Cursor, Kimi, OpenCode, Antigravity ACP, Grok and Pi. Image support depends on the model and connection. Cursor SDK receives text and controls only. Use Cursor ACP with a vision model for screenshots. Legacy Antigravity CLI and connections without the tool bridge cannot use these tools.
 
 On macOS, allow Inertia in **System Settings → Privacy & Security → Accessibility**. Screenshots also require **Screen & System Audio Recording**. Operating system permissions still apply in Full Access.
 

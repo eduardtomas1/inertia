@@ -648,6 +648,7 @@ export interface ProviderHostToolApprovalRequest {
 export interface ProviderHostToolCall {
   providerThreadId: string;
   providerTurnId: string;
+  imageInputAvailable?: boolean;
   toolCallId: string;
   providerItemId?: string;
   tool: string;

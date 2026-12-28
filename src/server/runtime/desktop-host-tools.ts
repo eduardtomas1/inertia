@@ -44,7 +44,7 @@ export const DESKTOP_INSTRUCTION = {
 export function desktopImagesAccepted(turn: AgentTurn, providers: readonly ProviderInfo[]): boolean {
   return !harnessImageInputUnavailableReason(turn.modelSelection.harnessId)
     && turn.modelSelection.backendProfileId === providerNativeBackendProfile(turn.providerId).id
-    && modelSupportsImages(turn, providers);
+    && modelSupportsImages(turn, providers, { requireKnownDefault: true });
 }
 
 interface Session {
@@ -149,6 +149,10 @@ export class DesktopHostTools {
     }
     if (session?.closed || call.signal.aborted) return failure(session?.closed ?? "stopped");
     if (session?.busy) return failure("busy");
+    if (session?.images && call.imageInputAvailable === false) {
+      this.end(session);
+      return failure("stopped");
+    }
     if (!session && [...this.sessions.values()].some((other) => !other.closed)) return failure("busy");
     const fullAccess = conversation.accessMode === "full" && turn.accessMode === "full";
     const plan = turn.interactionMode === "plan" || conversation.interactionMode === "plan";
@@ -171,7 +175,7 @@ export class DesktopHostTools {
       if (control && plan) return failure("plan");
       session = {
         owner: { projectId: conversation.projectId, conversationId: conversation.id, turnId: turn.id, runId: turn.runId, sessionId: randomUUID() },
-        scope, fullAccess, sharing: false, control, images, busy: false,
+        scope, fullAccess, sharing: false, control, images: images && call.imageInputAvailable !== false, busy: false,
       };
       this.sessions.set(turn.id, session);
     }
@@ -200,10 +204,10 @@ export class DesktopHostTools {
           title: desktop ? (session.control ? "Allow control of your desktop?" : "Share a view of your desktop?")
             : session.control ? "Allow control of one app window?" : "Share a view of one app window?",
           detail: desktop
-            ? "Shares text" + (images ? " and screenshots" : "") + " across apps and displays."
+            ? "Shares text" + (session.images ? " and screenshots" : "") + " across apps and displays."
               + (session.control ? " " + provider + " can switch apps, click, type and use shortcuts." : "")
               + " Ends with this turn, after five minutes or when you press Ctrl+Shift+U."
-            : "This chat’s provider receives the window’s text" + (images ? " and masked screenshots." : ".")
+            : "This chat’s provider receives the window’s text" + (session.images ? " and masked screenshots." : ".")
               + (session.control ? " The agent can activate controls and replace text." : "") + " Use a window without private data.",
           reason: desktop
             ? provider + (session.control ? " can see and control your desktop." : " can see your desktop.") + " Hide anything private first."
@@ -243,7 +247,7 @@ export class DesktopHostTools {
         return failure("protected");
       }
       return { success: true, text: boundedObservation(payload), ...(session.images && session.sharing && result.image
-        ? { images: [{ mimeType: "image/png", data: result.image }] } : {}) };
+        ? { images: [{ mimeType: result.image.startsWith("/9j/") ? "image/jpeg" : "image/png", data: result.image }] } : {}) };
     } catch {
       this.end(session);
       return failure(input.kind === "observe" || input.kind === "windows" ? "unavailable" : "uncertain");

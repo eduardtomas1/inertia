@@ -94,8 +94,9 @@ export const desktopResultSchema = z.discriminatedUnion("ok", [
   z.strictObject({
     ok: z.literal(true),
     text: z.string().max(MAX_PROVIDER_HOST_TOOL_RESULT_BYTES).refine((value) => Buffer.byteLength(value) <= MAX_PROVIDER_HOST_TOOL_RESULT_BYTES),
-    image: z.string().min(32).max(4 * Math.ceil(MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES / 3)).startsWith("iVBORw0KGgo")
-      .refine((value) => value.length % 4 === 0 && !/[^a-zA-Z0-9+/]/u.test(value.replace(/={1,2}$/u, ""))
+    image: z.string().min(32).max(4 * Math.ceil(MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES / 3))
+      .refine((value) => (value.startsWith("iVBORw0KGgo") || value.startsWith("/9j/"))
+        && value.length % 4 === 0 && !/[^a-zA-Z0-9+/]/u.test(value.replace(/={1,2}$/u, ""))
         && Buffer.byteLength(value, "base64") <= MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES).optional(),
   }),
   z.strictObject({ ok: z.literal(false), code: z.enum(Object.keys(desktopErrors) as (keyof typeof desktopErrors)[]) }),

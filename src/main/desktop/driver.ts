@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { DesktopAction, DesktopInput, DesktopResult, DesktopStart } from "../../node/desktop-protocol.js";
-import { MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES } from "../../shared/provider-host-tools.js";
 import { protectedGeometry, snapshotImageScale, windowImageSize } from "../snapshot-geometry.js";
-import { maskedWindowImage } from "../snapshot-image.js";
+import { encodeDesktopImage, maskedWindowImage } from "../snapshot-image.js";
 import { desktopAction, inspectControls, verifyField, type DesktopTree, type FieldWrite } from "./controls.js";
 import { sameView, sameWindow, type DesktopTarget, type targetPixels } from "./target.js";
 
@@ -76,7 +75,7 @@ export class DesktopDriver {
       if (protectedGeometry(tree.masks) !== protectedGeometry(after.masks)) throw new Error("unstable");
       const masked = maskedWindowImage(shot, frame, scale, tree.masks, 1280);
       tree = after;
-      if (masked.png.length <= MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES) image = masked.png.toString("base64");
+      image = encodeDesktopImage(masked, this.grant.provider);
     }
     const verification = await verifyField(tree, written);
     if (!sameView(target, await this.foreground())) throw new Error("unstable");

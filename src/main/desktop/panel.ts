@@ -133,6 +133,9 @@ export class DesktopPanel {
     contents.once("render-process-gone", stop);
     this.window.once("closed", stop);
     this.window.setContentProtection(true);
+    if (process.platform === "darwin") {
+      this.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    }
   }
 
   private allow(): void {
@@ -175,7 +178,7 @@ export class DesktopPanel {
         const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - height));
         this.window.setBounds({ ...bounds, x, y, height });
       }
-      this.window.showInactive();
+      if (!this.window.isVisible()) this.window.showInactive();
       this.token = state.token;
     } catch {
       if (revision === this.revision) this.stop();

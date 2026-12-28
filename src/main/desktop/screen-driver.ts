@@ -2,10 +2,9 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import xa11y, { type InputSim, type Screenshot } from "@crowecawcaw/xa11y";
 import type { DesktopAction, DesktopInput, DesktopResult, DesktopStart } from "../../node/desktop-protocol.js";
-import { MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES } from "../../shared/provider-host-tools.js";
 import type { SnapshotRect } from "../../shared/snapshots.js";
 import { protectedGeometry, snapshotImageScale, windowImageSize } from "../snapshot-geometry.js";
-import { maskedWindowImage } from "../snapshot-image.js";
+import { encodeDesktopImage, maskedWindowImage } from "../snapshot-image.js";
 import { macInputHeld } from "../snapshot-macos-window.js";
 import { inspectControls, verifyField, type DesktopTree, type FieldWrite } from "./controls.js";
 import { checkSurfaces, pointerTargets, screenAction, type ScreenPrompt, type ScreenView } from "./screen-input.js";
@@ -133,8 +132,7 @@ export class ScreenDriver {
       if (treeChanged(view.tree, tree)) throw new Error("unstable");
       view.tree = tree;
       const masks = [...layout.masks, ...tree?.masks ?? []];
-      const { png } = maskedWindowImage(shot, frame, scale, masks, maxEdge);
-      if (png.length <= MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES) image = png.toString("base64");
+      image = encodeDesktopImage(maskedWindowImage(shot, frame, scale, masks, maxEdge), this.grant.provider);
     }
     const verification = await verifyField(view.tree, written);
     const final = await verifyWindows();

@@ -28,7 +28,8 @@ export class DesktopBridgeClient implements DesktopBridge {
     const requestId = randomUUID();
     return new Promise((resolve) => {
       const cancel = (): void => this.close(owner);
-      const timeout = setTimeout(cancel, action.kind === "start" ? 135_000 : 75_000);
+      const input = action.kind !== "start" && action.kind !== "observe" && action.kind !== "windows";
+      const timeout = setTimeout(cancel, action.kind === "start" ? 160_000 : input ? 150_000 : 60_000);
       timeout.unref();
       const settle = (result: DesktopResult): void => {
         clearTimeout(timeout);
@@ -36,7 +37,6 @@ export class DesktopBridgeClient implements DesktopBridge {
         this.pending = undefined;
         resolve(result);
       };
-      const input = action.kind !== "start" && action.kind !== "observe" && action.kind !== "windows";
       this.pending = { owner, requestId, input, settle };
       signal.addEventListener("abort", cancel, { once: true });
       try { this.post({ type: "runtime.desktop-request", requestId, owner, action }); }

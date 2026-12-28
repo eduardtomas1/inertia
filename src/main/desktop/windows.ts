@@ -21,6 +21,24 @@ function ensureUser(): void {
   userReady = true;
 }
 
+function packedPoint(x: number, y: number): bigint {
+  return BigInt.asUintN(32, BigInt(x)) | (BigInt(y) << 32n);
+}
+
+export function physicalDisplay(frame: SnapshotRect): SnapshotRect {
+  ensureUser();
+  const center = packedPoint(frame.x + Math.floor(frame.width / 2), frame.y + Math.floor(frame.height / 2));
+  const handle = call(user, "MonitorFromPoint", D.BigInt, [D.BigInt, D.U32], [center, 0]);
+  const info = Buffer.alloc(40);
+  info.writeUInt32LE(info.length);
+  if (!handle || !call(user, "GetMonitorInfoW", D.I32, [D.BigInt, D.U8Array], [handle, info])) throw new Error("display");
+  const x = info.readInt32LE(4), y = info.readInt32LE(8);
+  const width = info.readInt32LE(12) - x, height = info.readInt32LE(16) - y;
+  if (width <= 0 || height <= 0 || width * height > 64_000_000 || Math.abs(frame.x - x) > 4 || Math.abs(frame.y - y) > 4
+    || Math.abs(frame.width - width) > 4 || Math.abs(frame.height - height) > 4) throw new Error("display");
+  return { x, y, width, height };
+}
+
 export function allowWorkerActivation(workerPid: number): void {
   if (!Number.isSafeInteger(workerPid) || workerPid <= 0 || workerPid >= 0xffffffff) throw new Error("Invalid worker.");
   ensureUser();
@@ -64,8 +82,9 @@ export function listWindows() {
     handle = call(user, "GetWindow", D.BigInt, [D.BigInt, D.U32], [current, 2]);
     if (!handle && !call(user, "IsWindow", D.I32, [D.BigInt], [current])) throw new Error("unstable");
     if (!call(user, "IsWindowVisible", D.I32, [D.BigInt], [current])
-      || !call(user, "GetWindowThreadProcessId", D.U32, [D.BigInt, D.U8Array], [current, owner])
-      || !call(user, "GetWindowRect", D.I32, [D.BigInt, D.U8Array], [current, rect])) continue;
+      || !call(user, "GetWindowThreadProcessId", D.U32, [D.BigInt, D.U8Array], [current, owner])) continue;
+    if (call(dwm, "DwmGetWindowAttribute", D.I32, [D.BigInt, D.U32, D.U8Array, D.U32], [current, 9, rect, 16])
+      && !call(user, "GetWindowRect", D.I32, [D.BigInt, D.U8Array], [current, rect])) continue;
     const x = rect.readInt32LE(0), y = rect.readInt32LE(4);
     const width = rect.readInt32LE(8) - x, height = rect.readInt32LE(12) - y;
     if (width <= 0 || height <= 0 || (!call(dwm, "DwmGetWindowAttribute", D.I32,
@@ -92,7 +111,7 @@ export function nativeWindowId(handle: unknown): number | null {
 
 export function windowAt({ x, y }: { x: number; y: number }): number | null {
   ensureUser();
-  const point = BigInt.asUintN(32, BigInt(x)) | (BigInt(y) << 32n);
+  const point = packedPoint(x, y);
   const child = call(user, "WindowFromPoint", D.BigInt, [D.BigInt], [point]);
   return child ? nativeWindowId(call(user, "GetAncestor", D.BigInt, [D.BigInt, D.U32], [child, 2])) : null;
 }

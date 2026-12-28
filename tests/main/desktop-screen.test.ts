@@ -1,7 +1,8 @@
+import { randomFillSync } from "node:crypto";
 import type { InputSim } from "@crowecawcaw/xa11y";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DesktopInput, DesktopResult, DesktopStart } from "../../src/node/desktop-protocol";
+import { desktopResultSchema, type DesktopInput, type DesktopResult, type DesktopStart } from "../../src/node/desktop-protocol";
 import type { DesktopTree } from "../../src/main/desktop/controls";
 import { ScreenDriver } from "../../src/main/desktop/screen-driver";
 import { displayLayout, displayOf, surfaceAt, windowList, type ScreenWindow } from "../../src/main/desktop/screen-windows";
@@ -108,6 +109,24 @@ describe("whole desktop", () => {
     await act({ kind: "move", observationId: data(result).observationId, point: { x: 1279, y: 959 } });
     expect(device.moveTo).toHaveBeenCalledWith([639, 479]);
     expect(JSON.stringify(result.text)).not.toContain("Private");
+  });
+
+  it("fits busy screens within a small event frame without changing coordinates or revealing fields", async () => {
+    const { io, observe } = fixture({ provider: "kimi", images: true });
+    const pixels = Buffer.alloc(1280 * 960 * 4);
+    randomFillSync(pixels);
+    for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
+    io.pixels.mockResolvedValueOnce({ width: 1280, height: 960, pixels, mappingAvailable: true, effectiveRegion: frame });
+    io.tree.mockResolvedValue({ ...empty, masks: [{ x: 80, y: 80, width: 180, height: 70 }] });
+    const result = desktopResultSchema.parse(await observe());
+    if (!result.ok || !result.image) throw new Error("Missing image");
+    expect(result.image).toMatch(/^\/9j\//u);
+    expect(result.image.length + 2 * 32 * 1024).toBeLessThan(1024 * 1024);
+    const image = await loadImage(Buffer.from(result.image, "base64"));
+    expect([image.width, image.height]).toEqual([1280, 960]);
+    const context = createCanvas(1280, 960).getContext("2d");
+    context.drawImage(image, 0, 0);
+    expect(context.getImageData(240, 200, 1, 1).data[0]).toBeLessThan(42);
   });
 
   it("runs real input gestures with fresh observations and no per-action Full Access prompts", async () => {

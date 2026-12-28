@@ -7,7 +7,7 @@ const native = vi.hoisted(() => ({
   desktop: vi.fn(), options: vi.fn(),
 }));
 vi.mock("../../src/main/snapshot-macos-window", () => ({ stopMacWindowCaptures: native.cleanup }));
-vi.mock("../../src/main/desktop/windows", () => ({ activeWindow: native.active }));
+vi.mock("../../src/main/desktop/windows", () => ({ activeWindow: native.active, physicalDisplay: (frame: unknown) => frame }));
 vi.mock("../../src/main/desktop/target", () => ({
   foregroundTarget: native.current, selectTarget: native.select, desktopWindows: native.list,
   sameWindow: (a: unknown, b: unknown) => a === b, sameView: (a: unknown, b: unknown) => a === b,

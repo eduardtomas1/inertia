@@ -631,7 +631,10 @@ Adding the pack changes the registry's definition digest.
 `inertia.desktop` (revision 1) offers nine deferred tools for [computer use](user/computer-use.md)
 on Windows and macOS. Projects opt in with `desktopAccess`. The bridge checks
 the current project and turn before each call. Turning the setting off revokes existing sessions.
-Codex registers the pack when an enabled thread starts.
+Codex registers the pack when an enabled thread starts. On the built-in
+Cursor SDK route, Inertia checks the SDK installation for the active turn
+and exposes only the nine desktop tools. That route receives text only.
+ACP and OpenCode sessions must negotiate image input before capture.
 
 | Tool | Scope |
 |---|---|

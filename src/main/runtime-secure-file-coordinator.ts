@@ -14,6 +14,8 @@ import type {
 } from "../node/conversation-attachment-store-child.js";
 import { RuntimeConversationAttachmentStoreCoordinator } from "./runtime-conversation-attachment-store-coordinator.js";
 import { RuntimeAgentBrowserCoordinator } from "./runtime-agent-browser-coordinator.js";
+import { DesktopCoordinator, type CreateDesktopSession } from "./desktop/coordinator.js";
+import type { DesktopEvent } from "../node/desktop-protocol.js";
 import type { DocumentPreparationRunner } from "../node/document-preparation";
 import type { RuntimeDocumentPreparationEvent } from "../node/runtime-document-preparation-protocol";
 import { RuntimeDocumentPreparationCoordinator } from "./runtime-document-preparation-coordinator";
@@ -38,11 +40,13 @@ type AgentBrowserEvent = Extract<
 >;
 
 type RuntimeSecureFileBrokerEvent = SecureFileRequestEvent | ConversationAttachmentStoreEvent
-  | AgentBrowserEvent | RuntimeDocumentPreparationEvent | RuntimeIssueEvidenceRequest;
+  | AgentBrowserEvent | DesktopEvent | RuntimeDocumentPreparationEvent | RuntimeIssueEvidenceRequest;
 
 export function isRuntimeSecureFileBrokerEvent(event: RuntimeWorkerEvent): event is RuntimeSecureFileBrokerEvent {
   return event.type === "runtime.secure-file-request"
     || event.type === "runtime.issue-evidence-request"
+    || event.type === "runtime.desktop-request"
+    || event.type === "runtime.desktop-close"
     || event.type === "runtime.agent-browser-request"
     || event.type === "runtime.agent-browser-cancel"
     || event.type === "runtime.conversation-attachment-store-request"
@@ -63,6 +67,7 @@ interface RuntimeSecureFileCoordinatorOptions {
   readonly conversationAttachmentStoreAuthority?: ConversationAttachmentStoreAuthority;
   readonly conversationAttachmentSourceRoot?: string;
   readonly agentBrowserBroker?: RuntimeAgentBrowserBroker;
+  readonly desktopSession?: CreateDesktopSession;
   readonly documentPreparationRunner?: DocumentPreparationRunner;
   readonly issueEvidenceBroker?: RuntimeIssueEvidenceBroker;
   readonly accepts: (record: RuntimeProcessRecord) => boolean;
@@ -80,11 +85,13 @@ export class RuntimeSecureFileCoordinator {
   private readonly conversationAttachmentStore:
     RuntimeConversationAttachmentStoreCoordinator;
   private readonly agentBrowser: RuntimeAgentBrowserCoordinator;
+  private readonly desktop: DesktopCoordinator;
   private readonly documents: RuntimeDocumentPreparationCoordinator;
   private readonly issueEvidence: RuntimeIssueEvidenceCoordinator;
 
   constructor(options: RuntimeSecureFileCoordinatorOptions) {
     this.broker = options.broker;
+    this.desktop = new DesktopCoordinator(options);
     this.accepts = options.accepts;
     this.post = options.post;
     this.issueEvidence = new RuntimeIssueEvidenceCoordinator({
@@ -116,6 +123,10 @@ export class RuntimeSecureFileCoordinator {
     record: RuntimeProcessRecord,
     event: RuntimeSecureFileBrokerEvent,
   ): void {
+    if (event.type === "runtime.desktop-request" || event.type === "runtime.desktop-close") {
+      this.desktop.handle(record, event);
+      return;
+    }
     if (event.type === "runtime.issue-evidence-request") {
       this.issueEvidence.handle(record, event);
       return;
@@ -181,6 +192,7 @@ export class RuntimeSecureFileCoordinator {
   }
 
   clear(record: RuntimeProcessRecord | null): void {
+    this.desktop.clear(record);
     this.issueEvidence.clear(record);
     this.agentBrowser.clear(record);
     this.conversationAttachmentStore.clear(record);
@@ -194,7 +206,7 @@ export class RuntimeSecureFileCoordinator {
   }
 
   hasUtilityOperations(record: RuntimeProcessRecord | null): boolean {
-    return this.conversationAttachmentStore.hasOperations(record) || this.documents.hasOperations(record);
+    return this.desktop.hasOperations(record) || this.conversationAttachmentStore.hasOperations(record) || this.documents.hasOperations(record);
   }
 
   async drain(
@@ -202,6 +214,7 @@ export class RuntimeSecureFileCoordinator {
     suppressReplies = false,
   ): Promise<boolean> {
     const results = await Promise.all([
+      this.desktop.drain(record),
       this.conversationAttachmentStore.drain(record, suppressReplies),
       this.documents.drain(record, suppressReplies),
     ]);
@@ -209,12 +222,13 @@ export class RuntimeSecureFileCoordinator {
   }
 
   async shutdown(): Promise<boolean> {
-    const [secureFiles, conversationAttachments, documents] = await Promise.all([
+    const [secureFiles, conversationAttachments, documents, desktop] = await Promise.all([
       this.broker?.shutdown?.() ?? Promise.resolve(true),
       this.conversationAttachmentStore.shutdown(),
       this.documents.shutdown(),
+      this.desktop.shutdown(),
     ]);
-    return secureFiles && conversationAttachments && documents;
+    return secureFiles && conversationAttachments && documents && desktop;
   }
 
   private reply(

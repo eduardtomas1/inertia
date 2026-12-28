@@ -378,6 +378,7 @@ export interface SubagentTrace {
 
 export interface AgentApprovalRequest {
   id: string;
+  scope?: "turn";
   /** Captured when the request is emitted; provider switches must not relabel it. */
   providerId: ProviderId;
   conversationId: string;

@@ -154,6 +154,7 @@ export function createTurnRuntime(
       validateModelSelection: (selection) =>
         backendProfileController.validateSelection(selection),
       refreshProviderMetadata: createTurnUsageRefresh(providerUsage),
+      releaseDesktopWindow: (turn) => boot.agentThreads?.manager.releaseDesktopWindow(turn),
       onTurnSettled: (turn, settlement) => dispatchSettledTurnOwners(turn, [
         (settled) => queuedMessages?.onTurnSettled(settled),
         (settled) => conversationTitles.onTurnSettled(settled, settlement),
@@ -182,6 +183,7 @@ export function createTurnRuntime(
     messageQueue: () => queuedMessages,
     conversationAttachments: initializedConversationAttachments,
     agentBrowser: options.agentBrowser, watcherPolicy, delegation: delegation.service,
+    desktop: options.desktop,
     scheduledTasks: () => scheduledTasks?.service,
     backendCredentials: options.backendCredentials, lifetime: runtimeLifetimeAbort.signal,
   });

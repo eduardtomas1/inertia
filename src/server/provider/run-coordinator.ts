@@ -31,6 +31,7 @@ import {
 } from "./contracts";
 import { createProviderEmitter, providerCallbacksFromHarness, type ProviderEmitter } from "./emitter";
 import { routedFreshSessionFallback, startHarnessWithFreshSessionFallback } from "./fresh-session-fallback";
+import { withRunImageCapability } from "./host-tool-exposure";
 import type { ProviderMetadataCache } from "./metadata";
 import { ProviderInstallationAdmissionError } from "./installation-lease";
 import {
@@ -642,6 +643,7 @@ export class ProviderRunCoordinator {
         active.harnessStartInvoked = true;
         // Offered only where a successful negotiation would make `history-injection` available to this run.
         const historyInjectionAdmitted = () => runCapabilityAvailable("history-injection", ["history-injection"]);
+        const tools = callbacks.hostTools;
         harnessRun = startHarnessWithFreshSessionFallback(harness, {
           input: launchInput,
           cursorSdk: this.options.cursorSdk,
@@ -661,7 +663,7 @@ export class ProviderRunCoordinator {
             : {}),
           callbacks: providerCallbacksFromHarness(compatibilityEmitter, observeCapability),
           ...(callbacks.onSteerRead ? { onSteerRead: callbacks.onSteerRead } : {}),
-          ...(callbacks.hostTools ? { hostTools: callbacks.hostTools } : {}),
+          ...(tools ? { hostTools: withRunImageCapability(tools, () => active.capabilityAvailable("images")) } : {}),
           ...(callbacks.historyInjection && historyInjectionAdmitted() ? { historyInjection: callbacks.historyInjection } : {}),
         }, routedFreshSessionFallback(callbacks.freshSessionFallback, (onEvent) => {
           // Capability evidence belongs to one harness process; the replacement observes its own and,

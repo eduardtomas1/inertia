@@ -46,6 +46,42 @@
       "claude": 830,
       "codex": 762
     },
+    "inertia_desktop_windows": {
+      "claude": 602,
+      "codex": 535
+    },
+    "inertia_desktop_observe": {
+      "claude": 912,
+      "codex": 845
+    },
+    "inertia_desktop_click": {
+      "claude": 1182,
+      "codex": 1115
+    },
+    "inertia_desktop_move": {
+      "claude": 787,
+      "codex": 720
+    },
+    "inertia_desktop_drag": {
+      "claude": 1178,
+      "codex": 1111
+    },
+    "inertia_desktop_type": {
+      "claude": 817,
+      "codex": 750
+    },
+    "inertia_desktop_keypress": {
+      "claude": 952,
+      "codex": 885
+    },
+    "inertia_desktop_scroll": {
+      "claude": 1045,
+      "codex": 978
+    },
+    "inertia_desktop_stop": {
+      "claude": 262,
+      "codex": 194
+    },
     "inertia_browser_navigate": {
       "claude": 873,
       "codex": 806
@@ -287,6 +323,7 @@
   },
   "instructions": {
     "inertia-cad": 433,
+    "inertia-desktop": 352,
     "inertia-frontend-workbench": 541,
     "inertia-orchestration": 1492,
     "inertia-secrets": 318,
@@ -300,24 +337,28 @@
       "withBrowser": 8337,
       "withoutBrowser": 7796,
       "withCad": 8770,
+      "withDesktop": 9122,
       "subagent": 8129
     },
     "codex": {
       "withBrowser": 7713,
       "withoutBrowser": 7172,
       "withCad": 8146,
+      "withDesktop": 8498,
       "subagent": 7505
     },
     "cursorKimi": {
       "withBrowser": 9036,
       "withoutBrowser": 8495,
       "withCad": 9469,
+      "withDesktop": 9821,
       "subagent": 8828
     },
     "opencode": {
       "withBrowser": 9036,
       "withoutBrowser": 8495,
       "withCad": 9469,
+      "withDesktop": 9821,
       "subagent": 8828
     }
   }

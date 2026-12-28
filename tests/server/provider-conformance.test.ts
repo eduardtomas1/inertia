@@ -1011,6 +1011,58 @@ describe("production provider lifecycle conformance", () => {
     },
   );
 
+  it("uses the current Cursor SDK installation to attest desktop callbacks independently from ACP", async () => {
+    const route = PRODUCTION_HARNESSES.find((entry) => entry.harnessId === "cursor-sdk")!;
+    const controlled = controlledManager(route, "cursor", true);
+    const input = inputFor(route);
+    const available = () => controlled.manager.providerCapabilityAvailable(input, "host-tool-bridge", ["host-tool-bridge"]);
+    expect(available()).toBe(false);
+    await controlled.detect();
+    expect(available()).toBe(true);
+    expect(controlled.manager.providerCapabilityAvailable(input, "images")).toBe(false);
+    controlled.replaceInstallation();
+    expect(available()).toBe(false);
+  });
+
+  it.each(["cursor-acp", "kimi-acp", "grok-acp", "antigravity-acp", "opencode-sdk"])(
+    "binds host tool image input to the live %s negotiation",
+    async (harnessId) => {
+      const route = PRODUCTION_HARNESSES.find((entry) => entry.harnessId === harnessId)!;
+      const controlled = controlledManager(route, route.providerId, true);
+      const input = inputFor(route);
+      await controlled.detect();
+      const observed: (boolean | undefined)[] = [];
+      const running = controlled.manager.run(input, {
+        hostTools: {
+          definitions: [],
+          invoke: async (call) => {
+            observed.push(call.imageInputAvailable);
+            return { success: true, text: "{}" };
+          },
+        },
+      });
+      const invoke = () => controlled.starts[0]!.hostTools!.invoke({
+        providerThreadId: "thread", providerTurnId: "turn", toolCallId: "tool-" + observed.length,
+        tool: "inertia_desktop_observe", arguments: {}, signal: new AbortController().signal,
+        requestApproval: async () => "deny", imageInputAvailable: true,
+      });
+      await invoke();
+      for (const available of [true, false]) {
+        controlled.emit({
+          providerId: input.providerId, conversationId: input.conversationId, runId: input.runId, turnId: input.turnId,
+          type: "capability-observation", capabilityId: "images", available,
+        });
+        await invoke();
+      }
+      controlled.resolve({
+        ...providerRunTerminal(input, "completed"), text: "", textTruncated: false, exitCode: 0,
+        signal: null, cleanupConfirmed: true,
+      });
+      await expect(running).resolves.toMatchObject({ status: "completed" });
+      expect(observed).toEqual([false, true, false]);
+    },
+  );
+
   it("accepts a negotiated Cursor event after an exact-run observation", async () => {
     const route = PRODUCTION_HARNESSES.find(
       ({ harnessId }) => harnessId === "cursor-acp",

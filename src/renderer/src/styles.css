@@ -6321,8 +6321,7 @@ button.header-breadcrumb-project:hover {
   color: var(--status-completed);
 }
 
-.pre-merge-state.is-mismatch,
-.pre-merge-state.is-changed {
+.pre-merge-state.is-mismatch {
   color: var(--danger);
 }
 

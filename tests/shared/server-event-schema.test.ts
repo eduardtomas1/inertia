@@ -452,6 +452,13 @@ describe("server event request-result trust boundary", () => {
   it.each([
     undefined, null, { state: "passed", detail: "Missing checks.", checks: [] },
     { ...preMergeConfidence.requiredChecks, state: "green" },
+    { ...preMergeConfidence.requiredChecks, state: "pending" },
+    { ...preMergeConfidence.requiredChecks, state: "missing" },
+    { ...preMergeConfidence.requiredChecks, state: "failed" },
+    { ...preMergeConfidence.requiredChecks, state: "unknown", checks: [] },
+    ...["file:///private", "https://github.com@outside.com/repo", "https://github.com/openai/codex/releases/download/a/b"].map(
+      (detailsUrl) => ({ ...preMergeConfidence.requiredChecks, checks: [{ ...preMergeConfidence.requiredChecks.checks[0], detailsUrl }] }),
+    ),
     { ...preMergeConfidence.requiredChecks, checks: [{ ...preMergeConfidence.requiredChecks.checks[0], state: "pending" }] },
     { ...preMergeConfidence.requiredChecks, checks: [{ ...preMergeConfidence.requiredChecks.checks[0], sourceAppId: "77" }] },
     { ...preMergeConfidence.requiredChecks, checks: [{ ...preMergeConfidence.requiredChecks.checks[0], detailsUrl: 1 }] },

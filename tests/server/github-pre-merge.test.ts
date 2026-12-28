@@ -136,7 +136,7 @@ async function inspectFixture(options: {
     pullRequest: {
       ...identity,
       baseRef: {
-        name: "main", refUpdateRule: { requiredStatusCheckContexts: contexts },
+        name: "main", target: { oid: "c".repeat(40) }, refUpdateRule: { requiredStatusCheckContexts: contexts },
         rules: { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false } },
       },
       commits: { nodes: [{ commit: { oid: head, statusCheckRollup: {
@@ -169,7 +169,7 @@ async function inspectFixture(options: {
     if (args[1] === "graphql") return response(cliOptions.input?.includes("reviewThreads") ? review : graph);
     if (args[3]?.includes("/branches/")) {
       if (options.accessFailure) throw options.accessFailure;
-      return response({ name: "main", protected: true, commit: { sha: identity.baseRefOid }, protection });
+      return response({ name: "main", protected: true, commit: { sha: "c".repeat(40) }, protection });
     }
     return response(associated);
   });
@@ -207,9 +207,10 @@ describe("GitHub pre-merge confidence", () => {
     expect(runCli).toHaveBeenCalledTimes(6);
     for (const [executable, args, options] of runCli.mock.calls) {
       expect(executable).toBe("/fake/gh");
-      expect(options).toMatchObject({ cwd: root, signal, timeoutMs: 30_000, maxOutputBytes: 1024 * 1024 });
+      expect(options).toMatchObject({ cwd: root, signal, timeoutMs: 20_000, maxOutputBytes: 1024 * 1024 });
+      if (args[0] === "api") expect(args.slice(-2)).toEqual(["--hostname", "github.com"]);
       if (args[1] === "graphql") {
-        expect(args).toEqual(["api", "graphql", "--input", "-"]);
+        expect(args).toEqual(["api", "graphql", "--input", "-", "--hostname", "github.com"]);
         expect(options.input).not.toContain("token");
         expect(JSON.parse(options.input ?? "{}").query).toContain("query");
       } else if (args[0] === "api") {
@@ -217,6 +218,8 @@ describe("GitHub pre-merge confidence", () => {
       } else {
         expect(args.slice(0, 3)).toEqual(["pr", "view", "42"]);
         expect(args.at(-1)).toContain("headRepository");
+        expect(args.at(-1)).toContain("headRepositoryOwner");
+        expect(args.at(-1)).not.toContain("baseRefOid");
       }
     }
     expect(runCli.mock.calls[0]?.[1][3]).toBe(`repos/openai/codex/commits/${head}/pulls?per_page=100`);
@@ -258,6 +261,14 @@ describe("GitHub pre-merge confidence", () => {
     ]));
   });
 
+  it("keeps a failed check blocking while another check is pending", async () => {
+    const { confidence } = await inspectFixture({
+      checks: [...platformChecks, { name: "Lint", workflowName: "CI", status: "COMPLETED", conclusion: "FAILURE" },
+        { name: "Coverage", workflowName: "CI", status: "IN_PROGRESS", conclusion: "" }],
+    });
+    expect(confidence.mergeReadiness).toMatchObject({ state: "blocked", blockers: ["1 check failed.", "1 check is pending."] });
+  });
+
   it("shows unknown when rule access fails without erasing independently verified check results", async () => {
     const { confidence } = await inspectFixture({
       accessFailure: new RestrictedCliError("failed", "private response", undefined, "repository"),
@@ -266,6 +277,8 @@ describe("GitHub pre-merge confidence", () => {
       state: "unavailable",
       requiredChecks: { state: "unknown", checks: [], detail: expect.stringContaining("access") },
       identity: { state: "exact" },
+      mergeReadiness: { state: "unknown" },
+      reviewThreadsTruncated: false,
     });
     expect(confidence.checks).toHaveLength(3);
     expect(JSON.stringify(confidence)).not.toContain("private response");
@@ -282,13 +295,30 @@ describe("GitHub pre-merge confidence", () => {
     expect(confidence.mergeReadiness.blockers).toContain("GitHub reported no checks for this head.");
   });
 
-  it("withholds green when GitHub reports more review threads than the bounded page", async () => {
+  it("accepts a legacy CLI head repository when the live base has advanced past the PR baseline", async () => {
+    const { confidence } = await inspectFixture({
+      prOverrides: { headRepository: { name: "codex" }, headRepositoryOwner: { login: "openai" }, baseRefOid: undefined },
+    });
+    expect(confidence).toMatchObject({ state: "ready", requiredChecks: { state: "passed" } });
+  });
+
+  it("keeps verified checks separate from changed-file truncation and incidental check order", async () => {
+    const { confidence } = await inspectFixture({
+      prOverrides: { changedFiles: 202 },
+      finalOverrides: { statusCheckRollup: [...platformChecks].reverse() },
+    });
+    expect(confidence).toMatchObject({
+      filesTruncated: true, requiredChecks: { state: "passed" }, mergeReadiness: { state: "blocked" },
+    });
+  });
+
+  it("keeps verified checks separate from incomplete review evidence", async () => {
     const { confidence } = await inspectFixture({ reviewTruncated: true });
     expect(confidence).toMatchObject({
       state: "unavailable",
       unavailableReason: "GitHub review-thread evidence is truncated.",
       reviewThreadsTruncated: true,
-      requiredChecks: { state: "unknown" },
+      requiredChecks: { state: "passed" },
       mergeReadiness: {
         state: "blocked",
         blockers: expect.arrayContaining(["GitHub evidence is incomplete or truncated."]),
@@ -306,8 +336,8 @@ describe("GitHub pre-merge confidence", () => {
     });
     expect(runCli.mock.calls[0]?.[1][3]).toBe(`repos/contributor/codex/commits/${head}/pulls?per_page=100`);
     expect(runCli.mock.calls[3]?.[1][3]).toBe("repos/openai/codex/branches/main");
-    expect(runCli.mock.calls[1]?.[1]).toContain("openai/codex");
-    expect(runCli.mock.calls[5]?.[1]).toContain("openai/codex");
+    expect(runCli.mock.calls[1]?.[1]).toContain("github.com/openai/codex");
+    expect(runCli.mock.calls[5]?.[1]).toContain("github.com/openai/codex");
     for (const index of [2, 4]) {
       expect(JSON.parse(runCli.mock.calls[index]?.[2].input ?? "{}")).toMatchObject({
         variables: { owner: "openai", name: "codex", number: 73 },
@@ -320,7 +350,6 @@ describe("GitHub pre-merge confidence", () => {
     ["a different remote commit", { headRefOid: "d".repeat(40) }],
     ["a different source branch", { headRefName: "new-branch" }],
     ["a retargeted PR", { baseRefName: "release" }],
-    ["a change on the base", { baseRefOid: "d".repeat(40) }],
     ["a changed review", { updatedAt: "2026-08-22T15:01:00Z" }],
   ])("discards the previous verdict after %s", async (_reason, finalOverrides) => {
     const { confidence } = await inspectFixture({ finalOverrides });

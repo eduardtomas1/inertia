@@ -1,4 +1,5 @@
 import type { GitPreMergeEvidenceState } from "../../shared/contracts";
+import { isGitHubCheckUrl } from "../../shared/github-checks";
 
 export function safeGitHubUrl(value: unknown, repositoryBaseUrl: string, expectedPullNumber?: number): string | null {
   if (typeof value !== "string" || value.length > 4_096) return null;
@@ -21,7 +22,8 @@ export function safeGitHubUrl(value: unknown, repositoryBaseUrl: string, expecte
     }
     candidate.search = "";
     if (expectedPullNumber === undefined) candidate.hash = "";
-    return candidate.toString();
+    const url = candidate.toString();
+    return expectedPullNumber !== undefined || isGitHubCheckUrl(url) ? url : null;
   } catch {
     return null;
   }

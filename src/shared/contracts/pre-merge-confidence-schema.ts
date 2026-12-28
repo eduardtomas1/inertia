@@ -1,4 +1,5 @@
 import { plainObject } from "../plain-object";
+import { isGitHubCheckUrl, requiredCheckOutcome } from "../github-checks";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -43,23 +44,23 @@ function checkResult(value: unknown): value is UnknownRecord {
 function check(value: unknown): boolean {
   return checkResult(value)
     && nullableString(value, "workflow")
-    && nullableString(value, "detailsUrl")
+    && (value.detailsUrl === null || isGitHubCheckUrl(value.detailsUrl))
     && nullableString(value, "startedAt")
     && nullableString(value, "completedAt");
 }
 
-function requiredChecks(value: unknown): boolean {
+function requiredChecks(value: unknown, ready: boolean): boolean {
   return strings(value, "state", "detail")
     && oneOf(value, "state", ["passed", "none", "failed", "pending", "missing", "unknown"])
     && Array.isArray(value.checks)
     && value.checks.length <= 200
-    && (value.state === "unknown" || (value.state === "none") === (value.checks.length === 0))
+    && (!ready || value.state !== "unknown")
     && value.checks.every((entry: unknown) =>
       strings(entry, "name", "state")
       && oneOf(entry, "state", [...EVIDENCE_STATES, "approval"])
-      && nullableString(entry, "detailsUrl")
-      && (entry.sourceAppId === null || (integer(entry, "sourceAppId") && Number(entry.sourceAppId) > 0))
-      && (value.state !== "passed" || oneOf(entry, "state", ["passed", "neutral", "skipped"])));
+      && (entry.detailsUrl === null || isGitHubCheckUrl(entry.detailsUrl))
+      && (entry.sourceAppId === null || (integer(entry, "sourceAppId") && Number(entry.sourceAppId) > 0)))
+    && ((value.state === "unknown" && value.checks.length === 0) || requiredCheckOutcome(value.checks) === value.state);
 }
 
 function platform(value: unknown): boolean {
@@ -103,7 +104,7 @@ export function validatePreMergeConfidence(value: unknown): boolean {
     || typeof value.local.filesTruncated !== "boolean"
     || !strings(value.identity, "state", "detail")
     || !oneOf(value.identity, "state", ["exact", "mismatch", "changed", "unavailable"])
-    || !requiredChecks(value.requiredChecks)
+    || !requiredChecks(value.requiredChecks, value.state === "ready")
     || !arrayOf(value.checks, check)
     || typeof value.checksTruncated !== "boolean"
     || !arrayOf(value.platforms, platform)

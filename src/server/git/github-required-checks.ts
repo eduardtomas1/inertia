@@ -4,11 +4,12 @@ import type {
   GitPreMergeCheck,
 } from "../../shared/contracts";
 import { plainObject } from "../../shared/plain-object";
+import { requiredCheckOutcome } from "../../shared/github-checks";
 import { checkState, safeGitHubUrl } from "./github-check";
 
 const MAX_CHECKS = 100;
 const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
-const REPOSITORY = /^[a-z\d][a-z\d-]*\/(?!\.{1,2}$)[a-z\d_.-]+$/iu;
+const REPOSITORY = /^[a-z\d][a-z\d_-]*\/(?!\.{1,2}$)[a-z\d_.-]+$/iu;
 const QUERY = `
 query RequiredChecks($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name, followRenames: false) {
@@ -17,7 +18,7 @@ query RequiredChecks($owner: String!, $name: String!, $number: Int!) {
       number state headRefOid headRefName headRepository { nameWithOwner }
       baseRefName baseRefOid
       baseRef {
-        name
+        name target { oid }
         refUpdateRule { requiredStatusCheckContexts }
         rules(first: 100) {
           totalCount pageInfo { hasNextPage }
@@ -155,6 +156,7 @@ function includeRulesets(expected: ExpectedChecks, ref: RecordValue): boolean {
   if (ref.refUpdateRule === null) return true;
   if (!plainObject(ref.refUpdateRule)) return false;
   const contexts = ref.refUpdateRule.requiredStatusCheckContexts;
+  if (contexts === null) return true;
   return Array.isArray(contexts) && contexts.length <= MAX_CHECKS
     && contexts.every((name) => checkName(name) && expected.has(name));
 }
@@ -208,10 +210,12 @@ function summarize(expected: ExpectedChecks, reports: Report[], prChecksUrl: str
   let wrongSource = false;
   for (const [name, sourceAppId] of expected) {
     const named = reports.filter((report) => report.name === name);
-    if (sourceAppId !== null && named.some((report) => report.required && report.sourceAppId === null)) {
-      return unknownRequiredChecks("GitHub could not verify the app that reported a required check.");
-    }
     const matching = named.filter((report) => sourceAppId === null || report.sourceAppId === sourceAppId);
+    if (sourceAppId !== null && named.some((report) => report.required
+      && (report.sourceAppId === null || (matching.length > 0 && report.sourceAppId !== sourceAppId)))) {
+      checks.push({ name, sourceAppId, state: "unknown", detailsUrl: prChecksUrl });
+      continue;
+    }
     if (!matching.length) {
       wrongSource ||= named.length > 0;
       checks.push({ name, sourceAppId, state: "missing", detailsUrl: prChecksUrl });
@@ -224,16 +228,20 @@ function summarize(expected: ExpectedChecks, reports: Report[], prChecksUrl: str
       checks.push({ name, sourceAppId, state: report.state, detailsUrl: report.detailsUrl ?? prChecksUrl });
     }
   }
-  if (checks.some(({ state }) => state === "failed" || state === "cancelled")) {
+  const outcome = requiredCheckOutcome(checks);
+  if (outcome === "failed") {
     return { state: "failed", detail: "A required check failed or was cancelled.", checks };
   }
-  if (checks.some(({ state }) => state === "missing")) {
+  if (outcome === "unknown") {
+    return { state: "unknown", detail: "GitHub could not verify the app that reported a required check.", checks };
+  }
+  if (outcome === "missing") {
     const detail = wrongSource
       ? "A matching name was reported without the required GitHub App."
       : "A required check has not reported for this commit.";
     return { state: "missing", detail, checks };
   }
-  if (checks.some(({ state }) => state === "pending" || state === "approval")) {
+  if (outcome === "pending") {
     return { state: "pending", detail: "Waiting for required checks or approval.", checks };
   }
   const detail = checks.some(({ state }) => state === "skipped" || state === "neutral")
@@ -251,10 +259,17 @@ function checkResults(checks: readonly Pick<GitPreMergeCheck, "name" | "state">[
   return JSON.stringify(checks.map(({ name, state }) => JSON.stringify([name, state])).sort());
 }
 
+export function sameCheckResults(
+  left: readonly Pick<GitPreMergeCheck, "name" | "state">[],
+  right: readonly Pick<GitPreMergeCheck, "name" | "state">[],
+): boolean {
+  return checkResults(left) === checkResults(right);
+}
+
 function parseRequiredChecks(
   identity: PullRequestIdentity,
   expected: ExpectedChecks,
-  baseHead: string,
+  branchTip: string,
   response: unknown,
 ): ReadResult {
   if (!plainObject(response) || (response.errors !== undefined
@@ -268,8 +283,9 @@ function parseRequiredChecks(
   if (!repositoryMatches(repository, identity.repository) || pr.number !== identity.number || pr.state !== "OPEN"
     || pr.headRefOid !== identity.head || pr.headRefName !== identity.headBranch
     || !repositoryMatches(pr.headRepository, identity.headRepository)
-    || pr.baseRefName !== identity.baseBranch || pr.baseRefOid !== baseHead
-    || !plainObject(pr.baseRef) || pr.baseRef.name !== identity.baseBranch) return changed();
+    || pr.baseRefName !== identity.baseBranch || (identity.baseHead && pr.baseRefOid !== identity.baseHead)
+    || !plainObject(pr.baseRef) || pr.baseRef.name !== identity.baseBranch
+    || !plainObject(pr.baseRef.target) || pr.baseRef.target.oid !== branchTip) return changed();
   if (!includeRulesets(expected, pr.baseRef)) {
     return unknownRequiredChecks("GitHub’s base branch requirements are incomplete or unsupported.");
   }
@@ -293,7 +309,7 @@ function parseRequiredChecks(
     reports.push(report);
   }
   const reported = reports.map(({ name, reportedState }) => ({ name, state: reportedState }));
-  if (identity.checks && checkResults(identity.checks) !== checkResults(reported)) {
+  if (identity.checks && !sameCheckResults(identity.checks, reported)) {
     return unknownRequiredChecks("Check results changed during the refresh. Refresh to check the latest results.");
   }
   return summarize(expected, reports, `${repositoryBaseUrl}/pull/${identity.number}/checks`);
@@ -312,7 +328,7 @@ export async function readGitHubRequiredChecks(
     `repos/${repository}/branches/${encodeURIComponent(baseBranch)}`]));
   if (!plainObject(branch) || !plainObject(branch.commit) || typeof branch.commit.sha !== "string"
     || !SHA.test(branch.commit.sha)) return unknownRequiredChecks("GitHub did not return the base branch.");
-  if (branch.name !== baseBranch || (identity.baseHead && identity.baseHead !== branch.commit.sha)) return changed();
+  if (branch.name !== baseBranch) return changed();
   const expected = branchChecks(branch);
   if (!expected) return unknownRequiredChecks("GitHub could not confirm all required checks and their source apps.");
   const [owner, name] = repository.split("/");

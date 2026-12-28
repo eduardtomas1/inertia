@@ -10,12 +10,6 @@
   border-top: 1px solid var(--line-soft);
 }
 
-.pre-merge-dialog .dialog-shell-heading p {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .pre-merge-dialog .pre-merge-scroll {
   overflow-wrap: anywhere;
 }
@@ -80,7 +74,7 @@
 .pre-merge-dialog summary {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: var(--control-height);
   border-radius: var(--radius-xs);
   cursor: pointer;
@@ -91,7 +85,7 @@
   content: "";
   width: 6px;
   height: 6px;
-  margin: 0 4px 0 2px;
+  margin: 0 5px;
   flex: none;
   border-right: 1.5px solid var(--text-muted);
   border-bottom: 1.5px solid var(--text-muted);
@@ -154,6 +148,24 @@
 .pre-merge-dialog :is(.pre-merge-check-link, summary):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.pre-merge-reasons > summary {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  min-height: 26px;
+  padding-inline: 16px 4px;
+}
+
+.pre-merge-dialog .pre-merge-reasons > summary::before {
+  position: absolute;
+  left: 3px;
+  margin: 0;
+}
+
+.pre-merge-dialog .pre-merge-reasons > summary:focus-visible {
+  outline-offset: 0;
 }
 
 .pre-merge-notice {

@@ -98,11 +98,10 @@ export function ConfidenceSummary({ confidence, loading, openLink }: {
 }): React.JSX.Element {
   const fallback = loading ? "Checking…" : "Unknown";
   const required = confidence?.requiredChecks;
+  const requiredCount = new Set(required?.checks.map((check) => check.name)).size;
   const single = required?.checks.length === 1 ? required.checks[0] : null;
   const requiredAnswer = required ? requiredLabel(required) : fallback;
-  const note = required?.state === "missing" && single?.sourceAppId
-    ? `${required.detail} Expected GitHub App #${single.sourceAppId}.`
-    : required?.state === "missing" || requiredAnswer === "Satisfied" ? required?.detail : undefined;
+  const note = requiredAnswer === "Satisfied" ? required?.detail : undefined;
   const strict = confidence?.mergeReadiness;
   const local = confidence?.identity.state;
   const checkout = local === "exact" ? "Matches PR"
@@ -117,7 +116,7 @@ export function ConfidenceSummary({ confidence, loading, openLink }: {
           answer={requiredAnswer} note={note}
           detail={single
             ? <CheckName check={single} openLink={openLink} />
-            : required?.checks.length ? `${required.checks.length} required checks` : null} />
+            : requiredCount ? `${requiredCount} required ${requiredCount === 1 ? "check" : "checks"}` : null} />
         <SummaryRow label="All checks"
           answer={checks ? stateSummary(checks) : fallback}
           detail={confidence?.checksTruncated ? "Partial results" : null} />
@@ -126,7 +125,7 @@ export function ConfidenceSummary({ confidence, loading, openLink }: {
         <SummaryRow label="Inertia’s strict standard" state={strict?.state}
           answer={strict ? strictLabels[strict.state] : fallback}
           detail={strict && strict.state !== "unknown" && (reasons.length > 1 ? (
-            <details className="pre-merge-reasons">
+            <details className="pre-merge-reasons" open>
               <summary>{reasons.length} reasons</summary>
               <ul className="pre-merge-blockers">
                 {reasons.map((reason) => <li key={reason}>{reason}</li>)}

@@ -10,8 +10,10 @@ const identity = {
   head: "a".repeat(40),
   headBranch: "topic",
   baseBranch: "release/next",
+  baseHead: "b".repeat(40),
 };
-const baseHead = "b".repeat(40);
+const baseHead = identity.baseHead;
+const tip = "d".repeat(40);
 const repo = "https://github.com/base/widgets";
 const job = `${repo}/actions/runs/123/job/456`;
 const run = {
@@ -35,13 +37,14 @@ const status = {
 const rule = { context: "test", app_id: 77 };
 const branch = {
   name: identity.baseBranch,
-  commit: { sha: baseHead },
+  commit: { sha: tip },
   protected: true,
   protection: { required_status_checks: { checks: [rule], contexts: ["test"] } },
 };
 const page = (nodes: unknown[]) => ({ nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false } });
 const ref = {
   name: identity.baseBranch,
+  target: { oid: tip },
   refUpdateRule: { requiredStatusCheckContexts: ["test"] },
   rules: page([]),
 };
@@ -195,8 +198,39 @@ describe("GitHub required checks", () => {
   });
 
   it.each([
-    ["missing app information", { ...run, checkSuite: { app: null } }],
-    ["an unverified pinned commit status", { ...status, context: "test" }],
+    ["missing app information", [{ ...run, checkSuite: { app: null } }]],
+    ["an unverified pinned commit status", [{ ...status, context: "test" }]],
+    ["conflicting required app reports", [run, { ...run, conclusion: "FAILURE", checkSuite: { app: { databaseId: 88 } } }]],
+  ] as const)("never accepts %s as a required pass", async (_case, reports) => {
+    const read = runner({ prFields: { commits: commit(page([...reports])) } });
+    expect(await readGitHubRequiredChecks(identity, read)).toMatchObject({
+      state: "unknown", checks: [{ name: "test", state: "unknown" }],
+    });
+  });
+
+  it("preserves confirmed failures when another check has an unverifiable source", async () => {
+    const read = runner({ prFields: {
+      baseRef: { ...ref, rules: page([statusRule]) },
+      commits: commit(page([{ ...run, checkSuite: { app: null } }, { ...status, state: "FAILURE" }])),
+    } });
+    expect(await readGitHubRequiredChecks(identity, read)).toMatchObject({
+      state: "failed", checks: [{ state: "unknown" }, { state: "failed" }],
+    });
+  });
+
+  it("accepts managed fork names and rules without classic status contexts", async () => {
+    const managed = { ...identity, headRepository: "mona_acme/widgets" };
+    const read = runner({ prFields: {
+      headRepository: { nameWithOwner: managed.headRepository },
+      baseRef: { ...ref, refUpdateRule: { requiredStatusCheckContexts: null } },
+      commits: commit(page([{ ...run, detailsUrl: `${repo}/releases/download/v1/asset.exe` }])),
+    } });
+    expect(await readGitHubRequiredChecks(managed, read)).toMatchObject({
+      state: "passed", checks: [{ detailsUrl: job }],
+    });
+  });
+
+  it.each([
     ["an unknown check status", { ...run, status: "OTHER" }],
     ["a malformed legacy status", { ...status, state: "SKIPPED" }],
     ["a missing required flag", { ...run, isRequired: undefined }],
@@ -228,7 +262,8 @@ describe("GitHub required checks", () => {
     ["a changed source repository", { headRepository: { nameWithOwner: "other/widgets" } }],
     ["a changed source branch", { headRefName: "other" }],
     ["a changed base", { baseRefName: "other" }],
-    ["a changed target commit", { baseRefOid: "c".repeat(40) }],
+    ["a changed PR baseline", { baseRefOid: "c".repeat(40) }],
+    ["a branch tip that changed between reads", { baseRef: { ...ref, target: { oid: baseHead } } }],
     ["an older rollup", { commits: { nodes: [{ commit: { oid: baseHead, statusCheckRollup: { contexts: page([run]) } } }] } }],
   ])("discards results after %s", async (_case, prFields) => {
     expect(await readGitHubRequiredChecks(identity, runner({ prFields }))).toMatchObject({

@@ -64,7 +64,7 @@ if (process.argv.some(arg => arg.endsWith("/branches/main"))) {
     process.exitCode = 1;
   } else {
     print({
-      name: "main", protected: true, commit: { sha: identity.baseRefOid },
+      name: "main", protected: true, commit: { sha: "c".repeat(40) },
       protection: { required_status_checks: {
         contexts: ["merge-ready"], checks: [{ context: "merge-ready", app_id: 15368 }],
       } },
@@ -88,6 +88,7 @@ if (process.argv.some(arg => arg.endsWith("/branches/main"))) {
   const required = {
     baseRef: {
       name: "main",
+      target: { oid: "c".repeat(40) },
       refUpdateRule: { requiredStatusCheckContexts: ["merge-ready"] },
       rules: page([]),
     },
@@ -269,9 +270,6 @@ test("separates required and strict results across Electron widths, refreshes an
   await expect(header).toBeVisible();
   await expect(required.getByRole("button", { name: "Open merge-ready on GitHub" })).toBeVisible();
   const reasons = strict.getByText("8 reasons");
-  await expect(strict.getByText("The pull request is still a draft.")).toBeHidden();
-  await reasons.focus();
-  await page.keyboard.press("Enter");
   await expect(strict.getByText("The pull request is still a draft.")).toBeVisible();
   await expect(dialog.getByText("1 Codex · 0 other unresolved")).toBeVisible();
   await expect(dialog.getByText("macOS coverage is missing.")).toBeVisible();
@@ -289,6 +287,11 @@ test("separates required and strict results across Electron widths, refreshes an
   await expect(done).toBeVisible();
   await app.expectNoViewportOverflow();
   await capture("pre-merge-confidence-blocked-light-narrow");
+  await reasons.focus();
+  await page.keyboard.press("Enter");
+  await expect(strict.getByText("The pull request is still a draft.")).toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(strict.getByText("The pull request is still a draft.")).toBeVisible();
   await app.resizeWindow(1440, 920);
   await expect(trigger).toBeVisible();
   await refresh.focus();

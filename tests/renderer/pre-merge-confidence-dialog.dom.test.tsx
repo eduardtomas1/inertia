@@ -392,6 +392,17 @@ describe("PreMergeConfidenceDialog", () => {
     expect(screen.getByRole("button", { name: "Refresh pre-merge evidence" })).toHaveFocus();
   });
 
+  it("rearms expiry when the wall clock moves backwards during a refresh", async () => {
+    vi.useFakeTimers();
+    const value = confidence();
+    await act(async () => { renderDialog(async () => result(value)); });
+    vi.setSystemTime(Date.now() - 2_000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(summaryRow("Required by GitHub")).toHaveTextContent("Passed");
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(summaryRow("Required by GitHub")).toHaveTextContent("Unknown");
+  });
+
   it("keeps an unresolved Codex thread and skipped platform unmistakably blocking", async () => {
     const thread = {
       id: "thread-1",
@@ -440,9 +451,9 @@ describe("PreMergeConfidenceDialog", () => {
     expect(within(dialog).getByText("0 passed · 1 skipped")).toBeVisible();
     expect(within(dialog).getAllByText("Missing").length).toBeGreaterThan(0);
     const reasons = within(summaryRow("Inertia’s strict standard")).getByText("3 reasons");
-    expect(reasons.closest("details")).not.toHaveAttribute("open");
-    fireEvent.click(reasons);
     expect(reasons.closest("details")).toHaveAttribute("open");
+    fireEvent.click(reasons);
+    expect(reasons.closest("details")).not.toHaveAttribute("open");
     expect(within(dialog).getByText("1 actionable review thread remains."))
       .toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Open thread" }));

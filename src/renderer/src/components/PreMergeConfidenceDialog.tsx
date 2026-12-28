@@ -129,13 +129,19 @@ export function PreMergeConfidenceDialog({
   useEffect(() => {
     if (!open || generatedAt === null || stale) return;
     const updateClock = (): void => setClock(Date.now());
-    const timer = window.setTimeout(updateClock, Math.max(0, generatedAt + EVIDENCE_FRESH_MS - Date.now()));
-    window.addEventListener("focus", updateClock);
+    const checkExpiry = (): void => {
+      const current = Date.now();
+      if (current < generatedAt || current - generatedAt >= EVIDENCE_FRESH_MS) setClock(current);
+    };
+    const timer = window.setTimeout(updateClock, Math.max(1, generatedAt + EVIDENCE_FRESH_MS - Date.now()));
+    window.addEventListener("focus", checkExpiry);
+    document.addEventListener("visibilitychange", checkExpiry);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("focus", updateClock);
+      window.removeEventListener("focus", checkExpiry);
+      document.removeEventListener("visibilitychange", checkExpiry);
     };
-  }, [generatedAt, open, stale]);
+  }, [clock, generatedAt, open, stale]);
   useLayoutEffect(() => {
     if (stale && document.activeElement === document.body) refreshRef.current?.focus();
   }, [stale]);
@@ -148,11 +154,14 @@ export function PreMergeConfidenceDialog({
     ? "No open pull request" : "Pre-merge confidence";
   const description = pr ? `${pr.repository} · ${pr.headBranch} → ${pr.baseBranch}`
     : confidence?.state === "no-pull-request" ? confidence.identity.detail : "Local checkout and GitHub checks";
+  const required = confidence?.requiredChecks;
+  const missing = required?.state === "missing" ? required : null;
+  const expectedApp = missing?.checks.length === 1 ? missing.checks[0]?.sourceAppId : null;
   const issue = loading ? null : stale
     ? "The evidence has expired. Refresh to see the current results."
-    : error ?? confidence?.unavailableReason ?? null;
-  const retry = !loading && (stale || !snapshot || snapshot.requiredChecks.state === "unknown"
-    || snapshot.requiredChecks.state === "missing");
+    : error ?? confidence?.unavailableReason
+      ?? (expectedApp ? `${missing?.detail} Expected GitHub App #${expectedApp}.` : missing?.detail);
+  const retry = stale || !snapshot || required?.state === "unknown" || Boolean(missing);
   const codexThreads = confidence?.reviewThreads.filter(({ codex }) => codex) ?? [];
   const otherThreads = confidence?.reviewThreads.filter(({ codex }) => !codex) ?? [];
   const visibleFiles = confidence?.files.slice(0, 12) ?? [];
@@ -191,9 +200,9 @@ export function PreMergeConfidenceDialog({
         </IconButton>
       )}
       footerStart={lastSuccessfulAt !== null
-        ? <>Last checked <time dateTime={new Date(lastSuccessfulAt).toISOString()}>
+        ? <>Last complete check <time dateTime={new Date(lastSuccessfulAt).toISOString()}>
           {new Date(lastSuccessfulAt).toLocaleTimeString(INTERFACE_LOCALE)}
-        </time>{stale ? " · stale" : ""}</>
+        </time>{stale || clock - lastSuccessfulAt >= EVIDENCE_FRESH_MS ? " · stale" : ""}</>
         : loading ? "Checking GitHub…" : "No successful check yet"}
       footer={<>
         {github && <button type="button" className="secondary-button" onClick={() => void openExternal(github.url)}><ExternalLink size={14} />Open PR #{github.number}</button>}
@@ -201,9 +210,9 @@ export function PreMergeConfidenceDialog({
       </>}
     >
       <ConfidenceSummary confidence={confidence} loading={loading} openLink={openExternal} />
-      {(issue || retry) && (
+      {issue && (
         <div className="pre-merge-notice" role={error ? "alert" : "status"}>
-          {issue && <><CircleAlert size={14} aria-hidden="true" /><span>{issue}</span></>}
+          <CircleAlert size={14} aria-hidden="true" /><span>{issue}</span>
           {retry && <button type="button" className="text-button" onClick={(event) => {
             holdRefreshFocus(event.currentTarget);
             void load();
@@ -227,9 +236,9 @@ export function PreMergeConfidenceDialog({
               </div>
               <div>
                 <FactSource kind="github">GitHub</FactSource>
-                <strong>{github?.headBranch ?? "No open PR"}</strong>
-                <code title={github?.head}>{shortHead(github?.head ?? null)}</code>
-                <small>{github ? `PR #${github.number} → ${github.baseBranch}` : "Remote head unavailable"}</small>
+                <strong>{github.headBranch}</strong>
+                <code title={github.head}>{shortHead(github.head)}</code>
+                <small>PR #{github.number} → {github.baseBranch}</small>
               </div>
             </div>
             {confidence.local.files.length > 0 && (
@@ -250,7 +259,7 @@ export function PreMergeConfidenceDialog({
               <FactSource kind="github">GitHub</FactSource>
             </div>
             {confidence.reviewThreads.length === 0 ? (
-              <p className="pre-merge-empty">{confidence.state === "ready" ? "No unresolved, current review threads." : "Review-thread cleanliness was not proven."}</p>
+              <p className="pre-merge-empty">{confidence.reviewThreadsTruncated ? "Review-thread evidence is incomplete." : "No unresolved, current review threads."}</p>
             ) : (
               <ul className="pre-merge-thread-list">
                 {confidence.reviewThreads.map((thread) => (
@@ -266,7 +275,7 @@ export function PreMergeConfidenceDialog({
                 ))}
               </ul>
             )}
-            {confidence.reviewThreadsTruncated && <p className="pre-merge-caution">The review thread list is incomplete.</p>}
+            {confidence.reviewThreadsTruncated && confidence.reviewThreads.length > 0 && <p className="pre-merge-caution">The review thread list is incomplete.</p>}
           </section>
 
           <section className="pre-merge-section" aria-labelledby="pre-merge-scope-title">

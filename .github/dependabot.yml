@@ -24,8 +24,6 @@ updates:
       - dependency-name: "@vitejs/plugin-react"
         update-types:
           - version-update:semver-major
-      # Babel 8 requires Node >=22.18. Keep the contributor contract at Node
-      # 22 generally until raising that floor is an intentional change.
       - dependency-name: "@babel/parser"
         update-types:
           - version-update:semver-major

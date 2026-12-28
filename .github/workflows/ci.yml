@@ -198,6 +198,11 @@ jobs:
           node-version: 22.13.0
           package-manager-cache: false
 
+      - name: Check production and Cursor SDK engine requirements on Node 22.13
+        run: >-
+          npm query --package-lock-only --no-expect-results
+          ':root *:is(.prod,[name="@cursor/sdk"],[name="@cursor/sdk"] *):attr(engines,[node]):not(:semver(22.13.0,:attr(engines,[node])))'
+
       - name: Execute the built runtime on Node 22.13
         run: node scripts/check-node-runtime-compatibility.mjs
 

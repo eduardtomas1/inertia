@@ -1,0 +1,242 @@
+.pre-merge-backdrop {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pre-merge-dialog .dialog-shell-header {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pre-merge-dialog .dialog-shell-footer {
+  border-top: 1px solid var(--line-soft);
+}
+
+.pre-merge-dialog .pre-merge-scroll {
+  overflow-wrap: anywhere;
+}
+
+.pre-merge-dialog .pre-merge-overview {
+  padding-top: 0;
+  padding-bottom: 8px;
+}
+
+.pre-merge-summary {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-chrome);
+  font-variant-numeric: tabular-nums;
+}
+
+.pre-merge-summary > div {
+  display: grid;
+  min-height: 36px;
+  grid-template-columns: minmax(160px, .34fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.pre-merge-summary > div + div {
+  border-top: 1px solid var(--line-soft);
+}
+
+.pre-merge-summary dt,
+.pre-merge-summary-detail {
+  color: var(--text-muted);
+}
+
+.pre-merge-summary dd,
+.pre-merge-summary-detail {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.pre-merge-summary dd {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 4px 0;
+  row-gap: 2px;
+}
+
+.pre-merge-summary-detail::before {
+  content: "·";
+}
+
+.pre-merge-summary .pre-merge-caution {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.pre-merge-summary :is(div, dd):has(.pre-merge-reasons[open]) {
+  align-items: baseline;
+}
+
+.pre-merge-dialog summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  list-style: none;
+}
+
+.pre-merge-dialog summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 5px;
+  flex: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: rotate(-45deg);
+}
+
+.pre-merge-dialog details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.pre-merge-dialog summary:hover {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pre-merge-dialog summary::before {
+    transition: transform var(--dur-disclosure) var(--ease);
+  }
+}
+
+.pre-merge-summary :is([data-state="passed"], [data-state="ready"]) strong {
+  color: var(--status-completed);
+}
+
+.pre-merge-summary :is([data-state="blocked"], [data-state="pending"], [data-state="missing"], [data-state="mismatch"]) strong {
+  color: var(--warning);
+}
+
+.pre-merge-summary [data-state="failed"] strong {
+  color: var(--danger);
+}
+
+.pre-merge-check-link {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 26px;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-xs);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.pre-merge-check-link span {
+  overflow-wrap: anywhere;
+}
+
+.pre-merge-check-link:hover span {
+  text-decoration: underline;
+}
+
+.pre-merge-dialog .pre-merge-check-link svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: currentColor;
+}
+
+.pre-merge-dialog :is(.pre-merge-check-link, summary):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pre-merge-reasons > summary {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  min-height: 26px;
+  padding-inline: 16px 4px;
+}
+
+.pre-merge-dialog .pre-merge-reasons > summary::before {
+  position: absolute;
+  left: 3px;
+  margin: 0;
+}
+
+.pre-merge-dialog .pre-merge-reasons > summary:focus-visible {
+  outline-offset: 0;
+}
+
+.pre-merge-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-chrome);
+}
+
+.pre-merge-notice svg {
+  flex: none;
+  color: var(--warning);
+}
+
+.pre-merge-notice button {
+  flex: none;
+  margin-left: auto;
+}
+
+.pre-merge-required h4 {
+  margin: 8px 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.pre-merge-dialog .pre-merge-platforms > div {
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-content: start;
+}
+
+.pre-merge-dialog .pre-merge-platforms span {
+  grid-column: 2;
+  font-variant-numeric: tabular-nums;
+}
+
+.pre-merge-dialog .pre-merge-section > .pre-merge-evidence-note {
+  margin-top: 12px;
+}
+
+.pre-merge-dialog .pre-merge-status-list > li > span {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 2px;
+}
+
+.pre-merge-dialog .pre-merge-status-list strong {
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .pre-merge-summary > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 6px 0;
+  }
+
+  .pre-merge-summary dd {
+    min-height: 26px;
+    padding: 0;
+  }
+
+  .pre-merge-dialog .dialog-shell-footer {
+    flex-wrap: wrap;
+    padding: 12px 16px 16px;
+  }
+
+  .pre-merge-dialog .dialog-shell-footer > .dialog-shell-footer-start {
+    flex-basis: 100%;
+  }
+}

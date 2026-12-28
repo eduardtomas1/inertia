@@ -1,17 +1,10 @@
 import { INTERFACE_LOCALE } from "../lib/locale";
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleDot,
-  Clock,
-  ExternalLink,
-  RefreshCw,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CircleAlert, ExternalLink, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type {
   GitPreMergeConfidence,
-  GitPreMergeEvidenceState,
   ServerEvent,
 } from "@shared/contracts";
 import { useBusyTriggerFocus } from "../hooks/useBusyTriggerFocus";
@@ -20,7 +13,9 @@ import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { resultEvent } from "../lib/runtimeCommands";
 import { captureModalFocus } from "../utils/modalFocus";
 import { DialogShell } from "./DialogShell";
+import { ConfidenceSummary, HostedChecks } from "./PreMergeChecks";
 import { IconButton, LoadingMark } from "./ui";
+import "./PreMergeConfidenceDialog.css";
 
 const EVIDENCE_FRESH_MS = 60_000;
 
@@ -38,26 +33,6 @@ function shortHead(head: string | null): string {
   return head?.slice(0, 8) ?? "unavailable";
 }
 
-function evidenceLabel(state: GitPreMergeEvidenceState): string {
-  if (state === "passed") return "Passed";
-  if (state === "failed") return "Failed";
-  if (state === "pending") return "Pending";
-  if (state === "skipped") return "Skipped";
-  if (state === "cancelled") return "Cancelled";
-  if (state === "neutral") return "Neutral";
-  if (state === "missing") return "Missing";
-  return "Unknown";
-}
-
-function StateMark({ state }: { state: GitPreMergeEvidenceState }): React.JSX.Element {
-  if (state === "passed") return <CircleCheck aria-hidden="true" />;
-  if (state === "pending") return <Clock aria-hidden="true" />;
-  if (state === "missing" || state === "unknown" || state === "neutral") {
-    return <CircleDot aria-hidden="true" />;
-  }
-  return <CircleAlert aria-hidden="true" />;
-}
-
 function sentenceCase(value: string): string {
   return `${value.charAt(0).toLocaleUpperCase("en-US")}${value.slice(1).replace(/-/gu, " ")}`;
 }
@@ -69,81 +44,6 @@ function FactSource({ kind, children }: {
   return <span className={`pre-merge-source is-${kind}`}>{children}</span>;
 }
 
-function stateSummary(checks: GitPreMergeConfidence["checks"]): string {
-  if (checks.length === 0) return "No checks reported";
-  const passed = checks.filter(({ state }) => state === "passed").length;
-  const pending = checks.filter(({ state }) => state === "pending").length;
-  const attention = checks.length - passed - pending;
-  return [
-    `${passed} passed`,
-    pending > 0 ? `${pending} pending` : null,
-    attention > 0 ? `${attention} need attention` : null,
-  ].filter(Boolean).join(" · ");
-}
-
-function headlineFor(
-  confidence: GitPreMergeConfidence | null,
-  loading: boolean,
-  stale: boolean,
-): { title: string; detail: string; state: string } {
-  if (loading && !confidence) {
-    return {
-      title: "Loading exact-head evidence",
-      detail: "Reading local Git state and authoritative GitHub state.",
-      state: "pending",
-    };
-  }
-  if (!confidence) {
-    return {
-      title: "Evidence unavailable",
-      detail: "No pre-merge evidence has been loaded.",
-      state: "unknown",
-    };
-  }
-  if (loading || stale) {
-    return {
-      title: loading ? "Refreshing evidence" : "Refresh required",
-      detail: loading
-        ? "Green is withheld until the local and GitHub identities are revalidated."
-        : "This evidence is older than one minute. Refresh before relying on it.",
-      state: "pending",
-    };
-  }
-  if (confidence.state === "no-pull-request") {
-    return {
-      title: "No open pull request",
-      detail: confidence.identity.detail,
-      state: "unknown",
-    };
-  }
-  if (confidence.state === "unavailable") {
-    return {
-      title: "Evidence incomplete",
-      detail: confidence.unavailableReason ?? confidence.identity.detail,
-      state: "unknown",
-    };
-  }
-  if (confidence.mergeReadiness.state === "ready") {
-    return {
-      title: "Exact-head green",
-      detail: confidence.identity.detail,
-      state: "passed",
-    };
-  }
-  if (confidence.mergeReadiness.state === "pending") {
-    return {
-      title: "Checks in progress",
-      detail: "The exact head is identified, but pending evidence is not green.",
-      state: "pending",
-    };
-  }
-  return {
-    title: "Needs attention",
-    detail: "One or more exact-head merge conditions are not satisfied.",
-    state: "failed",
-  };
-}
-
 export function PreMergeConfidenceDialog({
   open,
   projectId,
@@ -153,8 +53,9 @@ export function PreMergeConfidenceDialog({
   run,
   onClose,
 }: PreMergeConfidenceDialogProps): React.JSX.Element | null {
-  const [confidence, setConfidence] = useState<GitPreMergeConfidence | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [snapshot, setConfidence] = useState<GitPreMergeConfidence | null>(null);
+  const [lastSuccessfulAt, setLastSuccessfulAt] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const requestRevision = useRef(0);
@@ -181,7 +82,11 @@ export function PreMergeConfidenceDialog({
         throw new Error("The local service returned unexpected pre-merge evidence.");
       }
       if (revision === requestRevision.current) {
-        setConfidence(event.result.confidence);
+        const next = event.result.confidence;
+        const collected = Date.parse(next.generatedAt);
+        if (next.state === "ready" && next.requiredChecks.state !== "unknown"
+          && Number.isFinite(collected) && collected <= Date.now()) setLastSuccessfulAt(collected);
+        setConfidence(next);
         setClock(Date.now());
       }
     } catch (reason) {
@@ -204,45 +109,76 @@ export function PreMergeConfidenceDialog({
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     setConfidence(null);
+    setLastSuccessfulAt(null);
     setError(null);
     void load();
     const restoreFocus = captureModalFocus(false);
-    const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 0);
-    const clockTimer = window.setInterval(() => setClock(Date.now()), 1_000);
+    closeRef.current?.focus();
     return () => {
       requestRevision.current += 1;
-      window.clearTimeout(focusTimer);
-      window.clearInterval(clockTimer);
       restoreFocus();
     };
   }, [load, open]);
 
-  const stale = useMemo(() => {
-    if (!confidence) return false;
-    const generatedAt = Date.parse(confidence.generatedAt);
-    return !Number.isFinite(generatedAt) || clock - generatedAt > EVIDENCE_FRESH_MS;
-  }, [clock, confidence]);
-  const headline = headlineFor(confidence, loading, stale);
+  const generatedAt = snapshot ? Date.parse(snapshot.generatedAt) : null;
+  const stale = generatedAt !== null && (!Number.isFinite(generatedAt)
+    || generatedAt > clock || clock - generatedAt >= EVIDENCE_FRESH_MS);
+  const lastCheckStale = lastSuccessfulAt !== null
+    && (lastSuccessfulAt > clock || clock - lastSuccessfulAt >= EVIDENCE_FRESH_MS);
+  const freshSince = lastSuccessfulAt !== null && !lastCheckStale
+    ? lastSuccessfulAt : stale ? null : generatedAt;
+  useEffect(() => {
+    if (!open || freshSince === null) return;
+    const updateClock = (): void => setClock(Date.now());
+    const checkExpiry = (): void => {
+      const current = Date.now();
+      if (current < freshSince || current - freshSince >= EVIDENCE_FRESH_MS) setClock(current);
+    };
+    const timer = window.setTimeout(updateClock, Math.max(1, freshSince + EVIDENCE_FRESH_MS - Date.now()));
+    window.addEventListener("focus", checkExpiry);
+    document.addEventListener("visibilitychange", checkExpiry);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", checkExpiry);
+      document.removeEventListener("visibilitychange", checkExpiry);
+    };
+  }, [clock, freshSince, open]);
+  useLayoutEffect(() => {
+    if (stale && document.activeElement === document.body) refreshRef.current?.focus();
+  }, [stale]);
   if (!open) return null;
 
+  const confidence = loading || stale ? null : snapshot;
   const github = confidence?.github ?? null;
+  const pr = snapshot?.github;
+  const title = pr ? `Pull request #${pr.number}` : confidence?.state === "no-pull-request"
+    ? "No open pull request" : "Pre-merge confidence";
+  const description = pr ? `${pr.repository} · ${pr.headBranch} → ${pr.baseBranch}`
+    : confidence?.state === "no-pull-request" ? confidence.identity.detail : "Local checkout and GitHub checks";
+  const required = confidence?.requiredChecks;
+  const missing = required?.state === "missing" ? required : null;
+  const expectedApp = missing?.checks.length === 1 ? missing.checks[0]?.sourceAppId : null;
+  const issue = loading ? null : stale
+    ? "The evidence has expired. Refresh to see the current results."
+    : error ?? confidence?.unavailableReason
+      ?? (expectedApp ? `${missing?.detail} Expected GitHub App #${expectedApp}.` : missing?.detail);
+  const retry = stale || !snapshot || required?.state === "unknown" || Boolean(missing);
   const codexThreads = confidence?.reviewThreads.filter(({ codex }) => codex) ?? [];
   const otherThreads = confidence?.reviewThreads.filter(({ codex }) => !codex) ?? [];
   const visibleFiles = confidence?.files.slice(0, 12) ?? [];
   const remainingFiles = confidence?.files.slice(12) ?? [];
-  return (
+  return createPortal(
     <DialogShell
       className="pre-merge-dialog"
       backdropClassName="pre-merge-backdrop"
       bodyClassName="pre-merge-scroll is-flush"
       titleId="pre-merge-title"
-      title={headline.title}
-      description={headline.detail}
+      title={title}
+      description={description}
       descriptionId="pre-merge-headline-detail"
-      data-state={headline.state}
       closeLabel="Close pre-merge confidence"
       closeRef={closeRef}
       onClose={onClose}
@@ -250,6 +186,7 @@ export function PreMergeConfidenceDialog({
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
+          event.stopPropagation();
           onClose();
         }
       }}
@@ -266,36 +203,32 @@ export function PreMergeConfidenceDialog({
           {loading ? <LoadingMark label="Refreshing pre-merge evidence" size={16} /> : <RefreshCw size={16} />}
         </IconButton>
       )}
-      footerStart={<>{confidence ? `Evidence collected ${new Date(confidence.generatedAt).toLocaleTimeString(INTERFACE_LOCALE)}` : "Evidence not yet collected"}{stale ? " · stale" : ""}</>}
+      footerStart={lastSuccessfulAt !== null
+        ? <>Last complete check <time dateTime={new Date(lastSuccessfulAt).toISOString()}>
+          {new Date(lastSuccessfulAt).toLocaleTimeString(INTERFACE_LOCALE)}
+        </time>{stale || lastCheckStale ? " · stale" : ""}</>
+        : loading ? "Checking GitHub…" : "No successful check yet"}
       footer={<>
         {github && <button type="button" className="secondary-button" onClick={() => void openExternal(github.url)}><ExternalLink size={14} />Open PR #{github.number}</button>}
         <button type="button" className="primary-button" onClick={onClose}>Done</button>
       </>}
     >
-      <div className="pre-merge-source-legend" aria-label="Evidence sources">
-        <FactSource kind="local">Local repository</FactSource>
-        <FactSource kind="github">GitHub authoritative</FactSource>
-        <FactSource kind="claim">PR author claim</FactSource>
-      </div>
-
-      {error && (
-        <div className="pre-merge-alert" role="alert">
-          <CircleAlert size={14} /><span><strong>Action failed.</strong> {error}</span>
+      <ConfidenceSummary confidence={confidence} loading={loading} openLink={openExternal} />
+      {issue && (
+        <div className="pre-merge-notice" role={error ? "alert" : "status"}>
+          <CircleAlert size={14} aria-hidden="true" /><span>{issue}</span>
+          {retry && <button type="button" className="text-button" onClick={(event) => {
+            holdRefreshFocus(event.currentTarget);
+            void load();
+          }}>Retry</button>}
         </div>
       )}
-
-      {!confidence && loading && (
-        <div className="pre-merge-loading" role="status">
-          <LoadingMark label="Loading local and GitHub evidence" />
-          <span>Checking exact identities, reviews, and hosted checks…</span>
-        </div>
-      )}
-
-      {confidence && (
+      {confidence && github && (
         <>
+          <HostedChecks confidence={confidence} openLink={openExternal} />
           <section className="pre-merge-section pre-merge-identity" aria-labelledby="pre-merge-identity-title">
             <div className="pre-merge-section-heading">
-              <div><h3 id="pre-merge-identity-title">Exact identity</h3><span>Green applies only to this local head and this GitHub PR head.</span></div>
+              <div><h3 id="pre-merge-identity-title">Commit comparison</h3><span>{confidence.identity.detail}</span></div>
               <span className={`pre-merge-state is-${confidence.identity.state}`}>{sentenceCase(confidence.identity.state)}</span>
             </div>
             <div className="pre-merge-identity-grid">
@@ -307,9 +240,9 @@ export function PreMergeConfidenceDialog({
               </div>
               <div>
                 <FactSource kind="github">GitHub</FactSource>
-                <strong>{github?.headBranch ?? "No open PR"}</strong>
-                <code title={github?.head}>{shortHead(github?.head ?? null)}</code>
-                <small>{github ? `PR #${github.number} → ${github.baseBranch}` : "Remote head unavailable"}</small>
+                <strong>{github.headBranch}</strong>
+                <code title={github.head}>{shortHead(github.head)}</code>
+                <small>PR #{github.number} → {github.baseBranch}</small>
               </div>
             </div>
             {confidence.local.files.length > 0 && (
@@ -321,25 +254,6 @@ export function PreMergeConfidenceDialog({
             {confidence.local.filesTruncated && <p className="pre-merge-caution">Local changed-file evidence is truncated.</p>}
           </section>
 
-          <section className="pre-merge-section" aria-labelledby="pre-merge-checks-title">
-            <div className="pre-merge-section-heading">
-              <div><h3 id="pre-merge-checks-title">Hosted checks</h3><span>{stateSummary(confidence.checks)}</span></div>
-              <FactSource kind="github">GitHub</FactSource>
-            </div>
-            {confidence.checks.length > 0 ? (
-              <ul className="pre-merge-status-list">
-                {confidence.checks.map((check, index) => (
-                  <li data-state={check.state} key={`${check.workflow ?? "status"}:${check.name}:${index}`}>
-                    <StateMark state={check.state} />
-                    <span><strong>{check.name}</strong>{check.workflow && <small>{check.workflow}</small>}</span>
-                    <em>{evidenceLabel(check.state)}</em>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="pre-merge-empty">No checks were reported for this head. Missing checks are not green.</p>}
-            {confidence.checksTruncated && <p className="pre-merge-caution">More checks exist than this bounded view can show. The result cannot be green.</p>}
-          </section>
-
           <section className="pre-merge-section" aria-labelledby="pre-merge-reviews-title">
             <div className="pre-merge-section-heading">
               <div>
@@ -349,7 +263,7 @@ export function PreMergeConfidenceDialog({
               <FactSource kind="github">GitHub</FactSource>
             </div>
             {confidence.reviewThreads.length === 0 ? (
-              <p className="pre-merge-empty">{confidence.state === "ready" ? "No unresolved, current review threads." : "Review-thread cleanliness was not proven."}</p>
+              <p className="pre-merge-empty">{confidence.reviewThreadsTruncated ? "Review-thread evidence is incomplete." : "No unresolved, current review threads."}</p>
             ) : (
               <ul className="pre-merge-thread-list">
                 {confidence.reviewThreads.map((thread) => (
@@ -365,7 +279,7 @@ export function PreMergeConfidenceDialog({
                 ))}
               </ul>
             )}
-            {confidence.reviewThreadsTruncated && <p className="pre-merge-caution">More than 100 review threads exist; this view is incomplete and cannot be green.</p>}
+            {confidence.reviewThreadsTruncated && confidence.reviewThreads.length > 0 && <p className="pre-merge-caution">The review thread list is incomplete.</p>}
           </section>
 
           <section className="pre-merge-section" aria-labelledby="pre-merge-scope-title">
@@ -392,22 +306,12 @@ export function PreMergeConfidenceDialog({
 
           <section className="pre-merge-section pre-merge-evidence" aria-labelledby="pre-merge-evidence-title">
             <div className="pre-merge-section-heading">
-              <div><h3 id="pre-merge-evidence-title">Test and portability evidence</h3><span>Execution evidence stays separate from changed test scope.</span></div>
+              <h3 id="pre-merge-evidence-title">Test and release evidence</h3>
             </div>
             <div className="pre-merge-evidence-row">
               <FactSource kind="github">GitHub checks</FactSource>
               <strong>Focused test evidence</strong>
               <span>{confidence.focusedTestChecks.length > 0 ? confidence.focusedTestChecks.join(" · ") : "No exact-head focused test checks published"}</span>
-            </div>
-            <div className="pre-merge-platforms" aria-label="Required platform coverage">
-              {confidence.platforms.map((platform) => (
-                <div data-state={platform.state} key={platform.platform}>
-                  <StateMark state={platform.state} />
-                  <strong>{platform.platform}</strong>
-                  <span>{evidenceLabel(platform.state)}</span>
-                  <small>{platform.checks.length > 0 ? platform.checks.join(" · ") : "No matching check"}</small>
-                </div>
-              ))}
             </div>
             <div className="pre-merge-evidence-row">
               <FactSource kind="github">Changed scope</FactSource>
@@ -419,23 +323,6 @@ export function PreMergeConfidenceDialog({
               <span aria-hidden="true" />
               <strong>Bundle delta</strong>
               <span>{confidence.bundle.summary}</span>
-            </div>
-          </section>
-
-          <section className="pre-merge-section pre-merge-readiness" aria-labelledby="pre-merge-readiness-title">
-            <div className="pre-merge-section-heading">
-              <div><h3 id="pre-merge-readiness-title">Readiness</h3><span>Merge confidence and release proof are intentionally different.</span></div>
-            </div>
-            <div className="pre-merge-readiness-row">
-              <strong>Merge</strong><span data-state={confidence.mergeReadiness.state}>{sentenceCase(confidence.mergeReadiness.state)}</span>
-            </div>
-            {confidence.mergeReadiness.blockers.length > 0 && (
-              <ul className="pre-merge-blockers">
-                {confidence.mergeReadiness.blockers.map((blocker) => <li key={blocker}>{blocker}</li>)}
-              </ul>
-            )}
-            <div className="pre-merge-readiness-row">
-              <strong>Release</strong><span data-state="not-proven">Not proven</span>
             </div>
             <p className="pre-merge-release-detail">{confidence.releaseReadiness.detail}</p>
           </section>
@@ -455,6 +342,6 @@ export function PreMergeConfidenceDialog({
           )}
         </>
       )}
-    </DialogShell>
+    </DialogShell>, document.body,
   );
 }

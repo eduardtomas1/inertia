@@ -417,6 +417,10 @@ const preMergeConfidence = {
     updatedAt: checkedAt,
   },
   identity: { state: "exact", detail: "Exact head." },
+  requiredChecks: {
+    state: "passed", detail: "All required checks passed.",
+    checks: [{ name: "Linux x64", state: "passed", detailsUrl: null, sourceAppId: 77 }],
+  },
   checks: [{
     name: "Linux x64",
     workflow: "CI",
@@ -427,7 +431,7 @@ const preMergeConfidence = {
   }],
   checksTruncated: false,
   platforms: [
-    { platform: "Linux", state: "passed", checks: ["Linux x64"] },
+    { platform: "Linux", state: "passed", checks: [{ name: "Linux x64", state: "passed" }] },
     { platform: "Windows", state: "missing", checks: [] },
     { platform: "macOS", state: "missing", checks: [] },
   ],
@@ -445,6 +449,25 @@ const preMergeConfidence = {
   releaseReadiness: { state: "not-proven", detail: "Tag workflow required." },
 };
 describe("server event request-result trust boundary", () => {
+  it.each([
+    undefined, null, { state: "passed", detail: "Missing checks.", checks: [] },
+    { ...preMergeConfidence.requiredChecks, state: "green" },
+    { ...preMergeConfidence.requiredChecks, state: "pending" },
+    { ...preMergeConfidence.requiredChecks, state: "missing" },
+    { ...preMergeConfidence.requiredChecks, state: "failed" },
+    { ...preMergeConfidence.requiredChecks, state: "unknown", checks: [] },
+    ...["file:///private", "https://github.com@outside.com/repo", "https://github.com/openai/codex/releases/download/a/b"].map(
+      (detailsUrl) => ({ ...preMergeConfidence.requiredChecks, checks: [{ ...preMergeConfidence.requiredChecks.checks[0], detailsUrl }] }),
+    ),
+    { ...preMergeConfidence.requiredChecks, checks: [{ ...preMergeConfidence.requiredChecks.checks[0], state: "pending" }] },
+    { ...preMergeConfidence.requiredChecks, checks: [{ ...preMergeConfidence.requiredChecks.checks[0], sourceAppId: "77" }] },
+    { ...preMergeConfidence.requiredChecks, checks: [{ ...preMergeConfidence.requiredChecks.checks[0], detailsUrl: 1 }] },
+  ])("rejects malformed or contradictory required checks %j", (requiredChecks) => {
+    expect(() => parseServerEvent(event({
+      kind: "git.pr.confidence", confidence: { ...preMergeConfidence, requiredChecks },
+    }))).toThrow("Malformed server event");
+  });
+
   it.each([undefined, false, true])("accepts optional Git safety flags set to %s", (value) => {
     expect(parseServerEvent(event({ kind: "git.status", status: { ...gitStatus, truncated: value } }))).toBeTruthy();
     expect(parseServerEvent(event({ kind: "git.branches", branches: [
@@ -735,6 +758,13 @@ describe("server event request-result trust boundary", () => {
       confidence: {
         ...preMergeConfidence,
         checks: [{ ...preMergeConfidence.checks[0], state: "green-ish" }],
+      },
+    },
+    {
+      kind: "git.pr.confidence",
+      confidence: {
+        ...preMergeConfidence,
+        platforms: [{ platform: "Linux", state: "passed", checks: [{ name: "Linux", state: "green-ish" }] }],
       },
     },
     { kind: "project.actions", actions: [{ id: "test", label: "Test", command: "x", preview: "no" }] },

@@ -1,4 +1,5 @@
 import type {
+  GitHubRequiredChecks,
   GitPreMergeArea,
   GitPreMergeCheck,
   GitPreMergeConfidence,
@@ -8,6 +9,9 @@ import type {
   GitPreMergeReviewThread,
 } from "../../shared/contracts";
 import { RestrictedCliError, runRestrictedCli } from "../restricted-cli-runner";
+import { checkState, safeGitHubUrl } from "./github-check";
+import { classifyGitHubCliFailure } from "./github-issue-report";
+import { readGitHubRequiredChecks, sameCheckResults, unknownRequiredChecks } from "./github-required-checks";
 import {
   githubRepositorySlug,
   resolveGitHubCli,
@@ -31,8 +35,6 @@ const MAX_AUTHOR_CLAIM_CHARS = 6_000;
 const ASSOCIATED_PULL_REQUEST_STATES = new Set(["OPEN", "CLOSED"]);
 const REVIEW_DECISIONS = new Set(["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]);
 
-type UnknownRecord = Record<string, unknown>;
-
 interface GitHubPreMergeDependencies extends GitHubPullRequestDependencies { now?: () => Date; runCli?: typeof runRestrictedCli; runGitInspection?: typeof runGitInspection }
 
 interface PullRequestDetails {
@@ -42,6 +44,7 @@ interface PullRequestDetails {
   state: string;
   draft: boolean;
   headBranch: string;
+  headRepository: string;
   head: string;
   baseBranch: string;
   mergeState: string;
@@ -59,9 +62,15 @@ interface PullRequestDiscovery {
   number: number;
   repositorySlug: string;
   repositoryBaseUrl: string;
+  head: string;
+  baseBranch: string;
 }
 
 interface ReviewThreadResult {
+  repository: string;
+  headRepository: string;
+  headBranch: string;
+  baseBranch: string;
   head: string;
   updatedAt: string;
   threads: GitPreMergeReviewThread[];
@@ -97,32 +106,6 @@ function boundedText(value: string, maxCharacters: number): {
   };
 }
 
-function safeGitHubUrl(value: unknown, repositoryBaseUrl: string, expectedPullNumber?: number): string | null {
-  if (typeof value !== "string" || value.length > 4_096) return null;
-  try {
-    const candidate = new URL(value);
-    const repository = new URL(repositoryBaseUrl);
-    if (
-      candidate.protocol !== "https:"
-      || candidate.username
-      || candidate.password
-      || candidate.origin !== repository.origin
-      || !candidate.pathname.toLowerCase().startsWith(
-        `${repository.pathname.toLowerCase()}/`,
-      )
-      || (expectedPullNumber !== undefined
-        && candidate.pathname.toLowerCase().split("/").slice(0, 5).join("/")
-          !== `${repository.pathname.toLowerCase()}/pull/${expectedPullNumber}`)
-    ) {
-      return null;
-    }
-    candidate.search = "";
-    return candidate.toString();
-  } catch {
-    return null;
-  }
-}
-
 function safePath(value: unknown): string | null {
   if (
     typeof value !== "string"
@@ -155,26 +138,12 @@ function affectedArea(path: string): string {
   return root ? root : "Repository root";
 }
 
-function checkState(value: UnknownRecord): GitPreMergeEvidenceState | null {
-  const status = text(value.status).toUpperCase();
-  const conclusion = text(value.conclusion).toUpperCase();
-  const legacyState = text(value.state).toUpperCase();
-  if (status && !["COMPLETED", "IN_PROGRESS", "PENDING", "QUEUED", "REQUESTED", "WAITING"].includes(status)) return null;
-  if (status && status !== "COMPLETED") return conclusion ? null : "pending";
-  const lifecycle = status ? conclusion : legacyState;
-  if ((!status && conclusion) || !lifecycle) return null;
-  if (lifecycle === "SUCCESS") return "passed";
-  if (["ACTION_REQUIRED", "ERROR", "FAILURE", "STALE", "STARTUP_FAILURE", "TIMED_OUT"].includes(lifecycle)) return "failed";
-  if (lifecycle === "SKIPPED") return "skipped";
-  if (lifecycle === "CANCELLED") return "cancelled";
-  if (lifecycle === "NEUTRAL") return "neutral";
-  return !status && ["EXPECTED", "PENDING"].includes(lifecycle) ? "pending" : null;
-}
 export function parseGitHubCheck(value: unknown, repositoryBaseUrl: string): GitPreMergeCheck | null {
   if (!plainObject(value)) return null;
   const name = text(value.name || value.context).trim();
   if (!name) return null;
-  const state = checkState(value); if (!state) return null;
+  const state = checkState(value);
+  if (!state) return null;
   return {
     name: boundedText(name, 240).value,
     workflow: text(value.workflowName).trim()
@@ -193,6 +162,7 @@ export function parseGitHubCheck(value: unknown, repositoryBaseUrl: string): Git
       : null,
   };
 }
+
 function parseFile(value: unknown): GitPreMergeFile | null {
   if (!plainObject(value)) return null;
   const path = safePath(value.path);
@@ -218,15 +188,20 @@ function parsePullRequest(
   const url = verifiedGitHubPullRequestUrl(text(value.url), repositoryBaseUrl, number);
   const head = text(value.headRefOid).toLowerCase();
   const headBranch = text(value.headRefName);
-  const baseBranch = text(value.baseRefName).trim();
+  const owner = plainObject(value.headRepositoryOwner) ? text(value.headRepositoryOwner.login) : "";
+  const headRepository = plainObject(value.headRepository)
+    ? text(value.headRepository.nameWithOwner) || `${owner}/${text(value.headRepository.name)}`
+    : "";
+  const baseBranch = text(value.baseRefName);
   const updatedAt = text(value.updatedAt).trim();
   const reviewDecision = parseReviewDecision(value.reviewDecision);
   if (
     number < 1
-    || !url
-    || !headBranch
-    || !baseBranch
-    || !/^[0-9a-f]{40,64}$/u.test(head)
+    || !url || url !== value.url
+    || !headBranch || headBranch.trim() !== headBranch || headBranch.length > 255
+    || !baseBranch || baseBranch.trim() !== baseBranch || baseBranch.length > 255
+    || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(headRepository)
+    || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(head)
     || !Number.isFinite(Date.parse(updatedAt))
     || typeof value.isDraft !== "boolean"
     || reviewDecision === undefined
@@ -243,9 +218,9 @@ function parsePullRequest(
     ? value.statusCheckRollup
     : [];
   const checks = rawChecks
-      .map((entry) => parseGitHubCheck(entry, repositoryBaseUrl))
-      .filter((entry): entry is GitPreMergeCheck => entry !== null)
-      .slice(0, MAX_CHECKS);
+    .map((entry) => parseGitHubCheck(entry, repositoryBaseUrl))
+    .filter((entry): entry is GitPreMergeCheck => entry !== null)
+    .slice(0, MAX_CHECKS);
   const rawFiles = value.files;
   const files = rawFiles
     .map(parseFile)
@@ -258,9 +233,10 @@ function parsePullRequest(
     title: boundedText(text(value.title, `Pull request #${number}`), 512).value,
     state: boundedText(text(value.state, "UNKNOWN"), 32).value.toUpperCase(),
     draft: value.isDraft === true,
-    headBranch: boundedText(headBranch, 240).value,
+    headBranch,
+    headRepository,
     head,
-    baseBranch: boundedText(baseBranch, 240).value,
+    baseBranch,
     mergeState: boundedText(
       text(value.mergeStateStatus, "UNKNOWN"),
       64,
@@ -270,7 +246,8 @@ function parsePullRequest(
     body: text(value.body),
     changedFiles: value.changedFiles,
     checks,
-    checksTruncated: rawChecks.length >= MAX_CHECKS || rawChecks.length > checks.length,
+    checksTruncated: !Array.isArray(value.statusCheckRollup)
+      || rawChecks.length >= MAX_CHECKS || rawChecks.length > checks.length,
     files,
     filesTruncated: rawFiles.length >= MAX_REMOTE_FILES
       || rawFiles.length !== files.length
@@ -300,7 +277,7 @@ function parsePullRequestObject(
   return details;
 }
 
-function parseAssociatedPullRequests(
+export function parseAssociatedPullRequests(
   source: string,
   sourceRepositorySlug: string,
   branch: string,
@@ -347,6 +324,7 @@ function parseAssociatedPullRequests(
     ) continue;
 
     const number = integer(value.number);
+    const baseBranch = text(value.base.ref);
     const repositoryBaseUrl = text(baseRepository.html_url).replace(/\/+$/u, "");
     const reportedSlug = text(baseRepository.full_name);
     let repositorySlug: string;
@@ -357,11 +335,13 @@ function parseAssociatedPullRequests(
     }
     if (
       number < 1
+      || !baseBranch
+      || repositoryBaseUrl !== `https://github.com/${repositorySlug}`
       || repositorySlug.toLowerCase() !== reportedSlug.toLowerCase()
     ) {
       throw new GitError("operation-failed", "GitHub returned incomplete pull request discovery evidence.");
     }
-    matches.push({ number, repositorySlug, repositoryBaseUrl });
+    matches.push({ number, repositorySlug, repositoryBaseUrl, head: discoveredHead, baseBranch });
   }
   if (matches.length > 1) {
     throw new GitError(
@@ -463,6 +443,10 @@ function parseReviewThreads(
   }
   threads.sort((left, right) => Number(right.codex) - Number(left.codex));
   return {
+    repository: text(parsed.data.repository.nameWithOwner),
+    headRepository: plainObject(pullRequest.headRepository) ? text(pullRequest.headRepository.nameWithOwner) : "",
+    headBranch: text(pullRequest.headRefName),
+    baseBranch: text(pullRequest.baseRefName),
     head,
     updatedAt,
     threads,
@@ -522,6 +506,7 @@ function emptyConfidence(
       state: "unavailable",
       detail: reason,
     },
+    requiredChecks: unknownRequiredChecks(reason),
     checks: [],
     checksTruncated: false,
     platforms: ["Linux", "Windows", "macOS"].map((platform) => ({
@@ -576,7 +561,7 @@ function platformCoverage(checks: readonly GitPreMergeCheck[]): GitPreMergePlatf
     return {
       platform,
       state: aggregateEvidenceState(matches.map(({ state }) => state)),
-      checks: matches.map(({ name }) => name),
+      checks: matches.map(({ name, state }) => ({ name, state })),
     };
   });
 }
@@ -608,26 +593,28 @@ function readiness(
   checks: readonly GitPreMergeCheck[],
   platforms: readonly GitPreMergePlatformCoverage[],
   threads: readonly GitPreMergeReviewThread[],
+  required: GitHubRequiredChecks,
   completeEvidence: boolean,
 ): GitPreMergeConfidence["mergeReadiness"] {
   const blockers: string[] = [];
-  let pending = false;
+  let pending = 0;
   if (!completeEvidence) blockers.push("GitHub evidence is incomplete or truncated.");
   if (identityState !== "exact") blockers.push("The local and GitHub heads are not an exact stable match.");
   if (!status.clean || status.truncated) blockers.push("The local repository has changes that are not represented by the PR head.");
   if (details.draft) blockers.push("The pull request is still a draft.");
   if (details.state !== "OPEN") blockers.push("The pull request is not open.");
   if (checks.length === 0) blockers.push("GitHub reported no checks for this head.");
-  const checkState = aggregateEvidenceState(checks.map(({ state }) => state));
-  if (checkState === "pending") {
-    blockers.push("One or more checks are still pending.");
-    pending = true;
-  } else if (checkState !== "passed") {
-    blockers.push("Every reported check must pass; skipped, neutral, cancelled, failed, and unknown checks are not green.");
+  if (required.state === "missing") blockers.push("A required check has not reported from the expected source.");
+  for (const state of ["failed", "cancelled", "pending", "skipped", "neutral", "unknown", "missing"] as const) {
+    const count = checks.filter((check) => check.state === state).length;
+    if (!count) continue;
+    if (state === "pending") pending++;
+    const verb = state === "failed" ? "" : count === 1 ? " is" : " are";
+    blockers.push(`${count} ${count === 1 ? "check" : "checks"}${verb} ${state}.`);
   }
   for (const platform of platforms) {
-    if (platform.state === "pending") pending = true;
-    if (platform.state !== "passed") {
+    if (platform.state !== "passed" && !platform.checks.some(({ state }) => state === "passed")) {
+      if (platform.state === "pending") pending++;
       blockers.push(`${platform.platform} coverage is ${platform.state}.`);
     }
   }
@@ -641,19 +628,27 @@ function readiness(
   }
   if (details.mergeState === "UNKNOWN") {
     blockers.push("GitHub is still calculating mergeability.");
-    pending = true;
+    pending++;
   } else if (details.mergeState !== "CLEAN") {
+    if ((details.mergeState === "UNSTABLE" && checks.some((check) => check.state === "pending"))
+      || (details.mergeState === "BLOCKED" && required.state === "pending")) pending++;
     blockers.push(`GitHub merge state is ${details.mergeState.toLocaleLowerCase("en-US")}.`);
   }
-  if (blockers.length === 0) return { state: "ready", blockers };
-  return { state: pending ? "pending" : "blocked", blockers };
+  if (blockers.length === 0) return { state: required.state === "unknown" ? "unknown" : "ready", blockers };
+  return { state: pending === blockers.length ? "pending" : "blocked", blockers };
 }
 
 function githubUnavailableReason(error: unknown): string {
   if (error instanceof GitError) return error.message;
-  if (error instanceof RestrictedCliError && error.code === "cleanup") throw error;
-  if (error instanceof RestrictedCliError && error.code === "unavailable") {
-    return "GitHub CLI is not installed or could not be started.";
+  if (error instanceof RestrictedCliError) {
+    if (error.code === "cleanup") throw error;
+    if (error.code === "unavailable") return "GitHub CLI is not installed or could not be started.";
+    if (error.code === "output-limit") return "GitHub returned too much data to verify the result.";
+    if (error.code === "timeout") return "GitHub did not respond in time.";
+    if (error.reason === "signed-out") return "Sign in to GitHub CLI to read this pull request.";
+    if (error.reason === "repository") return "GitHub CLI does not have access to all the requested evidence.";
+    if (error.reason === "offline") return "GitHub could not be reached.";
+    if (error.reason === "rate-limited") return "GitHub’s rate limit was reached. Try again later.";
   }
   return "GitHub evidence could not be loaded. Confirm that GitHub CLI is signed in and can read this repository.";
 }
@@ -705,42 +700,29 @@ export async function inspectGitHubPreMergeConfidence(
       githubUnavailableReason(error),
     );
   }
-  const listFields = [
-    "number", "url", "title", "state", "isDraft", "headRefName",
-    "headRefOid", "baseRefName", "mergeStateStatus", "reviewDecision",
-    "updatedAt", "statusCheckRollup", "files", "changedFiles", "body",
-  ].join(",");
+  const read = async (args: string[], input?: string): Promise<string> => {
+    options.signal?.throwIfAborted();
+    const pinned = args[0] === "api" ? [...args, "--hostname", "github.com"] : args;
+    return (await runCli(gh.executable, pinned, {
+      cwd: repositoryPath,
+      environment: gh.environment,
+      input,
+      signal: options.signal,
+      timeoutMs: 20_000,
+      maxOutputBytes: MAX_GITHUB_OUTPUT_BYTES,
+      failureMessage: "GitHub could not load pull request evidence.",
+      classifyFailure: classifyGitHubCliFailure,
+    }, dependencies)).stdout;
+  };
   let discovery: PullRequestDiscovery | null;
   try {
-    const result = await runCli(
-      gh.executable,
-      [
-        "api", "--method", "GET",
-        `repos/${sourceRepositorySlug}/commits/${initialHead}/pulls?per_page=${MAX_ASSOCIATED_PULL_REQUESTS}`,
-      ],
-      {
-        cwd: repositoryPath,
-        environment: gh.environment,
-        signal: options.signal,
-        timeoutMs: 30_000,
-        maxOutputBytes: MAX_GITHUB_OUTPUT_BYTES,
-        failureMessage: "GitHub could not discover pull requests for this exact head.",
-      },
-      dependencies,
-    );
-    discovery = parseAssociatedPullRequests(
-      result.stdout,
-      sourceRepositorySlug,
-      initialStatus.branch,
-    );
+    const associated = await read([
+      "api", "--method", "GET",
+      `repos/${sourceRepositorySlug}/commits/${initialHead}/pulls?per_page=${MAX_ASSOCIATED_PULL_REQUESTS}`,
+    ]);
+    discovery = parseAssociatedPullRequests(associated, sourceRepositorySlug, initialStatus.branch);
   } catch (error) {
-    return emptyConfidence(
-      now(),
-      initialStatus,
-      initialHead,
-      "unavailable",
-      githubUnavailableReason(error),
-    );
+    return emptyConfidence(now(), initialStatus, initialHead, "unavailable", githubUnavailableReason(error));
   }
   if (!discovery) {
     const [finalStatus, finalHead, finalRouting] = await settleFinalGit();
@@ -762,123 +744,96 @@ export async function inspectGitHubPreMergeConfidence(
     return confidence;
   }
 
-  const { repositorySlug, repositoryBaseUrl } = discovery;
-  let details: PullRequestDetails;
+  const { repositorySlug, repositoryBaseUrl, number } = discovery;
+  const readDetails = async (): Promise<PullRequestDetails> => parsePullRequestObject(
+    await read(["pr", "view", String(number), "--repo", `github.com/${repositorySlug}`, "--json", [
+      "number", "url", "title", "state", "isDraft", "headRefName", "headRepository",
+      "headRepositoryOwner", "headRefOid", "baseRefName", "mergeStateStatus", "reviewDecision",
+      "updatedAt", "statusCheckRollup", "files", "changedFiles", "body",
+    ].join(",")]),
+    repositoryBaseUrl,
+    number,
+  );
+  let initialDetails: PullRequestDetails;
   try {
-    const result = await runCli(
-      gh.executable,
-      [
-        "pr", "view", String(discovery.number), "--repo", repositorySlug,
-        "--json", listFields,
-      ],
-      {
-        cwd: repositoryPath,
-        environment: gh.environment,
-        signal: options.signal,
-        timeoutMs: 30_000,
-        maxOutputBytes: MAX_GITHUB_OUTPUT_BYTES,
-        failureMessage: "GitHub could not load pull request evidence.",
-      },
-      dependencies,
-    );
-    details = parsePullRequestObject(
-      result.stdout,
-      repositoryBaseUrl,
-      discovery.number,
-    );
+    initialDetails = await readDetails();
   } catch (error) {
-    return emptyConfidence(
-      now(),
-      initialStatus,
-      initialHead,
-      "unavailable",
-      githubUnavailableReason(error),
-    );
+    return emptyConfidence(now(), initialStatus, initialHead, "unavailable", githubUnavailableReason(error));
   }
 
-  const [owner = "", name = ""] = repositorySlug.split("/");
+  const [owner, name] = repositorySlug.split("/");
   const query = [
     "query($owner:String!,$name:String!,$number:Int!){",
-    "repository(owner:$owner,name:$name){pullRequest(number:$number){",
-    "number headRefOid updatedAt reviewThreads(first:100){",
+    "repository(owner:$owner,name:$name,followRenames:false){nameWithOwner pullRequest(number:$number){",
+    "number headRefOid headRefName headRepository{nameWithOwner} baseRefName updatedAt reviewThreads(first:100){",
     "nodes{id isResolved isOutdated path line comments(first:1){nodes{author{login} body url}}}",
     "pageInfo{hasNextPage}}}}}",
   ].join("");
-  let reviewEvidence: ReviewThreadResult | null = null;
-  let reviewEvidenceReason: string | null = null;
+  const [reviews, requirements] = await Promise.allSettled([
+    read(["api", "graphql", "--input", "-"], JSON.stringify({
+      query, variables: { owner, name, number },
+    })).then((source) => parseReviewThreads(source, repositoryBaseUrl, number)),
+    initialDetails.checksTruncated ? null : readGitHubRequiredChecks({
+      repository: repositorySlug,
+      number,
+      headRepository: sourceRepositorySlug,
+      headBranch: initialStatus.branch,
+      head: initialDetails.head,
+      baseBranch: initialDetails.baseBranch,
+      checks: initialDetails.checks,
+    }, read),
+  ]);
+  const reviewEvidence = reviews.status === "fulfilled" ? reviews.value : null;
+  const reviewEvidenceReason = reviews.status === "rejected" ? githubUnavailableReason(reviews.reason) : null;
+  const requiredIdentityChanged = requirements.status === "fulfilled" && requirements.value?.identityChanged === true;
+  let requiredChecks = requirements.status === "rejected"
+    ? unknownRequiredChecks(githubUnavailableReason(requirements.reason))
+    : requirements.value ?? unknownRequiredChecks("GitHub check evidence is truncated.");
+  options.signal?.throwIfAborted();
+  let details: PullRequestDetails | null = null;
+  let revalidationFailure: string | null = null;
   try {
-    const result = await runCli(
-      gh.executable,
-      ["api", "graphql", "--input", "-"],
-      {
-        cwd: repositoryPath,
-        environment: gh.environment,
-        input: JSON.stringify({
-          query,
-          variables: { owner, name, number: details.number },
-        }),
-        signal: options.signal,
-        timeoutMs: 30_000,
-        maxOutputBytes: MAX_GITHUB_OUTPUT_BYTES,
-        failureMessage: "GitHub could not load pull request review threads.",
-      },
-      dependencies,
-    );
-    reviewEvidence = parseReviewThreads(
-      result.stdout,
-      repositoryBaseUrl,
-      details.number,
-    );
+    details = await readDetails();
   } catch (error) {
-    reviewEvidenceReason = githubUnavailableReason(error);
-  }
-  let finalDetailsLoaded = false;
-  try {
-    const result = await runCli(
-      gh.executable,
-      [
-        "pr", "view", String(details.number), "--repo", repositorySlug,
-        "--json", listFields,
-      ],
-      {
-        cwd: repositoryPath,
-        environment: gh.environment,
-        signal: options.signal,
-        timeoutMs: 30_000,
-        maxOutputBytes: MAX_GITHUB_OUTPUT_BYTES,
-        failureMessage: "GitHub could not revalidate pull request evidence.",
-      },
-      dependencies,
-    );
-    details = parsePullRequestObject(
-      result.stdout,
-      repositoryBaseUrl,
-      details.number,
-    );
-    finalDetailsLoaded = true;
-  } catch (error) {
-    reviewEvidenceReason ??= githubUnavailableReason(error);
+    revalidationFailure = githubUnavailableReason(error);
   }
   const [finalStatus, finalHead, finalRouting] = await settleFinalGit();
-  const finalSourceRepositorySlug = finalRouting.target?.forge === "github" ? githubRepositorySlug(finalRouting.target.baseUrl) : null;
+  const finalSource = finalRouting.target?.forge === "github" ? githubRepositorySlug(finalRouting.target.baseUrl) : null;
   const localChanged = initialHead !== finalHead
     || initialStatus.branch !== finalStatus.branch
-    || finalSourceRepositorySlug?.toLocaleLowerCase("en-US")
-      !== sourceRepositorySlug.toLocaleLowerCase("en-US");
-  const remoteChanged = reviewEvidence !== null
-    && (reviewEvidence.head !== details.head
-      || reviewEvidence.updatedAt !== details.updatedAt);
-  const identityState: GitPreMergeConfidence["identity"]["state"] =
-    localChanged || remoteChanged
-      ? "changed"
-      : finalHead === details.head && finalStatus.branch === details.headBranch
-        ? "exact"
-        : "mismatch";
+    || finalSource?.toLowerCase() !== sourceRepositorySlug.toLowerCase();
+  const remoteChanged = requiredIdentityChanged
+    || discovery.head !== initialDetails.head
+    || discovery.baseBranch !== initialDetails.baseBranch
+    || initialDetails.headRepository.toLowerCase() !== sourceRepositorySlug.toLowerCase()
+    || initialDetails.headBranch !== initialStatus.branch
+    || (details !== null && (details.head !== initialDetails.head
+      || details.headRepository.toLowerCase() !== sourceRepositorySlug.toLowerCase()
+      || details.headBranch !== initialStatus.branch
+      || details.baseBranch !== initialDetails.baseBranch
+      || details.state !== initialDetails.state
+      || details.updatedAt !== initialDetails.updatedAt))
+    || (reviewEvidence !== null && (reviewEvidence.head !== initialDetails.head
+      || reviewEvidence.repository.toLowerCase() !== repositorySlug.toLowerCase()
+      || reviewEvidence.headRepository.toLowerCase() !== sourceRepositorySlug.toLowerCase()
+      || reviewEvidence.headBranch !== initialStatus.branch
+      || reviewEvidence.baseBranch !== initialDetails.baseBranch
+      || Date.parse(reviewEvidence.updatedAt) !== Date.parse(initialDetails.updatedAt)));
+  if (localChanged || remoteChanged) {
+    const changed = emptyConfidence(now(), finalStatus, finalHead, "unavailable",
+      "The branch, repository or pull request changed during the refresh. Check again for current results.");
+    changed.identity.state = "changed";
+    changed.mergeReadiness = { state: "blocked", blockers: ["The local and GitHub heads are not an exact stable match."] };
+    return changed;
+  }
+  if (!details) {
+    return emptyConfidence(now(), finalStatus, finalHead, "unavailable",
+      revalidationFailure ?? "GitHub could not revalidate the pull request.");
+  }
+  const identityState = finalHead === details.head ? "exact" : "mismatch";
   const identityDetail = identityState === "exact"
     ? `Local ${finalHead?.slice(0, 8)} exactly matches GitHub PR #${details.number}.`
-    : identityState === "changed"
-      ? "The local identity, selected remote, or GitHub evidence changed while loading. Refresh before relying on any green state."
-      : `Local ${finalHead?.slice(0, 8) ?? "head unavailable"} does not match GitHub ${details.head.slice(0, 8)}.`;
+    : `Local ${finalHead?.slice(0, 8) ?? "head unavailable"} does not match GitHub ${details.head.slice(0, 8)}.`;
   const checks = details.checks;
   const platforms = platformCoverage(checks);
   const threads = reviewEvidence?.threads ?? [];
@@ -886,21 +841,16 @@ export async function inspectGitHubPreMergeConfidence(
   const authorClaim = details.body.trim()
     ? boundedText(details.body.trim(), MAX_AUTHOR_CLAIM_CHARS)
     : null;
-  const completeEvidence = reviewEvidence !== null
-    && finalDetailsLoaded
-    && !reviewEvidence.truncated
-    && !details.checksTruncated
-    && !details.filesTruncated;
+  const checkIssue = initialDetails.checksTruncated || details.checksTruncated
+    ? "GitHub check evidence is truncated."
+    : !sameCheckResults(initialDetails.checks, details.checks)
+      ? "GitHub checks changed during the refresh. Refresh for current results."
+      : null;
+  if (checkIssue) requiredChecks = unknownRequiredChecks(checkIssue);
   const incompleteReason = reviewEvidenceReason
-    ?? (reviewEvidence?.truncated
-      ? "GitHub review-thread evidence is truncated."
-      : details.checksTruncated
-        ? "GitHub check evidence is truncated."
-        : details.filesTruncated
-          ? "GitHub changed-file evidence is truncated."
-          : !finalDetailsLoaded
-            ? "GitHub final-state revalidation did not complete."
-            : null);
+    ?? (reviewEvidence?.truncated ? "GitHub review-thread evidence is truncated." : null)
+    ?? checkIssue
+    ?? (details.filesTruncated ? "GitHub changed-file evidence is truncated." : null);
   const mergeReadiness = readiness(
     identityState,
     finalStatus,
@@ -908,12 +858,13 @@ export async function inspectGitHubPreMergeConfidence(
     checks,
     platforms,
     threads,
-    completeEvidence,
+    requiredChecks,
+    !incompleteReason,
   );
   return {
     generatedAt: now().toISOString(),
-    state: completeEvidence ? "ready" : "unavailable",
-    unavailableReason: incompleteReason,
+    state: incompleteReason || requiredChecks.state === "unknown" ? "unavailable" : "ready",
+    unavailableReason: incompleteReason ?? (requiredChecks.state === "unknown" ? requiredChecks.detail : null),
     local: localEvidence(finalStatus, finalHead),
     github: {
       repository: repositorySlug,
@@ -930,11 +881,12 @@ export async function inspectGitHubPreMergeConfidence(
       updatedAt: details.updatedAt,
     },
     identity: { state: identityState, detail: identityDetail },
+    requiredChecks,
     checks,
     checksTruncated: details.checksTruncated,
     platforms,
     reviewThreads: threads,
-    reviewThreadsTruncated: reviewEvidence?.truncated ?? false,
+    reviewThreadsTruncated: reviewEvidence?.truncated ?? true,
     files: details.files,
     totalFiles: details.changedFiles,
     filesTruncated: details.filesTruncated,

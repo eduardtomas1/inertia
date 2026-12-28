@@ -175,6 +175,32 @@ describe("Phase 5 Package 4: Watcher V2 queue integration", () => {
     }
   });
 
+  it("keeps a later user request to queue an earlier finding while a delayed steer is pending", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach();
+      const earlier = await createFinding(f, link, "Earlier finding.");
+      const later = await createFinding(f, link, "Later finding.");
+      await f.command("watcher.pause", { linkId: link.id });
+      await f.startWatchedTurn("Busy");
+      const held = f.controller.acquireFollowUpAdmission(f.watched.id)!;
+      const steer = f.watchers.delivery.deliver(link.id, later, "steer", randomUUID());
+      const itemId = randomUUID();
+      try {
+        await f.advance(1);
+        await f.watchers.delivery.deliver(link.id, earlier, "queue", itemId);
+        await f.advance(1);
+      } finally {
+        held.release();
+      }
+      expect((await steer).delivery.state).toBe("sent");
+      expect(f.watchers.delivery.cancelIfStale(f.watched.id, itemId)).toBe(false);
+      expect(f.store.orchestration.queue.getItem(itemId)?.state).toBe("waiting");
+    } finally {
+      await f.close();
+    }
+  });
+
   it("cancels stale watcher notes with reason 'stale' when detached or reviewed turn rolled back", async () => {
     const f = await createWatcherFixture();
     try {

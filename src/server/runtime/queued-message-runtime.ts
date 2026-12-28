@@ -374,8 +374,9 @@ export function createQueuedMessageRuntime(
         else if (pendingResume !== null) manualSendRetryKey = pendingResume.retryKey;
       }
     }
-    if (!isManual && first.watcherNote && options.cancelStaleWatcherNote?.(conversationId, first.id)) {
+    if (first.watcherNote && options.cancelStaleWatcherNote?.(conversationId, first.id)) {
       changed(conversationId);
+      if (requestedId !== undefined) throw new RuntimeRequestError("This watcher note is no longer current.");
       return true;
     }
     if (v2Item?.attribution && "childQuestionWake" in v2Item.attribution
@@ -675,6 +676,10 @@ export function createQueuedMessageRuntime(
     const first = entries.find((entry) => !entry.delegatedCompletion);
     if (!first || first.id !== id) throw new RuntimeRequestError("Send the first queued message first.");
     if (first.state === "dispatching") return;
+    if (first.watcherNote && options.cancelStaleWatcherNote?.(conversationId, first.id)) {
+      changed(conversationId);
+      throw new RuntimeRequestError("This watcher note is no longer current.");
+    }
     if (sendOptions?.textOnly && hasQueuedAttachments(first)) {
       throw new RuntimeRequestError(PRIVATE_CONNECT_ATTACHMENT_SEND_ERROR);
     }

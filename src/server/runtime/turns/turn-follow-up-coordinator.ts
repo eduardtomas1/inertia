@@ -357,6 +357,7 @@ export class TurnFollowUpCoordinator {
       || (input.imagePaths.length > 0 && !lease.supportsImages)
       || !this.options.providers.steer
       || signal?.aborted
+      || options.canSteer?.() === false
     ) return { kind: "unavailable" };
     const snapshotContext = [
       snapshotPromptContext(attachments),

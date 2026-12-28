@@ -13,7 +13,7 @@ A watcher is a second agent that sits beside a chat and follows its work as it h
 7. Under **Speed**, choose **Standard** or **Fast**, when the route offers Fast.
 8. Optionally add your own instructions, up to 2,000 characters.
 9. Under **What the watcher sees**, choose what each check includes: the brief, activities, changed files and partial replies. The main agent's plan is shared with **Activities**.
-10. Optionally turn on **Send findings to the main chat automatically**. See [Send findings automatically](#send-findings-automatically).
+10. Under **Send findings**, choose **Manual**, **After turn** or **Live**. See [Send findings automatically](#send-findings-automatically).
 11. Turn on **Review the last turn now** to have the watcher check the chat's most recent turn right away. It is available while that turn runs and after it has completed.
 12. If Private Connect is set up, choose under **On paired devices** whether the watcher follows the chat's visibility or stays hidden. See [Private Connect](#private-connect).
 13. Optionally open **Budgets** and change them. See [Budgets and cost](#budgets-and-cost).
@@ -27,18 +27,18 @@ A chat has at most one watcher, and Inertia keeps up to eight active watchers at
 
 The watcher opens in a dock beside the chat. When the dock is collapsed, a slim handle with the watcher's icon stays at the chat's edge; choose it (**Open watcher**) to open the dock again. The handle and the watcher's row in the sidebar show how many findings are new, such as **2 new**, when findings arrived while the dock wasn't in view. **Open watcher** in the chat's actions or in ⌘K (Ctrl+K elsewhere) also opens the dock. The dock appears only in the main window; a chat open in its own window has no dock.
 
-The bar at the top of the dock has two lines: the title of the chat it watches, and one line with the watcher's agent, its preset and what it is doing, for example **Codex · Reviewer · Watching**. While a check runs, that line says what the watcher is doing, such as reading a file, and how long the check has run. Between checks it reads **Watching**, or **Sends findings automatically** with automatic sending on, and while the watcher is paused it reads **Paused**.
+The bar at the top of the dock has two lines: the title of the chat it watches, and one line with the watcher's agent, its preset and what it is doing, for example **Codex · Reviewer · Watching**. While a check runs, that line says what the watcher is doing, such as reading a file, and how long the check has run. Between checks it reads **Watching**, **Sends after turn** or **Live feedback**, depending on how findings are sent. A paused watcher reads **Paused**.
 
 Beside the title, **Check now** runs a check without waiting. In an empty chat, send the first message to enable checks. If you attach a watcher after a turn ends, the first **Check now** reviews that turn, including its changes if you share them. Later checks cover new work. While the watcher is paused, the same button reads **Resume**. While a check of a watcher with chat access waits for an approval, the line reads **Needs your approval** and the button reads **Open chat**, which opens the watcher chat so you can answer.
 
-If the latest check fails, choose **Open watcher chat** on the failed check to see what happened. Choose **Check now** to try again. A retry of a failed review of a completed turn includes the shared changes again.
+If the latest check fails, choose **Open watcher chat** on the failed check to see what happened. Choose **Check now** to try again. If a review of a completed turn failed or was interrupted, the retry includes its shared changes again.
 
 The **More watcher actions** menu holds:
 
 - **Pause**, which stops new checks.
 - **Review the last turn**, which has the watcher review the chat's latest turn again from its start, even while that turn is still running. It is unavailable while a check runs or the watcher is paused.
 - **Open watcher chat**, which opens the watcher's own chat in [split view](working-side-by-side.md). There you can see each check as a **Check *N* · *K* events** row, open **What the watcher was shown**, and ask the watcher a question directly. For a read-only watcher, its composer shows **Read-only watcher**. A watcher with chat access has the usual mode, access, reasoning and speed menus there.
-- **Send findings automatically**. See [Send findings automatically](#send-findings-automatically).
+- **Send manually**, **Send after turn** or **Send live feedback**. See [Send findings automatically](#send-findings-automatically).
 - **Hide from paired devices**, when Private Connect is set up. See [Private Connect](#private-connect).
 - **Collapse**, which hides the dock. Inertia remembers this for each chat.
 - **Stop watching…**, which detaches the watcher. See [Stop, detach and delete](#stop-detach-and-delete).
@@ -49,7 +49,11 @@ Escape inside the dock collapses it and returns focus to the handle. Drag the do
 
 ### Checks and receipts
 
-The watcher doesn't read every word as it streams. Inertia wakes it when a turn of the main chat starts or ends, a file change finishes, the plan changes or an error occurs. Finished tool calls and commands are gathered until six have settled or the oldest has waited three cooldowns. Events that arrive close together are gathered into one check, and a new check waits for the cooldown after the previous one. Late in a long turn the wait grows so the remaining checks last to the end: at least the time the turn has run divided by the checks left, and at most ten cooldowns. **Check now** and the final check of a turn don't wait for the cooldown. **Check now** runs even when nothing is new, and the watcher is then told that nothing new happened since its last check. Events that arrive while the watcher is checking wait for the next check. While the watcher answers a message you sent in its own chat, checks, including **Check now** and **Review the last turn**, wait until it has finished.
+With **Live** selected, the first completed tool call or command shared with the watcher can trigger a check while the main agent is working. If you share partial replies, the first text can trigger one too. Inertia groups events for two seconds before starting the check. A new turn can get its first live check even if the previous turn just ended.
+
+With **Manual** or **After turn**, the watcher checks when the main turn starts. It gathers finished tool calls and commands until six have settled or the oldest has waited three cooldowns. In every mode, file changes, plan updates, errors and the end of the turn can trigger checks.
+
+Within a turn, checks wait for the cooldown, 45 seconds by default. Inertia spaces them further apart as the remaining budget shrinks, up to ten cooldowns. **Check now** and the final check bypass this wait. If you choose **Check now** without new work, the watcher sees that nothing new happened. Work and requests that arrive while the watcher is busy wait until it finishes, including when it is answering a message in its own chat.
 
 When a turn in the main chat ends, the watcher makes a final check. With **Changed files** shared, the final check includes the turn's unified diff, shortened to fit the digest size; when the diff isn't available, it lists the changed paths instead. A review of a turn that has already ended includes the same diff. If Inertia couldn't capture the turn's changes at all, the final check says so. If the next turn has already started, for example from a queued message, the final check still reviews the turn that ended, and the next turn is reviewed on its own.
 
@@ -89,9 +93,15 @@ In the main chat, a delivered note follows a **Note from watcher** divider that 
 
 ### Send findings automatically
 
-With **Send findings automatically** on, each finding is sent as soon as its check ends, the same way as **Send**: the note is queued in FIFO order for the main chat's next turn, or starts that turn when the main chat is idle and nothing waits ahead of it. It never steers a running turn. The card's status says that the note was sent automatically, for example **Sent 9:12 PM · automatically · started the main chat's next turn**. Turn it on when you add the watcher or later in the dock's menu; it is off by default.
+Choose how to send findings when you add a watcher. For an existing watcher, open **More watcher actions** in the dock.
 
-A finding from a turn that a watcher note started is never sent automatically, so the watcher and the main agent can't keep each other going. Its card waits for you to choose **Send** or **Dismiss**. Automatic sending follows the same watcher-note limits (1 waiting note per watcher, superseded by a newer note, and 5 watcher notes in total across distinct watchers, independent of your 20-item queue cap).
+- **Manual** (the default) keeps findings in the dock until you send them. Choose **Send manually** to switch back.
+- **After turn** queues each finding for the main chat. When the chat is idle and the queue is empty, the finding starts the next turn. Watchers that already sent findings automatically keep this behavior. Choose **Send after turn** in the menu.
+- **Live** sends feedback into the turn being reviewed while the main agent is working. Choose **Send live feedback** in the menu. A delivered note appears in the main chat as **From watcher**. Its card says **automatically · into the running turn**.
+
+Live feedback follows the queue rules above if the agent cannot take a note mid-turn, is waiting for input, declines it or has moved to another turn. If delivery is uncertain, Inertia shows a failed receipt and leaves the decision to retry with you. It also avoids automatically repeating the same unresolved finding in the same turn.
+
+Findings stay in the dock when the main turn failed, was stopped or was itself started by a watcher note. This prevents a note from restarting a stopped chat or keeping two agents in a loop. You can still choose **Send** or **Dismiss**. The same queue limits apply to both automatic modes.
 
 ## Access
 
@@ -226,7 +236,7 @@ The main chat already has five queued watcher notes across watchers. Send or rem
 
 ### A finding wasn't sent automatically
 
-It came from a turn that a watcher note started, or the main chat already had five queued watcher notes. Choose **Send** on its card once a slot opens.
+Check the delivery setting in **More watcher actions** and the receipt on the card. Stopped turns, turns started by a watcher note, repeated live findings and a full queue can all leave a finding in the dock. If the receipt says delivery is uncertain, check the main chat before choosing **Send** again.
 
 ### A chat can't be deleted
 

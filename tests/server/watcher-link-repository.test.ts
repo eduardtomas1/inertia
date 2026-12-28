@@ -287,6 +287,10 @@ describe("watcher link repository", () => {
     const { link } = attach(chat(), { delivery: "auto" });
     expect(link.delivery).toBe("auto");
     expect(store.shellSnapshot().watchers?.find(({ id }) => id === link.id)?.delivery).toBe("auto");
+    expect(links.updateSettings(link.id, { delivery: "live" }, tick())?.delivery).toBe("live");
+    expect(links.updateSettings(link.id, { instructions: "Review progress" }, tick())?.delivery).toBe("live");
+    expect(links.updateSettings(link.id, { delivery: "auto" }, tick())?.delivery).toBe("auto");
+    expect(links.updateSettings(link.id, { delivery: "live" }, tick())?.delivery).toBe("live");
     expect(links.updateSettings(link.id, { delivery: "manual" }, tick())).toMatchObject({ delivery: "manual", preset: "reviewer" });
     expect(links.updateSettings(link.id, { preset: "explainer" }, tick())).toMatchObject({ delivery: "manual", preset: "explainer" });
     expect(() => links.updateSettings(link.id, { delivery: "steer" as never }, tick())).toThrow();

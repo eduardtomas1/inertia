@@ -241,11 +241,13 @@ describe("watcher attach dialog", () => {
     const attach = within(dialog).getByRole("button", { name: "Add watcher" });
     expect(index(preset)).toBeGreaterThan(-1);
     const access = within(dialog).getByRole("radio", { name: "Read-only" });
-    expect(order.filter((element) => element.getAttribute("role") === "radio")).toEqual([preset, access]);
+    const delivery = within(dialog).getByRole("radio", { name: "Manual" });
+    expect(order.filter((element) => element.getAttribute("role") === "radio")).toEqual([preset, access, delivery]);
     expect(index(preset)).toBeLessThan(index(access));
     expect(index(access)).toBeLessThan(index(instructions));
     expect(index(instructions)).toBeLessThan(index(brief));
-    expect(index(brief)).toBeLessThan(index(budgets));
+    expect(index(brief)).toBeLessThan(index(delivery));
+    expect(index(delivery)).toBeLessThan(index(budgets));
     expect(index(budgets)).toBeLessThan(index(attach));
   });
 
@@ -275,19 +277,20 @@ describe("watcher attach dialog", () => {
     });
   });
 
-  it("offers automatic sending as a plain switch, off by default, and attaches with the chosen policy", async () => {
+  it.each([["After turn", "auto"], ["Live", "live"]])("explains %s delivery and attaches with the selected policy", async (label, delivery) => {
     const request = recordingRequest(() => ({ kind: "watcher.link", link: link() })).request;
     const { dialog } = await openDialog(snapshot([ready("codex", "Codex")]), { request });
-    const toggle = within(dialog).getByRole("switch", { name: "Send findings to the main chat automatically" });
-    expect(toggle).toHaveAttribute("aria-checked", "false");
-    expect(toggle).not.toHaveAttribute("aria-describedby");
+    const choices = within(dialog).getByRole("radiogroup", { name: "Send findings" });
+    expect(within(choices).getByRole("radio", { name: "Manual" })).toHaveAttribute("aria-checked", "true");
     const sharing = within(dialog).getByRole("group", { name: "What the watcher sees" });
-    expect(sharing.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(sharing.compareDocumentPosition(choices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const option = within(choices).getByRole("radio", { name: label });
+    fireEvent.click(option);
+    expect(option).toHaveAttribute("aria-checked", "true");
+    expect(choices).toHaveAccessibleDescription(delivery === "live" ? /while the agent works/u : /after the current turn/u);
     fireEvent.click(within(dialog).getByRole("button", { name: "Add watcher" }));
     await waitFor(() => expect(request).toHaveBeenCalled());
-    expect(payloadOf(request.mock.calls[0]![0])).toMatchObject({ delivery: "auto" });
+    expect(payloadOf(request.mock.calls[0]![0])).toMatchObject({ delivery });
   });
 
   it("lists routes on every ready agent", async () => {

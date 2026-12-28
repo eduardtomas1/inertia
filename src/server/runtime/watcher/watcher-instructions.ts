@@ -69,6 +69,9 @@ const QUOTED_RULE =
 const CHECK_RULE = "Each check arrives as a message from Inertia that lists what changed in the watched chat since your previous check.";
 
 function deliveryRule(delivery: WatcherDeliveryPolicy): string {
+  if (delivery === "live") {
+    return "Inertia sends your findings automatically, even while the main agent is working. Flag actionable issues as soon as the evidence is clear. Do not repeat feedback the agent already received.";
+  }
   return delivery === "auto"
     ? "the user chose to have Inertia send your findings to the main chat automatically."
     : "the user decides what reaches the main chat.";

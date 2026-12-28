@@ -2,6 +2,7 @@ export const WATCHER_HARNESS_IDS = [
   "claude-agent-sdk", "codex-app-server", "opencode-sdk", "cursor-acp", "kimi-acp", "antigravity-acp", "grok-acp", "pi-rpc",
 ] as const;
 export const WATCHER_PRESETS = ["reviewer", "scope-guard", "explainer"] as const;
+export const WATCHER_DELIVERY_POLICIES = ["manual", "auto", "live"] as const;
 
 export const WATCHER_PRESET_LABELS: Readonly<Record<(typeof WATCHER_PRESETS)[number], string>> = {
   reviewer: "Reviewer",

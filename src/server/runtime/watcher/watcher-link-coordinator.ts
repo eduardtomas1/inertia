@@ -243,7 +243,7 @@ export class WatcherLinkCoordinator {
     }
     const { link } = created;
     if (!created.created) return this.#detail(link);
-    const latest = store.latestAgentTurnForConversation(watched.id);
+    const latest = store.watcherLinks.digest.latestTurn(watched.id);
     const running = this.#deps.turns.isActive(watched.id);
     if (latest && running) store.watcherLinks.beginWatchedTurn(link.id, latest.id, this.#deps.now());
     this.#deps.index.track(link);
@@ -268,6 +268,7 @@ export class WatcherLinkCoordinator {
       throw policyError(error);
     }
     if (!updated) throw new RuntimeRequestError("This watcher is no longer attached.");
+    if (patch.delivery !== undefined || patch.sharing !== undefined) this.#deps.scheduler.track(linkId);
     return this.#detail(this.publish(linkId) ?? updated);
   }
 
@@ -311,8 +312,11 @@ export class WatcherLinkCoordinator {
     const link = this.#require(linkId);
     if (link.status === "paused") throw new RuntimeRequestError("Resume the watcher before asking it to check.");
     if (link.status === "waking") throw new RuntimeRequestError("The watcher is already checking.");
-    const retryEndedTurn = link.latest?.outcome === "failed" && link.finalPassTurnId === link.cursor.turnId;
-    if (link.cursor.turnId === null || retryEndedTurn) return this.review(linkId);
+    const retryEndedTurn = link.finalPassTurnId === link.cursor.turnId
+      && link.latest?.outcome !== "silent" && link.latest?.outcome !== "finding";
+    if (link.cursor.turnId === null || retryEndedTurn || this.#deps.store.orchestration.history.rolledBack(link.cursor.turnId)) {
+      return this.review(linkId);
+    }
     this.#deps.scheduler.requestWake(linkId, "manual");
     return this.#detail(link);
   }
@@ -322,7 +326,7 @@ export class WatcherLinkCoordinator {
     const link = this.#require(linkId);
     if (link.status === "paused") throw new RuntimeRequestError("Resume the watcher before asking it to review the last turn.");
     if (link.status === "waking") throw new RuntimeRequestError("The watcher is already checking.");
-    const latest = link.watchedConversationId === null ? null : store.latestAgentTurnForConversation(link.watchedConversationId);
+    const latest = link.watchedConversationId === null ? null : store.watcherLinks.digest.latestTurn(link.watchedConversationId);
     if (!latest) throw new RuntimeRequestError("The main chat has no turn to review yet.");
     const now = this.#deps.now();
     if (link.cursor.turnId !== latest.id) {

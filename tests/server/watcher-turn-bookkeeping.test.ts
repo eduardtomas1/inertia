@@ -645,6 +645,27 @@ describe("watcher check dispatch and settlement", () => {
 });
 
 describe("watcher checks of a reply that is still streaming", () => {
+  it("reacts to a shared partial reply without tool activity after switching to live feedback", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach();
+      await f.command("watcher.update", { linkId: link.id, delivery: "live" });
+      f.restartRuntime().resume();
+      await f.startWatchedTurn();
+      f.provider.emit(f.watched.id, { type: "text", text: "Planning to trim every line." });
+      f.turnTimers.advance(5_000);
+      await f.flush();
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await watcherRunning(f, link.watcherConversationId);
+      expect(digestOf(f.provider.input(link.watcherConversationId).prompt)).toContain("Planning to trim every line.");
+      await f.finishTurn(link.watcherConversationId, "Keep leading spaces in quoted values.");
+      expect(f.provider.steerCalls).toHaveLength(1);
+      expect(f.provider.runs.has(f.watched.id)).toBe(true);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("sends the rest of a reply a check read while it streamed, and not its start again", async () => {
     const f = await createWatcherFixture();
     try {

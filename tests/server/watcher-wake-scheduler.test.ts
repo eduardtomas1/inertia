@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AgentActivity, RuntimeMutationEvent } from "../../src/shared/contracts";
-import { WATCHER_BUDGET_LIMITS } from "../../src/shared/watcher-policy";
+import { DEFAULT_WATCHER_SHARING, WATCHER_BUDGET_LIMITS } from "../../src/shared/watcher-policy";
 import type { WatcherWakeTrigger } from "../../src/shared/watcher";
 import {
   WATCHER_ACCUMULATE_AGE_COOLDOWNS,
@@ -109,6 +109,49 @@ const plan: RuntimeMutationEvent = {
 };
 
 describe("watcher wake scheduler", () => {
+  it("coalesces shared replies in live mode, keeps the cooldown and checks the next turn independently", () => {
+    const { scheduler, timers, wakes } = harness();
+    scheduler.track(LINK, { live: DEFAULT_WATCHER_SHARING });
+    scheduler.observe(LINK, started());
+    scheduler.observe(LINK, reasoning);
+    timers.advance(WATCHER_SETTLE_DELAY_MS);
+    expect(wakes).toEqual([]);
+    for (let i = 0; i < 1_000; i++) scheduler.observe(LINK, text);
+    expect(scheduler.pendingEvents(LINK)).toBe(1);
+    timers.advance(WATCHER_SETTLE_DELAY_MS);
+    expect(wakes).toHaveLength(1);
+    scheduler.wakeFinished(LINK);
+    scheduler.observe(LINK, text);
+    timers.advance(COOLDOWN_MS - 1);
+    expect(wakes).toHaveLength(1);
+    timers.advance(1);
+    expect(wakes).toHaveLength(2);
+    scheduler.onWatchedTurnSettled(LINK, "turn-1");
+    scheduler.observe(LINK, started("turn-2"));
+    scheduler.observe(LINK, text);
+    expect(scheduler.pendingEvents(LINK)).toBe(0);
+    scheduler.wakeFinished(LINK);
+    timers.advance(WATCHER_SETTLE_DELAY_MS);
+    expect(wakes.at(-1)?.trigger).toBe("turn-end");
+    scheduler.wakeFinished(LINK);
+    scheduler.observe(LINK, { ...text, turnId: "turn-2" });
+    timers.advance(WATCHER_SETTLE_DELAY_MS);
+    expect(wakes.at(-1)?.context).toMatchObject({ watchedTurnId: "turn-2", final: false });
+  });
+
+  it("never wakes from hidden replies, empty replacements or private reasoning in live mode", () => {
+    const { scheduler, timers, wakes } = harness();
+    scheduler.track(LINK, { live: { ...DEFAULT_WATCHER_SHARING, partialReplies: false } });
+    scheduler.observe(LINK, started());
+    scheduler.observe(LINK, text);
+    scheduler.track(LINK, { live: DEFAULT_WATCHER_SHARING });
+    scheduler.observe(LINK, reasoning);
+    scheduler.observe(LINK, { ...text, text: " ", replace: true });
+    scheduler.observe(LINK, { type: "agent.text.replaced", turnId: "turn-1", runId: "run", conversationId: WATCHED, message: null });
+    timers.advance(COOLDOWN_MS);
+    expect(wakes).toEqual([]);
+  });
+
   it("never wakes on text, reasoning or running activity", () => {
     const { scheduler, timers, wakes } = harness();
     expect(scheduler.observe(LINK, text)).toBe(false);
@@ -687,6 +730,25 @@ describe("watcher wake scheduler", () => {
     ]);
     scheduler.wakeFinished(LINK);
     timers.advance(COOLDOWN_MS * 2);
+    expect(wakes).toHaveLength(2);
+  });
+
+  it("keeps a requested review when a final check is already accounted for", () => {
+    const { scheduler, timers, wakes } = harness({ attempt: () => wakes.length === 1 ? "skipped" : "started" });
+    scheduler.onWatchedTurnSettled(LINK, "turn-1");
+    scheduler.requestWake(LINK, "initial");
+    scheduler.requestWake(LINK, "manual");
+    timers.advance(WATCHER_SETTLE_DELAY_MS);
+    expect(wakes.at(-1)).toMatchObject({ trigger: "initial", context: { watchedTurnId: "turn-1" } });
+  });
+
+  it("holds an already-paused check without spinning until the scheduler is resumed", () => {
+    const { scheduler, timers, wakes } = harness({ attempt: () => wakes.length === 1 ? "paused" : "started" });
+    scheduler.requestWake(LINK, "initial");
+    timers.advance(60_000);
+    expect(wakes).toHaveLength(1);
+    scheduler.resume(LINK);
+    timers.advance(0);
     expect(wakes).toHaveLength(2);
   });
 

@@ -204,8 +204,14 @@ describe("watcher link migration", () => {
         .map(({ name, notnull, dflt_value }) => [name, { notnull, dflt_value }]));
       expect(columns("watcher_links").get("delivery")).toEqual({ notnull: 1, dflt_value: "'manual'" });
       expect(rows(migrated, "SELECT delivery FROM watcher_links")).toEqual([{ delivery: "manual" }]);
+      expect(columns("watcher_links").get("steer_during_turn")).toEqual({ notnull: 1, dflt_value: "0" });
+      const setLive = migrated.prepare("UPDATE watcher_links SET steer_during_turn = ?");
+      expect(() => setLive.run(1)).toThrow(/CHECK constraint failed/u);
       const setDelivery = migrated.prepare("UPDATE watcher_links SET delivery = ?");
       expect(() => setDelivery.run("auto")).not.toThrow();
+      expect(rows(migrated, "SELECT steer_during_turn FROM watcher_links")).toEqual([{ steer_during_turn: 0 }]);
+      expect(() => setLive.run(1)).not.toThrow();
+      expect(() => setLive.run(2)).toThrow(/CHECK constraint failed/u);
       expect(() => setDelivery.run("steer")).toThrow(/CHECK constraint failed/u);
       expect(() => setDelivery.run(null)).toThrow(/NOT NULL constraint failed/u);
       expect(columns("watcher_links").get("findings_total")).toEqual({ notnull: 1, dflt_value: "0" });

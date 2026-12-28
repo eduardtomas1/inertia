@@ -23,6 +23,7 @@ import {
   DEFAULT_WATCHER_SHARING,
   MAX_WATCHER_INSTRUCTIONS_CHARS,
   WATCHER_BUDGET_LIMITS,
+  WATCHER_DELIVERY_POLICIES,
   WATCHER_PRESET_LABELS,
   WATCHER_PRESETS,
   watcherHarnessAllowed,
@@ -117,6 +118,13 @@ const SPEED_LABELS: Readonly<Record<WatcherSpeed, string>> = { standard: "Standa
 function accessLabel(access: WatcherAccess): string {
   return access === "read-only" ? "Read-only" : ACCESS_MODE_LABELS[access];
 }
+
+const DELIVERY_LABELS = { manual: "Manual", auto: "After turn", live: "Live" };
+const DELIVERY_HINTS = {
+  manual: "Choose which findings to send from the watcher dock.",
+  auto: "Send findings automatically after the current turn, or right away when the chat is idle.",
+  live: "Send feedback automatically while the agent works. If it can’t take notes mid-turn, they wait in the queue.",
+};
 
 const SHARING_FIELDS: ReadonlyArray<{ key: keyof WatcherSharing; label: string }> = [
   { key: "brief", label: "The brief" },
@@ -694,15 +702,16 @@ export function WatcherAttachDialog({
         ))}
       </fieldset>
 
-      <section className="watcher-attach-section watcher-attach-toggle">
-        <Switch
-          id="watcher-attach-auto-send"
-          checked={delivery === "auto"}
-          disabled={submitting}
-          onChange={(checked) => setDelivery(checked ? "auto" : "manual")}
-        />
-        <label htmlFor="watcher-attach-auto-send">Send findings to the main chat automatically</label>
-      </section>
+      <WatcherChoiceGroup
+        id="watcher-attach-delivery"
+        title="Send findings"
+        options={WATCHER_DELIVERY_POLICIES}
+        value={delivery}
+        label={(option) => DELIVERY_LABELS[option]}
+        description={DELIVERY_HINTS[delivery]}
+        disabled={submitting}
+        onPick={setDelivery}
+      />
 
       <section className="watcher-attach-section watcher-attach-toggle">
         <Switch

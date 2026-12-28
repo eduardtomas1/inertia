@@ -193,12 +193,36 @@ describe("watcher note delivery", () => {
         const [steer] = f.provider.steerCalls;
         expect(steer!.content.startsWith(FINDING)).toBe(true);
         expect(steer!.content).toContain("[inertia-watcher-note]");
+        expect(f.events.filter((event) => event.type === "conversation.message.persisted" && event.message.watcherNote))
+          .toMatchObject([{ message: { content: FINDING, watcherNote: { delivery: "steer" } } }]);
         expect(noteMessages(f)).toMatchObject([{ content: FINDING, watcherNote: { delivery: "steer", providerId: "codex" } }]);
       } finally {
         await f.close();
       }
     });
   }
+
+  it.each(["idle", "running"])("rechecks a queued finding on Send now while the chat is %s", async (state) => {
+    const f = await createWatcherFixture();
+    try {
+      const { link, wakeId } = await finding(f);
+      const reviewed = f.store.watcherLinks.getWake(wakeId)!.watchedTurnId;
+      await f.startWatchedTurn("Busy");
+      const deliveryId = randomUUID();
+      await deliver(f, link.id, wakeId, "queue", deliveryId);
+      if (state === "idle") {
+        f.store.orchestration.queue.block({ conversationId: f.watched.id, itemId: deliveryId, blockedReason: "dispatch-failed", detail: "Route blocked" });
+        await f.finishTurn(f.watched.id, "Done.");
+      }
+      vi.spyOn(f.store.orchestration.history, "rolledBack").mockImplementation((id) => id === reviewed);
+      await expect(f.queue.sendNow(f.watched.id, deliveryId, randomUUID())).rejects.toThrow("no longer current");
+      expect(f.store.orchestration.queue.getItem(deliveryId)).toMatchObject({ state: "cancelled", cancelReason: "stale" });
+      expect(f.provider.steerCalls).toEqual([]);
+      expect(noteMessages(f)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
 
   it.each(["queue", "steer"] as const)("refuses to %s a finding after its reviewed turn was rolled back", async (mode) => {
     const f = await createWatcherFixture();

@@ -1,5 +1,5 @@
 import type { AgentActivity, RuntimeMutationEvent } from "../../../shared/contracts";
-import { WATCHER_BUDGET_LIMITS } from "../../../shared/watcher-policy";
+import { WATCHER_BUDGET_LIMITS, type WatcherSharing } from "../../../shared/watcher-policy";
 import type { WatcherWakeTrigger } from "../../../shared/watcher";
 import type { DeltaTimerScheduler } from "../turns/turn-stream-coalescer";
 import { WATCHER_EVENT_KINDS } from "./watcher-digest";
@@ -50,6 +50,7 @@ interface WatcherTrackOptions {
   watchedTurnId?: string | null;
   watchedRunning?: boolean;
   lastOutputAt?: number;
+  live?: WatcherSharing | null;
 }
 
 type ActivityTrigger = Extract<WatcherWakeTrigger, "activity" | "plan" | "error">;
@@ -79,6 +80,7 @@ interface WakeRequest {
 }
 
 interface LinkState {
+  live: WatcherSharing | null;
   work: PendingWork;
   request: WakeRequest | null;
   finals: FinalPass[];
@@ -86,6 +88,7 @@ interface LinkState {
   watchedTurnId: string | null;
   watchedRunning: boolean;
   turnStartedAt: number;
+  lastWakeTurnId: string | null;
   lastWakeEndAt: number | null;
   inFlight: boolean;
   paused: { finalPass: boolean } | null;
@@ -147,6 +150,7 @@ export class WatcherWakeScheduler {
     if (!state) return;
     if (options.watchedTurnId !== undefined) state.watchedTurnId = options.watchedTurnId;
     if (options.watchedRunning !== undefined) state.watchedRunning = options.watchedRunning;
+    if (options.live !== undefined) state.live = options.live;
     state.lastOutputAt = options.lastOutputAt ?? this.#deps.clock();
     if (state.watchedRunning) this.#startStall(linkId, state);
     else this.#stopStall(state);
@@ -169,15 +173,21 @@ export class WatcherWakeScheduler {
         state.budgetNotified = false;
       }
       state.watchedRunning = true;
-      trigger = "activity";
+      if (!state.live) trigger = "activity";
     } else if (event.type === "agent.activity") {
       const { activity } = event;
       if (activity.status !== "running" && WATCHER_EVENT_KINDS.has(activity.kind)) {
         trigger = activity.kind === "error" || activity.status === "failed" ? "error" : "activity";
-        accumulating = trigger === "activity" && ACCUMULATING_KINDS.has(activity.kind);
+        accumulating = !state.live?.activities && trigger === "activity" && ACCUMULATING_KINDS.has(activity.kind);
       }
     } else if (event.type === "agent.plan.updated") {
       trigger = "plan";
+    } else if (state.live?.partialReplies && state.watchedRunning && !state.work.immediate) {
+      const reply = event.type === "agent.text" ? event
+        : event.type === "agent.text.replaced" || event.type === "agent.commentary.persisted" ? event.message : null;
+      if (reply && reply.turnId === state.watchedTurnId && ("text" in reply ? reply.text : reply.content).trim()) {
+        trigger = "activity";
+      }
     }
     if (state.watchedRunning) this.#startStall(linkId, state);
     if (!trigger) return false;
@@ -209,7 +219,9 @@ export class WatcherWakeScheduler {
   requestWake(linkId: string, trigger: RequestTrigger): void {
     const state = this.#state(linkId);
     if (!state) return;
-    state.request = { trigger, turnId: state.watchedTurnId, continued: false };
+    if (trigger !== "manual" || state.request?.trigger !== "initial" || state.request.continued || state.request.turnId !== state.watchedTurnId) {
+      state.request = { trigger, turnId: state.watchedTurnId, continued: false };
+    }
     state.retryAt = null;
     this.#schedule(linkId, state);
   }
@@ -293,6 +305,7 @@ export class WatcherWakeScheduler {
     let state = this.#links.get(linkId);
     if (!state) {
       state = {
+        live: null,
         work: emptyWork(),
         request: null,
         finals: [],
@@ -300,6 +313,7 @@ export class WatcherWakeScheduler {
         watchedTurnId: null,
         watchedRunning: false,
         turnStartedAt: this.#deps.clock(),
+        lastWakeTurnId: null,
         lastWakeEndAt: null,
         inFlight: false,
         paused: null,
@@ -325,7 +339,7 @@ export class WatcherWakeScheduler {
   }
 
   #cooldownEnd(linkId: string, state: LinkState): number {
-    if (state.lastWakeEndAt === null) return 0;
+    if (state.lastWakeEndAt === null || (state.live && state.lastWakeTurnId !== state.watchedTurnId)) return 0;
     const cooldown = this.#cooldown(linkId);
     const checksLeft = this.#deps.allowance(linkId) - 1;
     if (checksLeft < 1) return state.lastWakeEndAt + cooldown;
@@ -398,7 +412,7 @@ export class WatcherWakeScheduler {
     const work = turnId === state.watchedTurnId ? state.work : emptyWork();
     const request = kind === "request" || state.request?.turnId === turnId ? state.request : null;
     const consumed: Consumed = { turnId, final, work, request };
-    const trigger: WatcherWakeTrigger = final ? "turn-end" : request?.trigger ?? work.trigger ?? "activity";
+    const trigger: WatcherWakeTrigger = final && request?.trigger !== "initial" ? "turn-end" : request?.trigger ?? work.trigger ?? "activity";
     const context: WatcherWakeContext = {
       final: final !== null,
       watchedTurnId: turnId,
@@ -440,16 +454,16 @@ export class WatcherWakeScheduler {
     if (this.#disposed || this.#links.get(linkId) !== state) return;
     if (error !== undefined) this.#deps.onError?.(linkId, error);
     if (attempt === "started") {
+      state.lastWakeTurnId = consumed.turnId;
       state.retryAttempt = 0;
       state.retryAt = null;
       return;
     }
     state.inFlight = false;
     const retry = attempt === "transient" || attempt === "paused";
-    if (retry) {
-      this.#restoreFinal(state, consumed.final);
-      state.request ??= consumed.request;
-    }
+    if (attempt === "paused" && (!state.paused || consumed.final)) state.paused = { finalPass: false };
+    if (retry) this.#restoreFinal(state, consumed.final);
+    if (retry || consumed.final) state.request ??= consumed.request;
     if (retry && consumed.turnId === state.watchedTurnId) {
       const { work } = state;
       const previous = consumed.work;

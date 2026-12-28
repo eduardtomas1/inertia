@@ -178,11 +178,11 @@ export class WatcherWakeRunner {
     this.#dispatchFailures.delete(linkId);
   }
 
-  watchedTurnChanging(link: Pick<WatcherLinkRecord, "id" | "cursor" | "finalPassTurnId">, nextTurnId: string): void {
+  watchedTurnChanging(link: Pick<WatcherLinkRecord, "id" | "cursor">, nextTurnId: string): void {
     const { cursor } = link;
     if (cursor.turnId === nextTurnId) return;
     this.#planKeys.delete(link.id);
-    if (cursor.turnId === null || link.finalPassTurnId === cursor.turnId) return;
+    if (cursor.turnId === null) return;
     this.#priorCursors.set(link.id, cursor.turnId, cursor);
   }
 
@@ -190,6 +190,7 @@ export class WatcherWakeRunner {
     const { store, turns } = this.#deps;
     const link = store.watcherLinks.get(linkId);
     if (!link || link.status === "detached" || link.watchedConversationId === null) return "skipped";
+    if (context.watchedTurnId !== null && store.orchestration.history.rolledBack(context.watchedTurnId)) return "skipped";
     const budgetFinalPass = context.final && link.status === "paused" && link.pauseReason === "wake-budget";
     if (link.status !== "watching" && !budgetFinalPass) return link.status === "paused" ? "paused" : "skipped";
     if (turns.isClosing() || isHeld()) return "transient";
@@ -365,7 +366,7 @@ export class WatcherWakeRunner {
       { status: "paused", reason: "route-unavailable", detail: watcherRouteUnavailableDetail(selection, message) },
       this.#deps.now(),
     );
-    if (!paused) return "skipped";
+    if (!paused) return this.#claimLost(linkId);
     this.#deps.scheduler().pause(linkId);
     this.#deps.publish(linkId);
     return "paused";
@@ -509,9 +510,12 @@ export class WatcherWakeRunner {
       if (outcome === "silent" || outcome === "finding") {
         for (const earlier of store.watcherLinks.findingsBySequence(linkId, resolved)) {
           const fixed = store.watcherLinks.markResolved(earlier.wakeId, wake.sequence, now);
-          if (fixed?.delivery?.automatic && fixed.queuedMessageId) {
-            const watchedId = store.watcherLinks.get(linkId)?.watchedConversationId;
-            if (watchedId) this.#deps.delivery?.().cancelIfStale(watchedId, fixed.queuedMessageId);
+          if (!fixed?.delivery?.automatic || fixed.delivery.state === "sent" || !fixed.queuedMessageId) continue;
+          const watchedId = store.watcherLinks.get(linkId)?.watchedConversationId;
+          if (!watchedId) continue;
+          try {
+            this.#deps.delivery?.().cancelIfStale(watchedId, fixed.queuedMessageId);
+          } catch {
           }
         }
       }
@@ -609,15 +613,19 @@ export class WatcherWakeRunner {
   #autoDeliver(linkId: string, wakeId: string, watchedTurnId: string | null): void {
     const { store } = this.#deps;
     const delivery = this.#deps.delivery?.();
-    if (!delivery || store.watcherLinks.get(linkId)?.delivery !== "auto") return;
-    const startedBy = watchedTurnId === null ? null : this.#turnUserMessage(watchedTurnId);
-    if (startedBy === null || store.watcherLinks.digest.watcherNoteOrigin(startedBy) !== null) return;
-    void delivery.deliver(linkId, wakeId, "queue", this.#deps.id(), true).catch(() => undefined);
+    const link = store.watcherLinks.get(linkId);
+    if (!delivery || !link || link.delivery === "manual" || link.status === "detached") return;
+    if (link.status === "paused" && link.pauseReason !== "wake-budget") return;
+    const turn = watchedTurnId === null ? null : this.#reviewedTurn(watchedTurnId);
+    if (!turn || (isAgentTurnTerminalStatus(turn.status) && turn.status !== "completed")) return;
+    if (store.watcherLinks.digest.watcherNoteOrigin(turn.userMessageId) !== null) return;
+    const mode = link.delivery === "live" ? "steer" : "queue";
+    void delivery.deliver(linkId, wakeId, mode, this.#deps.id(), true).catch(() => undefined);
   }
 
-  #turnUserMessage(turnId: string): string | null {
+  #reviewedTurn(turnId: string): AgentTurn | null {
     try {
-      return this.#deps.store.agentTurn(turnId).userMessageId;
+      return this.#deps.store.agentTurn(turnId);
     } catch {
       return null;
     }

@@ -209,6 +209,8 @@
 
 .watcher-bar-menu.conversation-menu {
   width: 220px;
+  max-height: min(65vh, 500px);
+  overflow-y: auto;
 }
 
 .watcher-menu-anchor {
@@ -230,7 +232,14 @@
   outline-offset: -2px;
 }
 
-.watcher-menu [role="menuitemcheckbox"][aria-checked="true"]::after {
+.watcher-delivery-options {
+  display: grid;
+  margin-block: 3px;
+  padding-block: 3px;
+  border-block: 1px solid var(--line-soft);
+}
+
+.watcher-menu [aria-checked="true"]::after {
   margin-left: auto;
   color: var(--text-muted);
   content: "✓";

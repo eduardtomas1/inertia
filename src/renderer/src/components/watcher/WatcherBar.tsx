@@ -5,6 +5,7 @@ import { watcherAccessLabel } from "@shared/access-labels";
 import type { ConversationShell } from "@shared/contracts";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { WatcherLinkView } from "@shared/watcher";
+import { WATCHER_DELIVERY_POLICIES } from "@shared/watcher-policy";
 import { formatCompact } from "../../lib/compactFormat";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { useWatcherLive } from "../../utils/watcherLiveStore";
@@ -77,8 +78,11 @@ function counterText(count: number): string {
 function stateText(link: WatcherLinkView, live: string | null): string {
   if (link.status === "waking") return live ?? "Checking…";
   if (link.status === "paused") return "Paused";
-  return link.delivery === "auto" ? "Sends findings automatically" : "Watching";
+  if (link.delivery === "live") return "Live feedback";
+  return link.delivery === "auto" ? "Sends after turn" : "Watching";
 }
+
+const DELIVERY_ACTIONS = { manual: "Send manually", auto: "Send after turn", live: "Send live feedback" };
 
 function MenuNote({ children }: { children: string }): React.JSX.Element {
   return <div role="menuitem" aria-disabled="true" tabIndex={-1} className="watcher-menu-note">{children}</div>;
@@ -159,20 +163,25 @@ function WatcherBarMenuItems({
           Open watcher chat
         </button>
       )}
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        tabIndex={-1}
-        aria-checked={link.delivery === "auto"}
-        aria-disabled={pending !== null || undefined}
-        onClick={() => {
-          if (pending !== null || !actions) return;
-          close();
-          run("delivery", () => actions.update({ delivery: link.delivery === "auto" ? "manual" : "auto" }));
-        }}
-      >
-        Send findings automatically
-      </button>
+      <div role="group" aria-label="Send findings" className="watcher-delivery-options">
+        {WATCHER_DELIVERY_POLICIES.map((delivery) => (
+          <button
+            key={delivery}
+            type="button"
+            role="menuitemradio"
+            tabIndex={-1}
+            aria-checked={link.delivery === delivery}
+            aria-disabled={pending !== null || undefined}
+            onClick={() => {
+              if (pending !== null || !actions) return;
+              close();
+              if (delivery !== link.delivery) run("delivery", () => actions.update({ delivery }));
+            }}
+          >
+            {DELIVERY_ACTIONS[delivery]}
+          </button>
+        ))}
+      </div>
       {privateConnectConfigured && (
         <button
           type="button"

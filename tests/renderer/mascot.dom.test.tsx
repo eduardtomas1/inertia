@@ -434,6 +434,22 @@ describe("mascot rows, words and announcements", () => {
     expect(app.bubble).toHaveBeenLastCalledWith(135);
   });
 
+  it("keeps keyboard control when a focused row becomes private and the last chat clears", async () => {
+    const app = fixture();
+    const view = renderMascot();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
+    const active = chat("active", "running");
+    const other = chat("other", "completed");
+    app.list(active, [active, other], null, { chats: 2, attention: 0, others: 1 }, [other]);
+    screen.getByRole("button", { name: /Open Chat other/ }).focus();
+    app.preferences({ statusOnly: true });
+    expect(view.container.querySelector(".mascot-open")).toHaveFocus();
+    app.list(emptyMascotStatus(), []);
+    expect(view.container.querySelector("main")).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(app.action).toHaveBeenLastCalledWith("left");
+  });
+
   it("shows a single thought balloon while the thinking artwork is shown", async () => {
     const app = fixture();
     const view = renderMascot();

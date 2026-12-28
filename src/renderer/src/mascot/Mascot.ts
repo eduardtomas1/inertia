@@ -134,7 +134,8 @@ export function mountMascot(root: HTMLElement, bridge: MascotBridge): () => void
     if (!received) return;
     const { status, preferences } = snapshot;
     const statusOnly = Boolean(preferences.statusOnly);
-    const returnFocus = statusOnly && (chooser.contains(document.activeElement) || rowList.contains(document.activeElement));
+    const returnFocus = (!status.conversationId && document.activeElement === button)
+      || (statusOnly && (chooser.contains(document.activeElement) || rowList.contains(document.activeElement)));
     if (statusOnly) {
       choosing = false;
       if (options.size) {

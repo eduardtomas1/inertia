@@ -22,7 +22,7 @@ const REBASELINE = `${UPDATE_FLAG}=1 npm test -- tests/server/agent-surface-budg
 const PROVIDERS = ["claude", "codex", "cursorKimi", "opencode"] as const;
 
 type Provider = (typeof PROVIDERS)[number];
-type Variant = "withBrowser" | "withoutBrowser" | "withCad" | "subagent";
+type Variant = "withBrowser" | "withoutBrowser" | "withCad" | "withDesktop" | "subagent";
 
 interface SurfaceBudget {
   rebaseline: string;
@@ -47,10 +47,12 @@ function eagerlyLoadedTools(
   return tools;
 }
 
-async function measureVariant(browser: boolean, cadAccess = false, subagent = false) {
+async function measureVariant(browser: boolean, cadAccess = false, subagent = false, desktopAccess = false) {
   const runtime = await createSurfaceRuntime({
     ...(browser ? { browser: { perform: async () => ({ ok: false, code: "unavailable", message: "Not used." }) } } : {}),
     cadAccess,
+    desktopAccess,
+    desktop: { perform: async () => ({ ok: false, code: "unavailable" }), close: () => undefined },
     subagent,
   });
   try {
@@ -73,16 +75,17 @@ async function measure(): Promise<{ budget: SurfaceBudget; subagentSurfaces: Rec
     withBrowser: await measureVariant(true),
     withoutBrowser: await measureVariant(false),
     withCad: await measureVariant(true, true),
+    withDesktop: await measureVariant(true, true, false, true),
     subagent: await measureVariant(true, false, true),
   };
   const tools: SurfaceBudget["tools"] = {};
   for (const provider of PROVIDERS) {
-    for (const tool of variants.withCad.surfaces[provider].tools) {
+    for (const tool of variants.withDesktop.surfaces[provider].tools) {
       tools[tool.name] = { ...tools[tool.name], [provider]: bytes(JSON.stringify(tool)) };
     }
   }
   const instructions: SurfaceBudget["instructions"] = {};
-  for (const instruction of variants.withCad.hidden) instructions[instruction.label] = bytes(instruction.text);
+  for (const instruction of variants.withDesktop.hidden) instructions[instruction.label] = bytes(instruction.text);
   const subagentOrchestration = variants.subagent.hidden.find(({ label }) => label === "inertia-orchestration");
   if (subagentOrchestration) instructions["inertia-orchestration:subagent"] = bytes(subagentOrchestration.text);
   instructions["mcp-initialize:claude"] = bytes(variants.withBrowser.surfaces.claude.instructions ?? "");
@@ -100,6 +103,7 @@ async function measure(): Promise<{ budget: SurfaceBudget; subagentSurfaces: Rec
       withBrowser: total("withBrowser"),
       withoutBrowser: total("withoutBrowser"),
       withCad: total("withCad"),
+      withDesktop: total("withDesktop"),
       subagent: total("subagent"),
     };
   }
@@ -142,7 +146,7 @@ describe(
     it(
       "measures Claude (in-process MCP tools/list plus its initialize instructions), Codex (thread/start dynamicTools), "
         + "Cursor and Kimi (HTTP MCP tools/list plus initialize instructions), and OpenCode (the same HTTP MCP with destructive hints); "
-        + "totals add the hidden capability instructions and are taken with the Browser broker wired (withBrowser, frontend workbench advertised), without it, and with the project's Agent CAD tools also on (withCad)",
+        + "totals include hidden instructions with and without Browser, with CAD enabled, and with all three optional packs enabled (withDesktop)",
       async () => {
         const { budget, subagentSurfaces } = await measure();
         for (const provider of PROVIDERS) {

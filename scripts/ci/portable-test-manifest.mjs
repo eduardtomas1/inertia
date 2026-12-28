@@ -2,6 +2,8 @@ import { lstat, readFile, readdir } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 
 const EXPLICIT_PORTABLE_TESTS = new Set([
+  "tests/server/desktop-host-tools.test.ts",
+  "tests/main/desktop-coordinator.test.ts",
   "tests/server/orchestration-history-rollback.test.ts",
   "tests/server/orchestration-merge-back.test.ts",
   "tests/server/orchestration-history-pages.test.ts",

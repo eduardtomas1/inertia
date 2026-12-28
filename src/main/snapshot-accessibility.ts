@@ -5,8 +5,18 @@ export class SnapshotGeometryError extends Error {}
 
 export interface SnapshotElement {
   role: string; name: string | null; value: string | null;
+  editable?: boolean; password?: boolean;
   bounds: SnapshotRect | null; raw: Record<string, unknown>;
   children(): Promise<SnapshotElement[]>;
+}
+
+export function protectedField(element: SnapshotElement): boolean {
+  return element.password === true || element.editable === true
+    || element.role === "combo_box" || element.raw.ax_role === "AXComboBox"
+    || (element.role === "web_area" && (element.raw.uia_framework_id ?? element.raw.framework_id) === "WPF")
+    || /text_field|text_area|password|secure|entry|editable/iu.test(element.role)
+    || /password|secure/iu.test(String(element.raw.ax_subrole ?? element.raw.atspi_role ?? ""))
+    || /password|passcode|api[ _-]?key|access[ _-]?token|secret[ _-]?key/iu.test(element.name ?? "");
 }
 
 /** Do not copy raw platform dictionaries: they can repeat protected values. */
@@ -34,11 +44,7 @@ export async function readSnapshotAccessibility(root: SnapshotElement, shouldCon
       throw new SnapshotGeometryError("A field could not be located safely.");
     }
     const role = element.role.slice(0, 80);
-    // Mask all editable controls on every platform, including their descendants.
-    const protectedField = /text_field|text_area|password|secure|entry|editable/iu.test(role)
-      || /password|secure/iu.test(String(element.raw.ax_subrole ?? element.raw.atspi_role ?? ""))
-      || /password|passcode|api[ _-]?key|access[ _-]?token|secret[ _-]?key/iu.test(element.name ?? "");
-    if (protectedField) {
+    if (protectedField(element)) {
       if (element.bounds) redactions.push(element.bounds);
       else throw new SnapshotGeometryError("A protected field could not be located safely.");
       if (nodes.length < SNAPSHOT_MAX_NODES) nodes.push({ depth, role, redacted: true, bounds: element.bounds });

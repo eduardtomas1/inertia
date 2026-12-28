@@ -38,6 +38,7 @@ import {
 import { previewAnnotationImportDocument } from "./preview-picker.js";
 import { inertiaWindowInForeground } from "./desktop-notification-gate.js";
 import { registerSnapshotIpc } from "./snapshot-ipc.js";
+import { DesktopSession } from "./desktop/session.js";
 import type { SnapshotService } from "./snapshot-service.js";
 import { cleanupWithSnapshots } from "./snapshot-shutdown.js";
 import { attachmentImportRunner } from "./attachment-import-desktop-runner.js";
@@ -932,6 +933,7 @@ async function bootstrap(safetyAssets: ReturnType<typeof resolveDesktopRuntimePr
     requestExplicitRecovery: () => runtimeSupervisor !== null && liveDarwinRecovery.request(runtimeSupervisor),
     ...(windowsRuntimeJobAssembly ? { windowsRuntimeJobAssembly } : {}),
     agentBrowserBroker: previewBroker,
+    desktopSession: (end) => new DesktopSession(end),
     issueEvidenceBroker: runtimeIssueEvidenceBroker({
       channel: releaseChannel.channel,
       install: issueInstallKind({

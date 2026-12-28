@@ -51,6 +51,8 @@ import {
   AgentBrowserHostTools,
 } from "./agent-browser-host-tools";
 import { CAD_TOOL_NAMES, type CadHostTools } from "./cad-host-tools";
+import { DESKTOP_TOOL_NAMES, DesktopHostTools, desktopImagesAccepted } from "./desktop-host-tools";
+import type { DesktopBridge } from "../../node/desktop-protocol";
 import type {
   RuntimeAgentBrowserBroker,
 } from "./agent-browser-broker-client";
@@ -62,6 +64,7 @@ import {
 import {
   BROWSER_ACCESS_DISABLED,
   CAD_ACCESS_DISABLED,
+  DESKTOP_ACCESS_DISABLED,
   createInertiaHarnessCapabilities,
   inertiaCapabilityOfferForProject,
   type OrchestrationInstructionOptions,
@@ -164,6 +167,8 @@ import {
 import { AgentThreadMutationGate } from "./agent-thread-mutation-gate";
 
 const STORED_CONTENT_TOOLS = new Set([
+  "inertia_desktop_observe",
+  "inertia_desktop_type",
   HTML_RENDER_TOOL_NAME, SEND_TO_USER_TOOL_NAME, SECRET_REQUEST_TOOL_NAME, GROUP_CONVERSATION_TOOL_NAME, "inertia_create_conversation", "inertia_send_message",
   MANAGED_QUEUE_TOOL_NAME, ANSWER_QUESTION_TOOL_NAME, DELEGATE_TASK_TOOL, CANCEL_TASK_TOOL,
   ...EXTENDED_FULL_ACCESS_AUTO_APPROVED_TOOLS, ...SCHEDULED_TASK_FULL_ACCESS_AUTO_APPROVED_TOOLS,
@@ -187,6 +192,7 @@ export interface AgentThreadManagerDependencies {
   conversationAttachments?: Pick<ConversationAttachmentStore, "preview">;
   watcherPolicy?: AgentContextWatcherPolicy;
   agentBrowser?: RuntimeAgentBrowserBroker;
+  desktop?: DesktopBridge;
   delegation?: DelegationTaskService;
   scheduledTasks?(): ScheduledTaskService | undefined;
   turnGitArtifacts?: WorkspaceHostToolDependencies["turnGitArtifacts"];
@@ -208,6 +214,7 @@ export class AgentThreadManager {
   private readonly createDependencies: AgentThreadCreateDependencies;
   private readonly mutationGate: AgentThreadMutationGate;
   private readonly agentBrowser: AgentBrowserHostTools | undefined;
+  private readonly desktop?: DesktopHostTools;
   private readonly capabilities: HarnessCapabilityRegistry;
   private readonly htmlRenders: HtmlRenderHostTool;
   private readonly sentToUser: SendToUserHostTool;
@@ -225,6 +232,8 @@ export class AgentThreadManager {
     this.agentBrowser = dependencies.agentBrowser
       ? new AgentBrowserHostTools(dependencies.agentBrowser)
       : undefined;
+    if (dependencies.desktop) this.desktop = new DesktopHostTools(dependencies.desktop,
+      (value) => dependencies.agentSecrets?.containsSecret(value) === true);
     this.htmlRenders = new HtmlRenderHostTool(dependencies);
     this.sentToUser = new SendToUserHostTool(dependencies);
     this.workspaceTools = new WorkspaceHostTools(dependencies);
@@ -238,6 +247,7 @@ export class AgentThreadManager {
       browserEnabled: this.agentBrowser !== undefined,
       secretsEnabled: dependencies.agentSecrets !== undefined,
       cadEnabled: dependencies.cadTools !== undefined,
+      desktopEnabled: this.desktop !== undefined,
       invoke: async (context, call) => await this.invoke(context, call),
       threadRegistrations: new CachedThreadToolRegistrations(dependencies.store.codexThreadToolPacks),
     });
@@ -311,6 +321,18 @@ export class AgentThreadManager {
     };
   }
 
+  revokeDesktopAccess(projectId: string): void {
+    this.desktop?.revokeProject(projectId);
+  }
+
+  restrictDesktopAccess(conversationId: string): void {
+    this.desktop?.restrict(this.dependencies.store.conversation(conversationId));
+  }
+
+  releaseDesktopWindow(turn: AgentTurn): void {
+    this.desktop?.settle(turn);
+  }
+
   async onSourceTurnSettled(turn: AgentTurn): Promise<void> {
     this.dependencies.contextRequests.cancelForTurn(turn.conversationId, turn.id);
     this.mutationGate.clearCancelledDelegateWaitsForTurn(turn.id);
@@ -360,6 +382,15 @@ export class AgentThreadManager {
       if (WORKSPACE_TOOL_NAMES.has(call.tool)) return await this.workspaceTools.invoke({ conversation: current, turn: source.turn }, call);
       if (call.tool === SECRET_REQUEST_TOOL_NAME && this.dependencies.agentSecrets) {
         return await this.dependencies.agentSecrets.invoke({ conversation: current, turn: source.turn }, call);
+      }
+      if (this.desktop && DESKTOP_TOOL_NAMES.has(call.tool)) {
+        const enabled = () => this.dependencies.store.project(current.projectId).preferences?.desktopAccess === true;
+        if (!enabled()) {
+          this.revokeDesktopAccess(current.projectId);
+          return agentThreadFailure(DESKTOP_ACCESS_DISABLED.code, DESKTOP_ACCESS_DISABLED.message);
+        }
+        return await this.desktop.invoke({ conversation: current, turn: source.turn }, call,
+          desktopImagesAccepted(source.turn, this.dependencies.providerInfo()), () => enabled() ? this.assertSource(source) : null);
       }
       if (this.dependencies.cadTools && CAD_TOOL_NAMES.has(call.tool)) {
         if (this.dependencies.store.project(current.projectId).preferences?.cadAccess !== true) {

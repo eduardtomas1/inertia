@@ -1,7 +1,7 @@
 import xa11y from "@crowecawcaw/xa11y";
-import { createCanvas, ImageData, loadImage, type Image } from "@napi-rs/canvas";
+import { maskedWindowImage, windowImage } from "./snapshot-image.js";
 import { readSnapshotAccessibility, SnapshotGeometryError } from "./snapshot-accessibility.js";
-import { snapshotImageScale, snapshotMaskRect } from "./snapshot-geometry.js";
+import { protectedGeometry, snapshotImageScale } from "./snapshot-geometry.js";
 import { isAbsolute } from "node:path";
 import { macWindowPixels, stopMacWindowCaptures, type MacWindowTarget } from "./snapshot-macos-window.js";
 import { snapshotSourceSchema } from "../shared/snapshot-schemas.js";
@@ -55,19 +55,7 @@ async function foreground(phase: SnapshotCapturePhase, pixels?: SnapshotWindowPi
   return { app, window, region, located, identity: JSON.stringify([native, app.pid, window.stableId, window.name, window.bounds, located]) };
 }
 
-function protectedGeometry(rectangles: readonly SnapshotRect[]): string {
-  return JSON.stringify(rectangles.map(({ x, y, width, height }) => JSON.stringify([x, y, width, height])).sort());
-}
-
 const RETRYABLE: ReadonlySet<SnapshotFailureCategory> = new Set(["accessibility-unavailable", "no-active-window"]);
-
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-async function windowImage(png: Buffer): Promise<Image> {
-  if (png.length < 24 || !png.subarray(0, 8).equals(PNG_SIGNATURE) || png.toString("latin1", 12, 16) !== "IHDR"
-    || png.readUInt32BE(16) * png.readUInt32BE(20) > 32_000_000) throw new SnapshotCaptureFailure("native-failure");
-  return await loadImage(png).catch(() => { throw new SnapshotCaptureFailure("native-failure"); });
-}
 
 export async function captureForegroundSnapshot(pixels?: SnapshotWindowPixels) {
   const retryUntil = Date.now() + 1000;
@@ -116,24 +104,13 @@ async function captureOnce(progress: { phase: SnapshotCapturePhase }, pixels?: S
   if (protectedGeometry(context.redactions) !== protectedGeometry(verification.redactions)
     || (await foreground(progress.phase, pixels)).identity !== identity) throw new SnapshotCaptureFailure("changed");
   progress.phase = "encoding";
-  const canvas = createCanvas(shot.width, shot.height);
-  const ctx = canvas.getContext("2d");
-  if ("pixels" in shot) ctx.putImageData(new ImageData(new Uint8ClampedArray(shot.pixels), shot.width, shot.height), 0, 0);
-  else ctx.drawImage(shot, 0, 0);
-  ctx.fillStyle = "#242424";
   const { x: scaleX, y: scaleY } = imageScale;
-  for (const rect of context.redactions) {
-    const mask = snapshotMaskRect(rect, bounds, imageScale);
-    ctx.fillRect(mask.x, mask.y, mask.width, mask.height);
-  }
-  const scale = Math.min(1, 2048 / shot.width, 2048 / shot.height);
-  const output = createCanvas(Math.max(1, Math.round(shot.width * scale)), Math.max(1, Math.round(shot.height * scale)));
-  output.getContext("2d").drawImage(canvas, 0, 0, output.width, output.height);
-  const png = output.toBuffer("image/png");
+  const { canvas, scale, width, height } = maskedWindowImage(shot, bounds, imageScale, context.redactions, 2048);
+  const png = canvas.toBuffer("image/png");
   if (png.length > SNAPSHOT_MAX_IMAGE_BYTES) throw new SnapshotCaptureFailure("large");
   const source: SnapshotSource = {
     appName: app.name.slice(0, 200), windowTitle: (window.name ?? "Captured window").slice(0, 500),
-    capturedAt: new Date().toISOString(), width: output.width, height: output.height,
+    capturedAt: new Date().toISOString(), width, height,
     accessibility: { format: "element-tree", coordinateSpace: "captured-image", truncated: verification.truncated,
       nodes: verification.nodes.map((node) => ({ ...node, ...(node.bounds ? { bounds: {
         x: (node.bounds.x - bounds.x) * scaleX * scale, y: (node.bounds.y - bounds.y) * scaleY * scale,

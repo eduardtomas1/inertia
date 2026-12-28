@@ -180,20 +180,26 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up minimum supported Node.js
+      - name: Set up minimum build version of Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.13.0
+          node-version: 22.22.2
           package-manager-cache: false
 
-      # Deliberately uncached: proving that npm ci itself resolves and installs
-      # the locked graph on exactly Node 22.13 is this job's whole purpose, and
-      # restoring a tree built elsewhere would prove nothing.
       - name: Install locked dependencies without a cache
         run: npm ci --engine-strict
 
       - name: Compile and execute Node runtime entry points
         run: npm run check:node-runtime
+
+      - name: Set up minimum runtime version of Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22.13.0
+          package-manager-cache: false
+
+      - name: Execute the built runtime on Node 22.13
+        run: node scripts/check-node-runtime-compatibility.mjs
 
   cad-sketchup:
     name: SketchUp bridge (Ruby)

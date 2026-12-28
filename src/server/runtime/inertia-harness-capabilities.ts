@@ -303,7 +303,7 @@ export function createInertiaHarnessCapabilities(
     id: INERTIA_DESKTOP_PACK_ID,
     revision: 1,
     title: "Computer use",
-    summary: "Observe and test one app window for this turn using the chat's access mode.",
+    summary: "See the desktop and use apps, displays, mouse and keyboard with the chat's access mode.",
     instructions: [DESKTOP_INSTRUCTION],
     tools: DESKTOP_TOOL_DEFINITIONS.map((definition) => ({ definition, invoke: input.invoke })),
     registeredOnlyWhenOffered: true,

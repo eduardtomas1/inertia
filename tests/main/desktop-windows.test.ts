@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { activeWindow, allowWorkerActivation, captureWindowPixels, windowsFrame } from "../../src/main/desktop/windows";
+import {
+  activeWindow, allowWorkerActivation, captureWindowPixels, inputHeld, listWindows, nativeWindowId, windowAt, windowsFrame,
+} from "../../src/main/desktop/windows";
 
 interface Invocation {
   funcName: string;
@@ -49,6 +51,51 @@ function calls(name: string) {
 }
 
 describe("Windows window capture", () => {
+  it("uses signed coordinates and preserves native handle bits during hit testing", () => {
+    ffi.load.mockImplementation(({ funcName }: Invocation) => funcName === "WindowFromPoint" ? dc : native);
+    expect(windowAt({ x: -160, y: -8 })).toBe(id);
+    expect(calls("WindowFromPoint")).toEqual([[(-8n << 32n) | 0xffffff60n]]);
+    expect(calls("GetAncestor")).toEqual([[dc, 2]]);
+    expect(nativeWindowId("0xffffffff80000007")).toBe(id);
+    expect(nativeWindowId("invalid")).toBeNull();
+    expect(nativeWindowId(0)).toBeNull();
+  });
+
+  it("distinguishes held buttons or modifiers from released keys with a recent press", () => {
+    ffi.load.mockReturnValue(1);
+    expect(inputHeld()).toBe(false);
+    ffi.load.mockImplementation(({ paramsValue }: Invocation) => paramsValue[0] === 17 ? 0x8001 : 0);
+    expect(inputHeld()).toBe(true);
+  });
+
+  it("bounds native window enumeration, resolves process names once, and closes process handles", () => {
+    ffi.load.mockImplementation((args: Invocation) => {
+      const { funcName, paramsValue } = args;
+      if (funcName === "GetTopWindow") return native;
+      if (funcName === "GetWindow") return paramsValue[0] === native ? 7n : 0n;
+      if (funcName === "OpenProcess") return dc;
+      if (funcName === "QueryFullProcessImageNameW") {
+        const path = "C:\\Apps\\Editor.exe";
+        (paramsValue[2] as Buffer).write(path, "utf16le");
+        (paramsValue[3] as Buffer).writeUInt32LE(path.length);
+        return 1;
+      }
+      if (funcName === "GetWindowTextW") {
+        (paramsValue[1] as Buffer).write("Test", "utf16le");
+        return 4;
+      }
+      if (funcName === "DwmGetWindowAttribute") return 0;
+      return respond(args);
+    });
+    expect(listWindows()).toEqual([id, 7].map((handle) => ({
+      id: handle, title: "Test", app: "Editor", pid: 99, active: handle === id, bounds: frame, minimized: false,
+    })));
+    expect(calls("CloseHandle")).toEqual([[dc]]);
+    ffi.load.mockImplementation((call: Invocation) => ["GetTopWindow", "GetWindow"].includes(call.funcName) ? native
+      : call.funcName === "IsWindowVisible" ? 0 : respond(call));
+    expect(() => listWindows()).toThrow("Unstable window order");
+  });
+
   it("only passes foreground permission to a specific process", () => {
     for (const pid of [0, -1, 0xffff_ffff, 12.5]) expect(() => allowWorkerActivation(pid)).toThrow();
     allowWorkerActivation(73);

@@ -333,7 +333,7 @@ export function isAntigravityDesktopRequest(params: Pick<RequestPermissionReques
   if (!args || antigravityRawCommand(args) !== undefined) return false;
   if (tool === "inertia_tool_search") return args.query === "desktop" || args.query === "computer use";
   return tool === "inertia_tool_call" && typeof args.name === "string"
-    && /^inertia_desktop_(windows|observe|click|type|keypress|scroll|stop)$/u.test(args.name);
+    && /^inertia_desktop_(windows|observe|click|move|drag|type|keypress|scroll|stop)$/u.test(args.name);
 }
 
 export function antigravityApprovalBody(

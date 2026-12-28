@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const native = vi.hoisted(() => ({
   current: vi.fn(), select: vi.fn(), list: vi.fn(), active: vi.fn(), stop: vi.fn(), perform: vi.fn(), cleanup: vi.fn(),
+  desktop: vi.fn(), options: vi.fn(),
 }));
 vi.mock("../../src/main/snapshot-macos-window", () => ({ stopMacWindowCaptures: native.cleanup }));
 vi.mock("../../src/main/desktop/windows", () => ({ activeWindow: native.active }));
@@ -14,10 +15,14 @@ vi.mock("../../src/main/desktop/target", () => ({
 vi.mock("../../src/main/desktop/driver", () => ({
   DesktopDriver: class { perform = native.perform; stop = native.stop; },
 }));
+vi.mock("../../src/main/desktop/screen-driver", () => ({
+  ScreenDriver: class { perform = native.desktop; stop = native.stop; },
+  desktopIO: native.options,
+}));
 
 const target = { app: "Workshop", title: "Test", pid: 55, id: 8 };
-const grant = { kind: "start", images: false, control: true, fullAccess: false, provider: "pi", initial: { kind: "observe" } };
-const init = { kind: "init", directory: process.cwd(), inertiaPid: 21, grant };
+const grant = { kind: "start", scope: "window", images: false, control: true, fullAccess: false, provider: "pi", initial: { kind: "observe" } };
+const init = { kind: "init", directory: process.cwd(), inertiaPid: 21, grant, displays: [] };
 const parent = Object.assign(new EventEmitter(), { postMessage: vi.fn() });
 const lifecycle = new EventEmitter();
 const exit = vi.fn();
@@ -48,6 +53,30 @@ afterEach(() => {
 });
 
 describe("desktop worker", () => {
+  it("observes desktop transitions, honors a one-shot approval for the actual target and stops on command", async () => {
+    native.desktop.mockResolvedValue({ ok: true, text: "{}" });
+    send({ ...init, displays: [{ x: 0, y: 0, width: 800, height: 500 }], grant: { ...grant, scope: "desktop" } });
+    expect(last()).toMatchObject({ kind: "ready" });
+    const callbacks = native.options.mock.calls[0]![2];
+    callbacks.observed("Paint", "Workshop", false);
+    expect(last()).toMatchObject({ kind: "sharing", title: "Workshop" });
+    const response = callbacks.confirm({ app: "Other", title: "Notes", label: "Click here" });
+    const offer = last();
+    expect(offer).toMatchObject({ kind: "confirm", app: "Other", title: "Notes", label: "Click here" });
+    send({ kind: "accept", token: randomUUID() });
+    expect(last()).toBe(offer);
+    send({ kind: "accept", token: offer.token });
+    expect(last()).toMatchObject({ kind: "sharing", app: "Paint" });
+    expect(await response).toBe(true);
+    callbacks.observed("", "Desktop", true);
+    expect(last()).toMatchObject({ kind: "sharing", hidden: true });
+    await tick(500);
+    expect(native.current).not.toHaveBeenCalled();
+    send({ kind: "stop" });
+    expect(native.stop).toHaveBeenCalledOnce();
+    expect(last()).toEqual({ kind: "ended" });
+  });
+
   it("only starts on the latest local selection and releases the pinned window on focus loss", async () => {
     send(init);
     await tick();

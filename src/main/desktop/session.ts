@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { app, globalShortcut, powerMonitor, systemPreferences, utilityProcess, type UtilityProcess } from "electron";
+import { app, globalShortcut, powerMonitor, screen, systemPreferences, utilityProcess, type UtilityProcess } from "electron";
 import { desktopSessionEnded, type DesktopAction, type DesktopResult, type DesktopStart } from "../../node/desktop-protocol.js";
 import { captureFolder, snapshotWorkerEnvironment } from "../snapshot-service.js";
 import { DesktopPanel } from "./panel.js";
@@ -40,7 +40,8 @@ export class DesktopSession {
         if (action.kind === "start") this.start(action);
         else if (this.phase !== "sharing" && this.phase !== "ready") this.finish("stopped");
         else {
-          if (action.kind === "observe" && action.viewOnly && this.grant) this.grant.control = false;
+          if ((action.kind === "observe" || action.kind === "windows") && action.viewOnly && this.grant) this.grant.control = false;
+          if (action.kind === "observe" && action.panel && this.grant?.scope === "desktop") this.panel?.move(action.panel);
           this.timeout(12_000);
           this.send({ kind: "perform", action });
         }
@@ -50,7 +51,7 @@ export class DesktopSession {
 
   private send(message: DesktopWorkerCommand | "heartbeat"): void {
     if (this.closed) return;
-    if (process.platform === "win32" && this.grant?.fullAccess && this.grant.control && message !== "heartbeat") {
+    if (process.platform === "win32" && this.grant?.control && message !== "heartbeat") {
       const step = message.kind === "init" ? message.grant.initial : message.kind === "perform" ? message.action : null;
       const pid = this.child?.pid;
       if (step?.kind === "observe" && step.pid && pid) {
@@ -81,13 +82,19 @@ export class DesktopSession {
     powerMonitor.on("lock-screen", this.stop);
     powerMonitor.on("suspend", this.stop);
     this.grant = grant;
+    if (grant.scope === "desktop") {
+      screen.on("display-added", this.stop);
+      screen.on("display-removed", this.stop);
+      screen.on("display-metrics-changed", this.stop);
+    }
     this.panel = new DesktopPanel(grant, (token) => {
       if (grant.fullAccess || !this.pending || this.offer !== token) return;
       this.offer = undefined;
       this.phase = "accepted";
       this.send({ kind: "accept", token });
     }, this.stop);
-    this.timeout(grant.fullAccess ? 12_000 : 120_000);
+    if (grant.initial.kind === "observe" && grant.initial.panel) this.panel.move(grant.initial.panel);
+    this.timeout(grant.fullAccess || grant.scope === "desktop" ? 12_000 : 120_000);
     const cwd = app.getPath("userData");
     const child = utilityProcess.fork(fileURLToPath(new URL("./desktop-worker.js", import.meta.url)), [], {
       cwd, env: snapshotWorkerEnvironment(process.env), stdio: "ignore", serviceName: "Inertia computer use",
@@ -106,8 +113,11 @@ export class DesktopSession {
     child.once("spawn", () => {
       if (this.closed) { child.kill(); return; }
       try {
-        if (process.platform === "darwin" && grant.images) folder = captureFolder();
-        this.send({ kind: "init", directory: folder ?? cwd, grant, inertiaPid: process.pid });
+        if (process.platform === "darwin" && grant.images && grant.scope === "window") folder = captureFolder();
+        const displays = grant.scope === "desktop" ? screen.getAllDisplays()
+          .sort((a, b) => Number(b.id === screen.getPrimaryDisplay().id) - Number(a.id === screen.getPrimaryDisplay().id))
+          .map(({ bounds }) => process.platform === "win32" ? screen.dipToScreenRect(null, bounds) : bounds) : [];
+        this.send({ kind: "init", directory: folder ?? cwd, grant, inertiaPid: process.pid, displays });
       } catch { this.finish("unavailable"); }
     });
     this.heartbeat = setInterval(() => this.send("heartbeat"), 1000);
@@ -139,12 +149,13 @@ export class DesktopSession {
       return;
     }
     if (event.kind === "ready") {
-      if (!grant.fullAccess || this.phase !== "starting") return this.finish("unavailable");
+      if ((!grant.fullAccess && grant.scope !== "desktop") || this.phase !== "starting") return this.finish("unavailable");
       this.deadline = setTimeout(() => this.finish("expired"), 300_000);
     } else if (event.kind === "choose") {
-      if (grant.fullAccess || this.phase === "sharing" || pending.action.kind !== "start") return this.finish("unavailable");
+      if (grant.fullAccess || grant.scope === "desktop" || this.phase === "sharing" || pending.action.kind !== "start") return this.finish("unavailable");
     } else if (event.kind === "sharing") {
-      if (this.phase !== "sharing" && this.phase !== (grant.fullAccess ? "ready" : "accepted")) return this.finish("unavailable");
+      if (this.phase !== "sharing" && this.phase !== "accepted"
+        && !(this.phase === "ready" && (grant.fullAccess || grant.scope === "desktop"))) return this.finish("unavailable");
       this.deadline ??= setTimeout(() => this.finish("expired"), 300_000);
       this.timeout(12_000);
     } else {
@@ -167,18 +178,39 @@ export class DesktopSession {
     this.end();
   }
 
+  private stopWorker(): void {
+    const child = this.child;
+    if (!child) return;
+    const action = this.pending?.action;
+    if (this.grant?.scope === "desktop" && !this.offer && (action?.kind === "drag" || action?.kind === "keypress"
+      || (action?.kind === "click" && action.point))) {
+      try {
+        child.postMessage({ kind: "stop" } satisfies DesktopWorkerCommand);
+        const timer = setTimeout(() => child.kill(), 1600);
+        timer.unref();
+        child.once("exit", () => clearTimeout(timer));
+        return;
+      } catch { child.kill(); }
+    } else child.kill();
+  }
+
   private release(code: Failure): void {
     this.closed = true;
     clearTimeout(this.timer);
     clearTimeout(this.deadline);
     clearInterval(this.heartbeat);
+    this.stopWorker();
     this.pending?.resolve({ ok: false, code: this.mutating() && !this.offer ? "uncertain" : code });
     this.pending = undefined;
-    this.child?.kill();
     this.panel?.close();
     if (this.registered) globalShortcut.unregister(stopKey);
     powerMonitor.removeListener("lock-screen", this.stop);
     powerMonitor.removeListener("suspend", this.stop);
+    if (this.grant?.scope === "desktop") {
+      screen.removeListener("display-added", this.stop);
+      screen.removeListener("display-removed", this.stop);
+      screen.removeListener("display-metrics-changed", this.stop);
+    }
   }
 
   close(): Promise<boolean> {

@@ -1,11 +1,15 @@
 import { BrowserWindow, globalShortcut, nativeTheme, screen } from "electron";
-import type { DesktopStart } from "../../node/desktop-protocol.js";
+import { desktopProviderName, type DesktopStart } from "../../node/desktop-protocol.js";
 import { hardenDesktopSession } from "../preview-session.js";
 import type { DesktopPanelState } from "./worker-protocol.js";
 
 const acceptKey = "Control+Shift+Y";
 const stopUrl = "https://inertia.invalid/stop";
 const acceptUrl = "https://inertia.invalid/share/";
+
+function activeHeight(width: number): number {
+  return width <= 388 ? 108 : 88;
+}
 
 function escape(value: string): string {
   return value.replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, " ").trim()
@@ -14,16 +18,20 @@ function escape(value: string): string {
 
 function markup(state: DesktopPanelState, grant: DesktopStart, shortcut: boolean): string {
   const choosing = state.kind === "choose";
-  const waiting = choosing || state.kind === "ready";
+  const desktop = grant.scope === "desktop";
+  const waiting = choosing || (!desktop && state.kind === "ready");
   const confirming = state.kind === "confirm";
   const app = escape(state.app);
   const target = escape(state.title) || app || "Untitled window";
   const name = target === app ? "" : app;
-  const provider = grant.provider === "opencode" ? "OpenCode" : grant.provider[0]!.toUpperCase() + grant.provider.slice(1);
-  const title = confirming ? "Allow " + provider + " to activate this control?"
+  const provider = desktopProviderName(grant.provider);
+  const compact = desktop && (state.kind === "sharing" || state.kind === "ready");
+  const title = confirming ? (desktop ? provider + " wants to" : "Allow " + provider + " to activate this control?")
+    : compact ? provider + (grant.control ? " is using your desktop" : " is viewing your desktop")
     : state.kind === "sharing" ? "Sharing with " + provider
     : state.token ? "Share this window with " + provider + "?" : "No window shared yet";
-  const detail = state.kind === "ready" ? provider + " can choose a window"
+  const detail = state.kind === "ready" ? (desktop ? "All apps and displays" : provider + " can choose a window")
+    : state.kind === "sharing" && state.hidden ? "Protected window hidden from " + provider
     : confirming ? escape(state.label) || "Unlabeled control"
     : choosing && !state.token ? "Bring a window to the front" : target;
   const context = confirming ? [target, name] : choosing && state.token ? [name, "Switch windows to pick another"] : [];
@@ -64,17 +72,28 @@ function markup(state: DesktopPanelState, grant: DesktopStart, shortcut: boolean
     .yes{color:#f9faff;background:var(--accent);box-shadow:inset 0 1px 0 rgb(255 255 255/.16)}.yes:hover{background:var(--accent-hover)}
     kbd{font-family:inherit;font-size:12px;font-weight:400}
     .cancel kbd,.stop kbd{color:var(--muted)}
+    .compact{padding-block:12px}
+    .compact header{margin-bottom:8px}
+    .compact main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;flex:1}
+    .compact h1{color:var(--text);font-weight:600}
+    .compact p{display:block;color:var(--muted);font-size:12px;line-height:16px;font-weight:400;
+      white-space:nowrap;letter-spacing:normal;text-overflow:ellipsis}
+    .compact a{min-width:110px}
     @media(max-width:388px){body{padding:12px 13px}header{margin-bottom:8px}a{flex-direction:column;gap:0;height:38px;line-height:16px}kbd{line-height:15px}}
+    @media(max-width:388px){.compact h1{white-space:normal}.compact a{min-width:78px}}
     @media (prefers-reduced-motion:reduce){a{transition:none}a:active{transform:none}}
-    </style></head><body>
+    </style></head><body${compact ? ' class="compact"' : ""}>
     <header><i></i><span><b>Inertia</b> · Computer use</span><span>${mode}</span></header>
+    ${compact ? `<main><div><h1>${title}</h1>
+      <p role="status" title="${detail}"><bdi>${detail}</bdi>${name && !detail.toLowerCase().includes(name.toLowerCase()) ? ` · <bdi>${name}</bdi>` : ""}</p></div>
+      <a class="stop" href="${stopUrl}">Stop<kbd>${keyboard}U</kbd></a></main>` : `
     <h1>${title}${state.kind === "sharing" && name ? ` · <bdi>${name}</bdi>` : ""}</h1>
     <p role="status" title="${detail}"><bdi>${detail}</bdi></p>
     ${context.length ? `<div class="context" title="${context.filter(Boolean).join(" · ")}">${context.filter(Boolean).map((part) => `<bdi>${part}</bdi>`).join("<span>·</span>")}</div>` : ""}
     <footer><a class="${waiting ? "cancel" : "stop"}" href="${stopUrl}">${waiting ? "Cancel" : "Stop sharing"}<kbd>${keyboard}U</kbd></a>
     ${state.token ? `<a class="yes" href="${acceptUrl + state.token}">${confirming ? "Allow once" : "Share window"}${shortcut ? `<kbd>${keyboard}Y</kbd>` : ""}</a>`
       : waiting ? "" : "<span>Or switch windows.</span>"}
-    </footer></body></html>`;
+    </footer>`}</body></html>`;
 }
 
 export class DesktopPanel {
@@ -87,7 +106,7 @@ export class DesktopPanel {
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const width = Math.min(408, area.width - 32);
     this.window = new BrowserWindow({
-      width, height: 140, x: area.x + area.width - width - 16, y: area.y + 48, show: false, frame: false,
+      width, height: grant.scope === "desktop" ? activeHeight(width) : 140, x: area.x + area.width - width - 16, y: area.y + 48, show: false, frame: false,
       focusable: false, alwaysOnTop: true, skipTaskbar: true, resizable: false, acceptFirstMouse: true,
       ...(process.platform === "darwin" ? { type: "panel" } : {}),
       backgroundColor: nativeTheme.shouldUseDarkColors ? "#111111" : "#ffffff",
@@ -120,6 +139,12 @@ export class DesktopPanel {
     this.accept(token);
   }
 
+  move(side: "left" | "right"): void {
+    const bounds = this.window.getBounds();
+    const area = screen.getDisplayMatching(bounds).workArea;
+    this.window.setBounds({ ...bounds, x: area.x + (side === "left" ? 16 : area.width - bounds.width - 16) });
+  }
+
   private releaseShortcut(): void {
     if (!this.shortcut) return;
     globalShortcut.unregister(acceptKey);
@@ -137,7 +162,8 @@ export class DesktopPanel {
       if (revision !== this.revision) return;
       const bounds = this.window.getBounds();
       const length = state.kind === "confirm" ? state.label.length : state.title.length;
-      const height = !state.token ? 140 : length > 24 ? 180 : 160;
+      const height = this.grant.scope === "desktop" && !state.token ? activeHeight(bounds.width)
+        : !state.token ? 140 : length > 24 ? 180 : 160;
       if (bounds.height !== height) {
         const area = screen.getDisplayMatching(bounds).workArea;
         const x = Math.max(area.x, Math.min(bounds.x, area.x + area.width - bounds.width));

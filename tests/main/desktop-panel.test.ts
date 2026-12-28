@@ -38,9 +38,9 @@ vi.mock("electron", async () => ({
 
 const state = { kind: "choose", app: "Workshop", title: "Test", token: randomUUID() } as const;
 
-function panel() {
+function panel(scope: "desktop" | "window" = "window") {
   return new DesktopPanel({
-    kind: "start", control: true, images: true, fullAccess: false, provider: "opencode", initial: { kind: "observe" },
+    kind: "start", scope, control: true, images: true, fullAccess: false, provider: "opencode", initial: { kind: "observe" },
   }, native.accept, native.stop);
 }
 
@@ -56,6 +56,24 @@ afterEach(() => {
 });
 
 describe("desktop sharing panel", () => {
+  it("keeps whole-desktop reach prominent, moves to reveal content and hides protected titles", async () => {
+    const window = panel("desktop");
+    await window.show({ ...state, kind: "sharing", token: null, hidden: true });
+    const live = decodeURIComponent(native.loadURL.mock.calls[0]![0]);
+    expect(live).toContain("OpenCode is using your desktop");
+    expect(live).toContain("Protected window hidden from OpenCode");
+    expect(live).not.toContain("Or switch windows.");
+    expect(native.resize).toHaveBeenLastCalledWith({ x: 90, y: 120, width: 408, height: 88 });
+    window.move("left");
+    expect(native.resize).toHaveBeenLastCalledWith(expect.objectContaining({ x: 16 }));
+    window.move("right");
+    expect(native.resize).toHaveBeenLastCalledWith(expect.objectContaining({ x: 600 }));
+    native.bounds.mockReturnValueOnce({ x: 270, y: 48, width: 320, height: 160 });
+    await window.show({ ...state, kind: "sharing", token: null });
+    expect(native.resize).toHaveBeenLastCalledWith(expect.objectContaining({ width: 320, height: 108 }));
+    window.close();
+  });
+
   it("keeps the window identity separate from instructions and the stop control on screen after dragging", async () => {
     const window = panel();
     await window.show({ ...state, kind: "sharing", token: null });

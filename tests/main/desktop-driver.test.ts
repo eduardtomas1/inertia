@@ -43,7 +43,7 @@ function fixture({ control = true, images = false, fullAccess = false } = {}) {
     confirm: vi.fn(async (_label: string) => true),
     pixels: vi.fn(async () => ({ width: 640, height: 400, pixels: Buffer.alloc(640 * 400 * 4, 255) })),
   };
-  const driver = new DesktopDriver(io, target, { kind: "start", control, images, provider: "codex", fullAccess, initial: { kind: "observe" } });
+  const driver = new DesktopDriver(io, target, { kind: "start", scope: "window", control, images, provider: "codex", fullAccess, initial: { kind: "observe" } });
   const observe = () => driver.perform({ kind: "observe" });
   return { driver, root, field, password, button, bottom, target, io, observe, children };
 }
@@ -270,6 +270,20 @@ describe("window ownership and uncertain outcomes", () => {
     await driver.perform({ kind: "click", observationId: expanded.observationId, point });
     expect(button.collapse).toHaveBeenCalledOnce();
     expect(group.focus).not.toHaveBeenCalled();
+  });
+
+  it("keeps the window scope from ever synthesizing desktop input", async () => {
+    const { driver, observe, button, field } = fixture({ fullAccess: true });
+    const point = { x: 28, y: 113 };
+    for (const action of [
+      { kind: "move", point }, { kind: "drag", start: point, end: point },
+      { kind: "click", point, button: "right" }, { kind: "click", point, count: 2 },
+      { kind: "scroll", point, dy: 1 }, { kind: "type", text: "Text" }, { kind: "keypress", key: "Meta+R" },
+    ] as const) {
+      expect(await driver.perform({ ...action, observationId: read(await observe()).observationId })).toEqual({ ok: false, code: "target" });
+    }
+    expect(button.press).not.toHaveBeenCalled();
+    expect(field.setValue).not.toHaveBeenCalled();
   });
 
   it("reserves the result budget for controls after long static content", async () => {

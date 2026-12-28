@@ -47,32 +47,40 @@
       "codex": 762
     },
     "inertia_desktop_windows": {
-      "claude": 437,
-      "codex": 370
+      "claude": 554,
+      "codex": 487
     },
     "inertia_desktop_observe": {
-      "claude": 696,
-      "codex": 629
+      "claude": 951,
+      "codex": 884
     },
     "inertia_desktop_click": {
-      "claude": 965,
-      "codex": 898
+      "claude": 1182,
+      "codex": 1115
+    },
+    "inertia_desktop_move": {
+      "claude": 787,
+      "codex": 720
+    },
+    "inertia_desktop_drag": {
+      "claude": 1178,
+      "codex": 1111
     },
     "inertia_desktop_type": {
-      "claude": 815,
-      "codex": 748
+      "claude": 817,
+      "codex": 750
     },
     "inertia_desktop_keypress": {
-      "claude": 763,
-      "codex": 696
+      "claude": 952,
+      "codex": 885
     },
     "inertia_desktop_scroll": {
-      "claude": 713,
-      "codex": 646
+      "claude": 1045,
+      "codex": 978
     },
     "inertia_desktop_stop": {
-      "claude": 292,
-      "codex": 224
+      "claude": 262,
+      "codex": 194
     },
     "inertia_browser_navigate": {
       "claude": 873,
@@ -315,7 +323,7 @@
   },
   "instructions": {
     "inertia-cad": 433,
-    "inertia-desktop": 355,
+    "inertia-desktop": 352,
     "inertia-frontend-workbench": 541,
     "inertia-orchestration": 1492,
     "inertia-secrets": 318,
@@ -329,28 +337,28 @@
       "withBrowser": 8337,
       "withoutBrowser": 7796,
       "withCad": 8770,
-      "withDesktop": 9125,
+      "withDesktop": 9122,
       "subagent": 8129
     },
     "codex": {
       "withBrowser": 7713,
       "withoutBrowser": 7172,
       "withCad": 8146,
-      "withDesktop": 8501,
+      "withDesktop": 8498,
       "subagent": 7505
     },
     "cursorKimi": {
       "withBrowser": 9036,
       "withoutBrowser": 8495,
       "withCad": 9469,
-      "withDesktop": 9824,
+      "withDesktop": 9821,
       "subagent": 8828
     },
     "opencode": {
       "withBrowser": 9036,
       "withoutBrowser": 8495,
       "withCad": 9469,
-      "withDesktop": 9824,
+      "withDesktop": 9821,
       "subagent": 8828
     }
   }

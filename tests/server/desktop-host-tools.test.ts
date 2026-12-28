@@ -70,7 +70,59 @@ describe("desktop host tools", () => {
     expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ kind: "start", control: true, fullAccess: true, initial: { kind: "windows" } });
     expect(desktop.perform.mock.calls[2]![1]).toEqual({ kind: "observe", pid: 42, title: "Test" });
     expect(requestApproval).not.toHaveBeenCalled();
+    expect((await call(bridge, "observe", { pid: 41 })).success).toBe(true);
+  });
+
+  it("asks once for desktop-wide control, then keeps that scope while moving between apps", async () => {
+    const { bridge, desktop } = await surface();
+    const requestApproval = vi.fn<ProviderHostToolCall["requestApproval"]>(async () => "approve");
+    const options = { requestApproval };
+    expect((await call(bridge, "windows", { control: true }, options)).success).toBe(true);
+    expect(requestApproval.mock.calls[0]?.[0]).toMatchObject({
+      title: "Allow control of your desktop?", detail: expect.stringContaining("across apps and displays"),
+    });
+    expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ scope: "desktop", fullAccess: false, control: true, initial: { kind: "windows" } });
+    for (const [tool, args] of [
+      ["observe", { pid: 82, display: 2 }],
+      ["move", { point: { x: 56, y: 29 } }],
+      ["click", { point: { x: 10, y: 20 }, count: 2, button: "right" }],
+      ["drag", { start: { x: 3, y: 0 }, end: { x: 6, y: 12 }, modifiers: ["Shift"] }],
+      ["scroll", { point: { x: 1, y: 1 }, dx: 5, dy: -1 }],
+      ["type", { text: "Draft" }], ["keypress", { key: "Meta+Space" }],
+      ["observe", { pid: 36, title: "Notes" }],
+    ] as const) {
+      const input = tool === "observe" ? args : { observationId: randomUUID(), ...args };
+      expect((await call(bridge, tool, input, options)).success).toBe(true);
+      expect(desktop.perform.mock.lastCall?.[1]).toEqual({ kind: tool, ...input });
+    }
+    expect(requestApproval).toHaveBeenCalledOnce();
+    expect((await call(bridge, "observe", { scope: "window" })).text).toContain("desktop_scope");
+  });
+
+  it("keeps an explicit single-window grant pinned and rejects escalation", async () => {
+    const { bridge, desktop } = await surface(true, true);
+    await call(bridge, "observe", { scope: "window" });
     expect((await call(bridge, "observe", { pid: 41 })).text).toContain("desktop_pinned");
+    expect((await call(bridge, "windows", {})).text).toContain("desktop_pinned");
+    expect((await call(bridge, "observe", { scope: "desktop" })).text).toContain("desktop_scope");
+    expect((await call(bridge, "observe", { display: 2 })).text).toContain("desktop_scope");
+    expect(desktop.perform).toHaveBeenCalledOnce();
+  });
+
+  it("rejects malformed or ambiguous gestures and reserved shortcuts at the tool boundary", async () => {
+    const { bridge, desktop } = await surface(true, true);
+    const point = { x: 5, y: 9 };
+    for (const [tool, args] of [
+      ["observe", { scope: "all" }], ["observe", { display: -1 }], ["keypress", { key: "Ctrl+Shift+Y" }],
+      ["keypress", { key: "Shift+Ctrl+u" }], ["keypress", { key: "Ctrl+Ctrl+x" }], ["keypress", { key: "Ctrl+foo" }],
+      ["type", { text: "press\nEnter" }], ["move", { point: { x: -1, y: 8 } }], ["click", { ref: "e3", count: 2 }],
+      ["click", { point, ref: "e3" }], ["click", { point, modifiers: ["Alt", "Alt"] }],
+      ["drag", { start: point }], ["scroll", { point }], ["scroll", { point, dx: 101 }], ["scroll", { ref: "e2", dy: 2 }],
+    ] as const) {
+      const input = tool === "observe" ? args : { observationId: randomUUID(), ...args };
+      expect((await call(bridge, tool, input)).text).toContain("invalid_arguments");
+    }
+    expect(desktop.perform).not.toHaveBeenCalled();
   });
 
   it("can request a view-only window after Full Access discovery", async () => {
@@ -113,8 +165,8 @@ describe("desktop host tools", () => {
     const { source, bridge, store, desktop } = await surface();
     store.updateConversation(source.id, { accessMode: "full" });
     expect((await call(bridge, "observe", { fullAccess: true })).text).toContain("invalid_arguments");
-    expect((await call(bridge, "windows", {})).text).toContain("desktop_choose_locally");
-    expect((await call(bridge, "observe", { pid: 42 })).text).toContain("desktop_choose_locally");
+    expect((await call(bridge, "windows", { scope: "window" })).text).toContain("desktop_choose_locally");
+    expect((await call(bridge, "observe", { scope: "window", pid: 42 })).text).toContain("desktop_choose_locally");
     expect(desktop.perform).not.toHaveBeenCalled();
     const requestApproval = vi.fn(async () => "approve" as const);
     expect((await call(bridge, "observe", { control: true }, { requestApproval })).success).toBe(true);
@@ -230,14 +282,21 @@ describe("desktop host tools", () => {
     } else {
       expect(bridge.definitions.find(({ name }) => name === tool)?.exposure).toBe("deferred");
     }
-    const result = await call(bridge, "observe", proxy ? { name: tool, arguments: {} } : {},
-      { tool: proxy ? "inertia_tool_call" : tool, requestApproval });
+    const invoke = (name: string, args: object) => call(bridge, "", proxy ? { name, arguments: args } : args,
+      { tool: proxy ? "inertia_tool_call" : name, requestApproval });
+    const result = await invoke(tool, { control: true });
     expect(result.success, result.text).toBe(true);
+    const observationId = (JSON.parse(result.text) as { observationId: string }).observationId;
+    const drag = await invoke("inertia_desktop_drag", { observationId, start: { x: 9, y: 7 }, end: { x: 50, y: 30 } });
+    expect(drag.success, drag.text).toBe(true);
+    expect((await invoke(tool, { pid: 321, panel: "left" })).success).toBe(true);
     expect(requestApproval).toHaveBeenCalledOnce();
-    expect(runtime.desktop.perform).toHaveBeenCalledOnce();
+    expect(runtime.desktop.perform).toHaveBeenCalledTimes(3);
     expect(runtime.desktop.perform.mock.calls[0]![1]).toMatchObject({
-      provider: providerId, images: !["cursor-sdk", "antigravity-cli"].includes(providerNativeHarnessId(providerId)),
+      scope: "desktop", provider: providerId, control: true, images: !["cursor-sdk", "antigravity-cli"].includes(providerNativeHarnessId(providerId)),
     });
+    expect(runtime.desktop.perform.mock.calls[1]![1]).toMatchObject({ kind: "drag", observationId });
+    expect(runtime.desktop.perform.mock.calls[2]![1]).toEqual({ kind: "observe", pid: 321, panel: "left" });
   });
 
   it("allows inspection but blocks control when a chat enters Plan mode", async () => {

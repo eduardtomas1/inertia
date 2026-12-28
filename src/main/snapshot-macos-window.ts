@@ -6,7 +6,7 @@ import ffi, { type DataType as FfiType, type JsExternal } from "ffi-rs";
 import type { SnapshotRect } from "../shared/snapshots.js";
 const { DataType, createPointer, freePointer, isNullPointer, load, open: openLibrary, PointerType, restorePointer } = ffi;
 
-export interface MacWindowInfo { id: number; pid: number; layer: number; bounds: SnapshotRect; title: string | null }
+export interface MacWindowInfo { id: number; pid: number; layer: number; bounds: SnapshotRect; title: string | null; app?: string }
 export interface MacWindowTarget { pid: number; title: string | null; bounds: SnapshotRect }
 
 const SCREENCAPTURE = "/usr/sbin/screencapture";
@@ -87,7 +87,7 @@ export function readMacString(value: string): string | null {
   finally { call("inertia-snapshot-cf", "CFRelease", DataType.Void, [DataType.External], [reference]); }
 }
 
-export function listMacWindows(target: MacWindowTarget): MacWindowInfo[] {
+export function listMacWindows(target?: MacWindowTarget): MacWindowInfo[] {
   openLibraries();
   const list = call<JsExternal>("inertia-snapshot-cg", "CGWindowListCopyWindowInfo", DataType.External,
     [DataType.U32, DataType.U32], [1 | 16, 0]);
@@ -99,16 +99,17 @@ export function listMacWindows(target: MacWindowTarget): MacWindowInfo[] {
       const entry = call<JsExternal>("inertia-snapshot-cf", "CFArrayGetValueAtIndex", DataType.External,
         [DataType.External, DataType.I64], [list, index]);
       const pid = number(value(entry, "kCGWindowOwnerPID"));
-      if (pid === null || (target.pid > 0 && pid !== target.pid)) continue;
+      if (pid === null || (target && target.pid > 0 && pid !== target.pid)) continue;
       const layer = number(value(entry, "kCGWindowLayer"));
-      if (layer !== 0) continue;
+      if (layer === null || (target && layer !== 0)) continue;
       const bounds = value(entry, "kCGWindowBounds");
       const fields = [value(entry, "kCGWindowNumber"),
         ...(bounds ? ["X", "Y", "Width", "Height"].map((name) => value(bounds, name)) : [])].map(number);
       if (fields.length !== 5 || fields.some((field) => field === null)) continue;
       const [id, x, y, width, height] = fields as number[];
       const window = { id: id!, pid, layer, bounds: { x: x!, y: y!, width: width!, height: height! } };
-      windows.push({ ...window, title: sameWindow(window, target) ? text(value(entry, "kCGWindowName")) : null });
+      windows.push({ ...window, title: !target || sameWindow(window, target) ? text(value(entry, "kCGWindowName")) : null,
+        ...(!target ? { app: text(value(entry, "kCGWindowOwnerName")) ?? "" } : {}) });
     }
     return windows;
   } finally { call("inertia-snapshot-cf", "CFRelease", DataType.Void, [DataType.External], [list]); }

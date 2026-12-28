@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { desktopWindows, foregroundTarget, permittedApp, selectTarget } from "../../src/main/desktop/target";
+import { listWindows } from "../../src/main/desktop/windows";
+import { accessibleTarget, activateWindow, screenWindows } from "../../src/main/desktop/screen-windows";
 
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
 const native = vi.hoisted(() => ({
@@ -8,7 +10,7 @@ const native = vi.hoisted(() => ({
 }));
 
 vi.mock("@crowecawcaw/xa11y", () => ({ default: { App: native.App } }));
-vi.mock("../../src/main/desktop/windows", () => ({ windowsFrame: native.windowsFrame }));
+vi.mock("../../src/main/desktop/windows", () => ({ windowsFrame: native.windowsFrame, listWindows: vi.fn() }));
 vi.mock("../../src/main/snapshot-macos-window", () => ({
   matchMacWindow: native.matchMacWindow, listMacWindows: native.listMacWindows,
 }));
@@ -38,7 +40,15 @@ afterEach(() => {
 });
 
 describe("desktop window targeting", () => {
+  it("deduplicates native windows on Windows without walking every app's accessibility tree", async () => {
+    const row = { ...fixture().window, minimized: false, id: 22, title: "Test", bounds: frame, app: "Editor" };
+    vi.mocked(listWindows).mockReturnValue([row, { ...row, id: 23 }, { ...row, pid: 23, app: "1Password" }]);
+    expect(JSON.parse(await desktopWindows(65)).untrustedApps).toEqual([{ app: "Editor", pid: 87, active: true }]);
+    expect(native.App.list).not.toHaveBeenCalled();
+  });
+
   it("only lists eligible processes and fetches titles for a specific pid", async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
     const { app } = fixture("Workshop\u202e Test");
     native.App.list.mockResolvedValue([
       app, { pid: 65, name: "Shell" }, { pid: 10, name: "1Password" }, { pid: 12, name: "WindowsTerminal.exe" },
@@ -99,6 +109,40 @@ describe("desktop window targeting", () => {
     expect(native.windowsFrame).not.toHaveBeenCalled();
   });
 
+  it("supports macOS floating panels and modal windows while masking other protected surfaces", async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    const { app, window } = fixture("Review");
+    window.modal = true;
+    const modal = { pid: app.pid, layer: 8, app: app.name, title: "Review", bounds: frame, id: 8 };
+    native.listMacWindows.mockReturnValue([
+      modal, { ...modal, pid: 44, id: 9, app: "Inertia" }, { ...modal, pid: 72, id: 10, app: "Passwords" },
+    ]);
+    native.matchMacWindow.mockReturnValue(modal);
+    const windows = await screenWindows(44);
+    expect(windows.map(({ active, blocked }) => [active, blocked])).toEqual([[true, false], [false, true], [false, true]]);
+    expect(await accessibleTarget(windows[0]!)).toMatchObject({ element: window, title: "Review", id: 8 });
+    expect(await accessibleTarget(windows[1]!)).toBeNull();
+    expect(await accessibleTarget(windows[2]!)).toBeNull();
+    expect(native.App.byPid).toHaveBeenCalledOnce();
+    app.windows.mockResolvedValue([window, { ...window }]);
+    expect(await accessibleTarget(windows[0]!)).toBeNull();
+  });
+
+  it("won’t activate a replaced or cancelled desktop target", async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    const { app, window } = fixture("New document");
+    const inactive = { id: 8, pid: app.pid, app: app.name, title: window.name, bounds: frame, active: false, blocked: false, minimized: false };
+    native.matchMacWindow.mockReturnValue({ ...inactive, layer: 0 });
+    expect(await activateWindow(inactive, async () => [{ ...inactive, id: 12 }], () => false)).toBeNull();
+    expect(await activateWindow(inactive, async () => [inactive], () => true)).toBeNull();
+    expect(window.activate).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    const activated = activateWindow(inactive, async () => [{ ...inactive, active: true }], () => false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await activated).toEqual([{ ...inactive, active: true }]);
+    expect(window.activate).toHaveBeenCalledOnce();
+  });
+
   it("keeps credential-shaped titles and sensitive applications out of discovery", () => {
     for (const app of ["mmc.exe", "sechealthui", "OpenConsole", "ApplicationFrameHost.exe", "Proton Pass", "wezterm-gui"]) {
       expect(permittedApp(app, "Untitled")).toBe(false);
@@ -107,5 +151,9 @@ describe("desktop window targeting", () => {
       expect(permittedApp("Workshop", title)).toBe(false);
     }
     expect(permittedApp("Workshop", "Consent form")).toBe(true);
+    expect(permittedApp("Terminal", "Shell", true)).toBe(true);
+    expect(permittedApp("System Settings", "Display", true)).toBe(true);
+    expect(permittedApp("Consent.exe", "", true)).toBe(false);
+    expect(permittedApp("SecurityAgent", "", true)).toBe(false);
   });
 });

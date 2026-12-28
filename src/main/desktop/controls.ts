@@ -12,7 +12,7 @@ const navigation = /^(?:back|previous|next|preview|more|details|help|search|filt
 
 type Operation = "press" | "select" | "toggle" | "expand" | "collapse" | "focus" | "setValue" | "scrollIntoView";
 
-interface Control {
+export interface Control {
   element: Element;
   ref: string;
   op: Operation;
@@ -29,6 +29,24 @@ export interface DesktopTree {
   masks: SnapshotRect[];
   truncated: boolean;
   hiddenFocus: boolean;
+  protectedFocus: boolean;
+  protectedBounds: SnapshotRect[];
+}
+
+export interface FieldWrite {
+  element: Element;
+  text: string;
+  replace: boolean;
+}
+
+export async function verifyField(tree?: DesktopTree, write?: FieldWrite) {
+  if (!tree || !write) return;
+  for (const { element, op } of tree.controls) {
+    if (op !== "setValue" || !await write.element.sameAs(element).catch(() => false)) continue;
+    if (write.replace) return { valueMatched: element.value === write.text };
+    if (element.value != null && write.element.value != null) return { fieldChanged: element.value !== write.element.value };
+    return;
+  }
 }
 
 function sensitiveControl(element: Element): boolean {
@@ -53,13 +71,15 @@ function operation(element: Element, inFrame: boolean): Operation | undefined {
   return;
 }
 
-export async function inspectControls(target: DesktopTarget, width: number, height: number, images: boolean): Promise<DesktopTree> {
+export async function inspectControls(target: DesktopTarget, width: number, height: number, images: boolean, desktop = false): Promise<DesktopTree> {
   const { frame, element: root } = target;
   const entries: { node: object; cost: number; control: boolean }[] = [];
   const controls: Control[] = [];
   const ancestors: (Control | undefined)[] = [];
   let protectedDepth = Infinity;
   const masks: SnapshotRect[] = [];
+  const protectedBounds: SnapshotRect[] = [];
+  let protectedFocus = false;
   let truncated = false;
   let hiddenFocus = false;
   let unresolvedFocusDepth = -1;
@@ -75,6 +95,7 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     ancestors[depth] = parent;
     if (depth <= protectedDepth) protectedDepth = Infinity;
     const secret = depth > protectedDepth || sensitiveControl(element);
+    if (secret && element.focused) protectedFocus = true;
     const mask = secret || protectedField(element);
     const rect = element.bounds;
     if (mask) {
@@ -84,6 +105,7 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
         throw new Error("Unlocated private field.");
       }
       masks.push(rect);
+      if (secret) protectedBounds.push(rect);
     }
     if (secret || (mask && !element.editable && element.role !== "combo_box")) {
       if (element.focused) hiddenFocus = true;
@@ -130,7 +152,7 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     }
     return !mask;
   });
-  if (!complete || entries.length === 0) throw new Error("Incomplete window.");
+  if (!complete || (!desktop && entries.length === 0)) throw new Error("Incomplete window.");
   const nodes: object[] = [];
   let remaining = 512 - controls.length;
   for (const { node, cost, control } of entries) {
@@ -141,18 +163,19 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     }
     nodes.push(node);
   }
-  return { nodes, controls, masks, truncated, hiddenFocus: hiddenFocus || unresolvedFocusDepth !== -1 };
+  return { nodes, controls, masks, protectedFocus, protectedBounds, truncated, hiddenFocus: hiddenFocus || unresolvedFocusDepth !== -1 };
 }
 
-function contains(bounds: SnapshotRect, point: { x: number; y: number }): boolean {
+export function contains(bounds: SnapshotRect, point: { x: number; y: number }): boolean {
   return point.x >= bounds.x && point.y >= bounds.y && point.x < bounds.x + bounds.width && point.y < bounds.y + bounds.height;
 }
 
 export function desktopAction(tree: DesktopTree, input: DesktopInput, width: number, height: number) {
+  if (input.kind === "move" || input.kind === "drag" || (input.kind === "click" && (input.button || input.count || input.modifiers))) return null;
   let op: Operation | undefined;
   let control: Control | undefined;
   if (input.kind === "keypress") {
-    if (tree.hiddenFocus) return null;
+    if (tree.hiddenFocus || !["Tab", "Shift+Tab", "Enter", "Space"].includes(input.key)) return null;
     const focusable = tree.controls.filter((item) => item.op !== "scrollIntoView" && item.element.focusable);
     const index = focusable.findIndex((item) => item.focused);
     if (index >= 0 && focusable.some((item, i) => i !== index && item.focused)) return null;

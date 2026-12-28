@@ -15,6 +15,14 @@ vi.mock("electron", async () => ({
   utilityProcess: { fork: native.fork },
   globalShortcut: { register: native.register, unregister: native.unregister },
   powerMonitor: new (await import("node:events")).EventEmitter(),
+  screen: Object.assign(new (await import("node:events")).EventEmitter(), {
+    getPrimaryDisplay: () => ({ id: 8 }),
+    getAllDisplays: () => [
+      { id: 4, bounds: { x: -300, y: 0, width: 300, height: 200 } },
+      { id: 8, bounds: { x: 0, y: 0, width: 800, height: 600 } },
+    ],
+    dipToScreenRect: (_window: null, rect: { width: number; height: number }) => ({ ...rect, width: rect.width * 2, height: rect.height * 2 }),
+  }),
   systemPreferences: { getMediaAccessStatus: native.screen, isTrustedAccessibilityClient: native.trusted },
 }));
 vi.mock("../../src/main/desktop/panel", () => ({
@@ -27,7 +35,7 @@ vi.mock("../../src/main/desktop/panel", () => ({
     close = native.close;
   },
 }));
-import { powerMonitor } from "electron";
+import { powerMonitor, screen } from "electron";
 import { DesktopSession } from "../../src/main/desktop/session";
 
 class Worker extends EventEmitter {
@@ -37,7 +45,7 @@ class Worker extends EventEmitter {
   send(event: unknown) { this.emit("message", event); }
 }
 
-const grant: DesktopStart = { kind: "start", provider: "pi", control: true, images: false, fullAccess: false, initial: { kind: "observe" } };
+const grant: DesktopStart = { kind: "start", scope: "window", provider: "pi", control: true, images: false, fullAccess: false, initial: { kind: "observe" } };
 const sharing = { kind: "sharing", token: null, app: "Workshop", title: "Test" };
 const choose = { ...sharing, kind: "choose", token: randomUUID() };
 const result = { kind: "result", result: { ok: true, text: "{}" } };
@@ -73,6 +81,48 @@ async function supervised() {
 }
 
 describe("desktop utility process", () => {
+  it.each([true, false])("allows a native gesture to release held inputs and bounds shutdown (exit=%s)", async (exited) => {
+    const start = session.perform({ ...grant, scope: "desktop", fullAccess: true });
+    child.emit("spawn");
+    child.send({ ...sharing, kind: "ready" });
+    child.send(sharing);
+    child.send(result);
+    await start;
+    const drag = session.perform({ kind: "drag", start: { x: 2, y: 3 }, end: { x: 80, y: 60 }, observationId: randomUUID() });
+    native.stop();
+    expect(await drag).toEqual({ ok: false, code: "uncertain" });
+    expect(child.postMessage).toHaveBeenLastCalledWith({ kind: "stop" });
+    expect(child.kill).not.toHaveBeenCalled();
+    if (exited) child.emit("exit", 0);
+    vi.advanceTimersByTime(1800);
+    expect(child.kill).toHaveBeenCalledTimes(exited ? 0 : 1);
+    expect(await session.close()).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("uses native display coordinates with the primary first and stops on a layout change", async () => {
+    const pending = session.perform({ ...grant, scope: "desktop" });
+    child.emit("spawn");
+    expect(child.postMessage.mock.calls[0]?.[0]).toMatchObject({
+      displays: [{ x: 0, y: 0, width: 1600, height: 1200 }, { x: -300, y: 0, width: 600, height: 400 }],
+    });
+    child.send({ ...sharing, kind: "ready" });
+    child.send(sharing);
+    child.send(result);
+    expect(await pending).toEqual(result.result);
+    const click = session.perform({ kind: "click", point: { x: 77, y: 19 }, observationId: randomUUID() });
+    const token = randomUUID();
+    child.send({ ...sharing, kind: "confirm", token, label: "Click" });
+    native.accept(token);
+    child.send(sharing);
+    child.send(result);
+    expect(await click).toEqual(result.result);
+    screen.emit("display-removed");
+    expect(ended).toHaveBeenCalledOnce();
+    expect(screen.listenerCount("display-metrics-changed")).toBe(0);
+    expect(child.kill).toHaveBeenCalledOnce();
+  });
+
   it("fails closed without a stop shortcut or required OS access", async () => {
     native.register.mockReturnValueOnce(false);
     expect(await session.perform(grant)).toEqual({ ok: false, code: "shortcut" });

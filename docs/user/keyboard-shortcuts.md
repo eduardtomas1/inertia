@@ -141,7 +141,7 @@ In the suggestion lists, ↑ ↓ choose, Tab or Enter inserts and Esc dismisses.
 
 ## Computer use
 
-These shortcuts work while Inertia is sharing a window. The panel shows the approval shortcut when it is available.
+These shortcuts work while Inertia is sharing the desktop or a single window. The panel shows the approval shortcut when it is available.
 
 | Action | Windows | macOS |
 |---|---|---|

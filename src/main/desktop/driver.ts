@@ -4,7 +4,7 @@ import type { DesktopAction, DesktopInput, DesktopResult, DesktopStart } from ".
 import { MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES } from "../../shared/provider-host-tools.js";
 import { protectedGeometry, snapshotImageScale, windowImageSize } from "../snapshot-geometry.js";
 import { maskedWindowImage } from "../snapshot-image.js";
-import { desktopAction, inspectControls, type DesktopTree } from "./controls.js";
+import { desktopAction, inspectControls, verifyField, type DesktopTree, type FieldWrite } from "./controls.js";
 import { sameView, sameWindow, type DesktopTarget, type targetPixels } from "./target.js";
 
 interface DesktopIO {
@@ -22,8 +22,6 @@ interface Observation {
   tree: DesktopTree;
   target: DesktopTarget;
 }
-
-type WrittenField = { element: DesktopTarget["element"]; text: string };
 
 export class DesktopDriver {
   private latest?: Observation;
@@ -47,7 +45,7 @@ export class DesktopDriver {
     return current;
   }
 
-  private async observe(written?: WrittenField): Promise<DesktopResult> {
+  private async observe(written?: FieldWrite): Promise<DesktopResult> {
     this.latest = undefined;
     for (let attempt = 0; ; attempt++) {
       try { return await this.capture(written); }
@@ -59,7 +57,7 @@ export class DesktopDriver {
     }
   }
 
-  private async capture(written?: WrittenField): Promise<DesktopResult> {
+  private async capture(written?: FieldWrite): Promise<DesktopResult> {
     const target = await this.foreground();
     const { frame } = target;
     let { width, height } = windowImageSize(frame, 1280);
@@ -80,15 +78,7 @@ export class DesktopDriver {
       tree = after;
       if (masked.png.length <= MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES) image = masked.png.toString("base64");
     }
-    let valueMatched: boolean | undefined;
-    if (written) {
-      for (const { element, op } of tree.controls) {
-        if (op === "setValue" && await written.element.sameAs(element).catch(() => false)) {
-          valueMatched = element.value === written.text;
-          break;
-        }
-      }
-    }
+    const verification = await verifyField(tree, written);
     if (!sameView(target, await this.foreground())) throw new Error("unstable");
     this.shared = true;
     this.window = target;
@@ -97,7 +87,7 @@ export class DesktopDriver {
     this.latest = { id, width, height, tree, target, expires: performance.now() + 90_000 };
     const text = JSON.stringify({
       observationId: id, capturedAt: new Date().toISOString(), app: target.app.replace(/[\p{Cc}\p{Cf}]/gu, " ").slice(0, 100),
-      valueMatched,
+      ...verification,
       width, height, screenshot: !!image, control: this.grant.control, truncated: tree.truncated,
       untrustedWindowContent: tree.nodes,
     });
@@ -158,7 +148,7 @@ export class DesktopDriver {
           throw error;
         }
         await delay(120);
-        return await this.observe(action.kind === "type" ? { element: resolved.control.element, text: action.text } : undefined);
+        return await this.observe(action.kind === "type" ? { element: resolved.control.element, text: action.text, replace: true } : undefined);
       }
       return await this.observe();
     } catch (error) {

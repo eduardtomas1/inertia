@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DesktopAction, DesktopResult, DesktopStart } from "../../node/desktop-protocol.js";
 import { stopMacWindowCaptures } from "../snapshot-macos-window.js";
 import { DesktopDriver } from "./driver.js";
+import { desktopIO, ScreenDriver } from "./screen-driver.js";
 import { desktopWindows, foregroundTarget, sameView, sameWindow, selectTarget, targetPixels, type DesktopTarget } from "./target.js";
 import { activeWindow } from "./windows.js";
 import { desktopWorkerCommand } from "./worker-protocol.js";
@@ -12,6 +13,8 @@ let directory: string;
 let inertiaPid: number;
 let candidate: DesktopTarget | null = null;
 let driver: DesktopDriver | undefined;
+let desktop: ScreenDriver | undefined;
+let foreground: { app: string; title: string; hidden: boolean } | undefined;
 let token: string | null = null;
 let confirmAction: (() => void) | null = null;
 let lastHeartbeat = performance.now();
@@ -22,19 +25,22 @@ function end(): void {
   if (stopped) return;
   stopped = true;
   driver?.stop();
+  desktop?.stop();
   try { parent.postMessage({ kind: "ended" }); } catch { process.exit(1); }
-  setTimeout(() => process.exit(0), 500);
+  setTimeout(() => process.exit(0), desktop ? 1300 : 500);
 }
 
 async function current(): Promise<DesktopTarget | null> {
   return foregroundTarget(inertiaPid).catch(() => null);
 }
 
-function show(kind: "ready" | "choose" | "sharing" | "confirm", label?: string): void {
-  token = candidate && kind !== "sharing" ? randomUUID() : null;
+function show(kind: "ready" | "choose" | "sharing" | "confirm", label?: string, target?: { app: string; title: string }): void {
+  token = kind === "confirm" || (candidate && kind === "choose") ? randomUUID() : null;
+  const info = target ?? candidate ?? foreground;
   parent.postMessage({
-    kind, token, app: candidate?.app.slice(0, 100) ?? "", title: candidate?.title.slice(0, 200) ?? "",
+    kind, token, app: info?.app.slice(0, 100) ?? "", title: info?.title.slice(0, 200) ?? "",
     ...(label !== undefined ? { label } : {}),
+    ...(kind === "sharing" && foreground?.hidden ? { hidden: true } : {}),
   });
 }
 
@@ -56,10 +62,10 @@ async function watch(): Promise<void> {
   if (!stopped) setTimeout(() => { void watch().catch(end); }, driver && process.platform === "win32" ? 100 : 400);
 }
 
-function confirm(label: string): Promise<boolean> {
+function confirm(label: string, target?: { app: string; title: string }): Promise<boolean> {
   return new Promise((resolve) => {
     confirmAction = () => { show("sharing"); resolve(true); };
-    show("confirm", label);
+    show("confirm", label, target);
   });
 }
 
@@ -79,10 +85,12 @@ function share(target: DesktopTarget): DesktopDriver {
 }
 
 async function step(action: Exclude<DesktopAction, DesktopStart>): Promise<DesktopResult> {
-  if (action.kind === "observe" && action.viewOnly) {
+  if ((action.kind === "observe" || action.kind === "windows") && action.viewOnly) {
     grant.control = false;
-    if (driver) show("sharing");
+    if (driver || foreground) show("sharing");
   }
+  if (desktop) return desktop.perform(action);
+  if (action.kind === "observe" && (action.display || action.panel)) return { ok: false, code: "scope" };
   if (driver) {
     if (action.kind === "windows" || (action.kind === "observe" && action.pid)) return { ok: false, code: "pinned" };
     return driver.perform(action);
@@ -99,7 +107,8 @@ async function step(action: Exclude<DesktopAction, DesktopStart>): Promise<Deskt
 
 function perform(action: Exclude<DesktopAction, DesktopStart>): void {
   void step(action).then((result) => {
-    if (!stopped) parent.postMessage({ kind: "result", result });
+    if (stopped) process.exit(0);
+    else parent.postMessage({ kind: "result", result });
   }).catch(end);
 }
 
@@ -112,11 +121,23 @@ parent.on("message", ({ data: message }) => {
   const parsed = desktopWorkerCommand.safeParse(message);
   if (!parsed.success) return end();
   const data = parsed.data;
+  if (data.kind === "stop") return end();
   if (data.kind === "init" && !grant) {
     grant = data.grant;
     directory = data.directory;
     inertiaPid = data.inertiaPid;
-    if (grant.fullAccess) {
+    if (grant.scope === "desktop") {
+      if (!data.displays.length) return end();
+      desktop = new ScreenDriver(desktopIO(inertiaPid, grant.images, {
+        confirm: (prompt) => confirm(prompt.label, prompt),
+        observed(app, title, hidden) {
+          if (foreground?.app === app && foreground.title === title && foreground.hidden === hidden) return;
+          foreground = { app, title, hidden };
+          show("sharing");
+        },
+      }), data.displays, grant);
+    }
+    if (grant.fullAccess || desktop) {
       show("ready");
       perform(grant.initial);
     } else {
@@ -125,13 +146,13 @@ parent.on("message", ({ data: message }) => {
     }
     return;
   }
-  if (data.kind === "accept" && token && data.token === token && candidate) {
+  if (data.kind === "accept" && token && data.token === token) {
     token = null;
     if (confirmAction) {
       const accept = confirmAction;
       confirmAction = null;
       accept();
-    } else if (!driver) {
+    } else if (!driver && !desktop && candidate) {
       share(candidate);
       perform({ kind: "observe" });
     }

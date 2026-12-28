@@ -12,7 +12,7 @@ function owner(): DesktopOwner {
 }
 
 const start = {
-  kind: "start", provider: "codex", control: true, images: false, fullAccess: false, initial: { kind: "observe" },
+  kind: "start", scope: "window", provider: "codex", control: true, images: false, fullAccess: false, initial: { kind: "observe" },
 } as const;
 const observe = { kind: "observe" } as const;
 const ok = { ok: true, text: "{}" } as const;
@@ -57,7 +57,9 @@ describe("desktop IPC", () => {
       { kind: "click", observationId, point: { x: 0, y: 1 }, ref: "e1" },
       { kind: "click", observationId }, { kind: "click", observationId, point: { x: 0, y: -1 } },
       { kind: "scroll", observationId, ref: "e0" }, { kind: "type", observationId, ref: "e2", text: "one\ntwo" },
-      { kind: "type", observationId, ref: "e2", text: "x".repeat(1001) }, { kind: "keypress", observationId, key: "Meta+R" },
+      { kind: "type", observationId, ref: "e2", text: "x".repeat(1001) }, { kind: "keypress", observationId, key: "Ctrl+Shift+Y" },
+      { kind: "drag", observationId, start: { x: 1, y: 1 } }, { kind: "move", observationId, point: { x: 0.1, y: 1 } },
+      { kind: "scroll", observationId, point: { x: 0, y: 1 }, dy: 0 }, { ...start, initial: { ...observe, display: 1 } },
       { kind: "accept", token: randomUUID() },
     ]) {
       expect(parseRuntimeWorkerEvent({ ...request, action })).toBeNull();

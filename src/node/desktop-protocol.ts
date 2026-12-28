@@ -8,34 +8,57 @@ const ref = z.string().regex(/^e[1-9]\d{0,2}$/u).describe("A control in that obs
 const pixel = z.number().int().min(0).max(2047);
 const point = z.strictObject({ x: pixel, y: pixel });
 const pid = z.number().int().positive().max(0x7fffffff).optional();
-const selector = z.strictObject({ pid, title: z.string().min(1).max(200).optional() })
+const scope = z.enum(["desktop", "window"]);
+const access = { scope: scope.optional(), control: z.boolean().optional() };
+const selector = z.strictObject({
+  pid, title: z.string().min(1).max(200).optional(), display: z.number().int().min(1).max(32).optional(),
+  panel: z.enum(["left", "right"]).optional(),
+})
   .refine((value) => !value.title || value.pid !== undefined);
+const button = z.enum(["left", "right", "middle"]).optional();
+const modifiers = z.array(z.enum(["Ctrl", "Alt", "Shift", "Meta"])).max(4)
+  .refine((keys) => new Set(keys).size === keys.length).optional();
+const ticks = z.number().int().min(-100).max(100).optional();
+const key = z.string().max(48)
+  .regex(/^(?:(?:Ctrl|Alt|Shift|Meta)\+){0,4}(?:[!-~]|Enter|Tab|Space|Escape|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Arrow(?:Up|Down|Left|Right)|F(?:[1-9]|1[0-2])|Meta)$/u)
+  .refine((value) => {
+    const parts = value.split("+");
+    const key = parts.pop()?.toLowerCase();
+    return new Set(parts).size === parts.length && !(parts.includes("Ctrl") && parts.includes("Shift") && (key === "u" || key === "y"));
+  });
 
 export const desktopInputs = {
-  windows: z.strictObject({ pid }),
-  observe: selector.safeExtend({ control: z.boolean().optional() }),
-  click: z.strictObject({ observationId, ref: ref.optional(), point: point.optional() })
-    .refine(({ ref, point }) => (ref === undefined) !== (point === undefined)),
-  type: z.strictObject({ observationId, ref, text: z.string().min(1).max(1000).refine((value) => !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) }),
-  keypress: z.strictObject({ observationId, key: z.enum(["Enter", "Space", "Tab", "Shift+Tab"]) }),
-  scroll: z.strictObject({ observationId, ref }),
+  windows: z.strictObject({ pid, ...access }),
+  observe: selector.safeExtend(access),
+  click: z.strictObject({ observationId, ref: ref.optional(), point: point.optional(), button, count: z.number().int().min(1).max(3).optional(), modifiers })
+    .refine(({ ref, point, button, count, modifiers }) => ref ? !point && !button && !count && !modifiers : !!point),
+  move: z.strictObject({ observationId, point }),
+  drag: z.strictObject({ observationId, start: point, end: point, button, modifiers }),
+  type: z.strictObject({ observationId, ref: ref.optional(), text: z.string().min(1).max(1000).refine((value) => !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) }),
+  keypress: z.strictObject({ observationId, key }),
+  scroll: z.strictObject({ observationId, ref: ref.optional(), point: point.optional(), dx: ticks, dy: ticks })
+    .refine(({ ref, point, dx, dy }) => ref ? !point && dx === undefined && dy === undefined : !!point && !!(dx || dy)),
   stop: z.strictObject({}),
 };
 
-const windows = desktopInputs.windows.extend({ kind: z.literal("windows") });
-const observe = selector.safeExtend({ kind: z.literal("observe"), viewOnly: z.literal(true).optional() });
+const viewOnly = z.literal(true).optional();
+const windows = z.strictObject({ kind: z.literal("windows"), pid, viewOnly });
+const observe = selector.safeExtend({ kind: z.literal("observe"), viewOnly });
 
 export const desktopStart = z.strictObject({
   kind: z.literal("start"), control: z.boolean(), images: z.boolean(), provider: z.enum(PROVIDER_IDS),
-  fullAccess: z.boolean(), initial: z.discriminatedUnion("kind", [windows, observe]),
-}).refine(({ fullAccess, initial }) => fullAccess || (initial.kind === "observe" && initial.pid === undefined));
+  scope, fullAccess: z.boolean(), initial: z.discriminatedUnion("kind", [windows, observe]),
+}).refine(({ scope, fullAccess, initial }) => scope === "desktop" || ((initial.kind === "windows" || (!initial.display && !initial.panel))
+  && (fullAccess || (initial.kind === "observe" && initial.pid === undefined))));
 
 export const desktopStep = z.discriminatedUnion("kind", [
   windows, observe,
   desktopInputs.click.safeExtend({ kind: z.literal("click") }),
+  desktopInputs.move.extend({ kind: z.literal("move") }),
+  desktopInputs.drag.extend({ kind: z.literal("drag") }),
   desktopInputs.type.extend({ kind: z.literal("type") }),
   desktopInputs.keypress.extend({ kind: z.literal("keypress") }),
-  desktopInputs.scroll.extend({ kind: z.literal("scroll") }),
+  desktopInputs.scroll.safeExtend({ kind: z.literal("scroll") }),
 ]);
 
 const action = z.discriminatedUnion("kind", [desktopStart, ...desktopStep.options]);
@@ -49,15 +72,17 @@ export const desktopEventSchema = z.discriminatedUnion("type", [
 
 export const desktopErrors = {
   denied: "The user declined computer use. Do not ask again this turn.",
-  stopped: "Window sharing ended. Do not repeat the action or ask again this turn.",
+  stopped: "Computer use ended. Do not repeat the action or ask again this turn.",
   unavailable: "Computer use is unavailable. Check desktop accessibility permissions and screen recording access.",
   shortcut: "Ctrl+Shift+U is unavailable. Free this Stop shortcut and start another turn.",
   busy: "Another computer use request is active. Wait for it to finish.",
   window: "No single window could be selected. Check the pid and exact title with inertia_desktop_windows. If activation is blocked or the grant is view-only, ask the user to bring it to the front.",
   pinned: "This turn is already sharing one window. Use inertia_desktop_observe without a selector to refresh it.",
-  expired: "Window sharing expired. Do not repeat the action.",
+  scope: "The sharing scope is fixed for this turn. Desktop gestures require desktop scope.",
+  display: "That display is unavailable. Use inertia_desktop_windows to list displays.",
+  expired: "Computer use expired. Do not repeat the action.",
   changed: "The active window changed. Sharing stopped without switching to another window.",
-  stale: "The observation is stale. Use inertia_desktop_observe to check the window before acting.",
+  stale: "The observation is stale. Use inertia_desktop_observe to check the screen before acting.",
   unverified: "The app received the action but the window is still changing. Use inertia_desktop_observe to verify. Do not repeat the action.",
   target: "No single supported control matches. Observe again and use an available reference.",
   protected: "This control or window is protected. Leave this step to the user.",
@@ -85,8 +110,12 @@ export type DesktopResult = z.infer<typeof desktopResultSchema>;
 export type DesktopEvent = z.infer<typeof desktopEventSchema>;
 export type DesktopReply = z.infer<typeof desktopReplySchema>;
 
+export function desktopProviderName(provider: DesktopStart["provider"]): string {
+  return provider === "opencode" ? "OpenCode" : provider[0]!.toUpperCase() + provider.slice(1);
+}
+
 export function desktopSessionEnded(result: DesktopResult): boolean {
-  return !result.ok && !["window", "pinned", "stale", "unverified", "target", "protected", "busy"].includes(result.code);
+  return !result.ok && !["scope", "display", "window", "pinned", "stale", "unverified", "target", "protected", "busy"].includes(result.code);
 }
 
 export interface DesktopBridge {

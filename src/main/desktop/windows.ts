@@ -5,8 +5,11 @@ const { DataType: D, load, open } = ffi;
 const user = "inertia-desktop-user";
 const gdi = "inertia-desktop-gdi";
 const shell = "inertia-desktop-scaling";
+const kernel = "inertia-desktop-processes";
+const dwm = "inertia-desktop-compositor";
 let userReady = false;
 let graphicsReady = false;
+let listReady = false;
 
 function call<T extends DataType>(library: string, funcName: string, retType: T, paramsType: DataType[], paramsValue: unknown[]) {
   return load({ library, funcName, retType, paramsType, paramsValue } as never) as T extends DataType.BigInt ? bigint : number;
@@ -29,12 +32,75 @@ function foregroundHandle(): bigint {
   return call(user, "GetForegroundWindow", D.BigInt, [], []);
 }
 
+function processName(pid: number): string {
+  const handle = call(kernel, "OpenProcess", D.BigInt, [D.U32, D.I32, D.U32], [0x1000, 0, pid]);
+  if (!handle) return "";
+  try {
+    const bytes = Buffer.alloc(4096);
+    const length = Buffer.alloc(4);
+    length.writeUInt32LE(bytes.length / 2);
+    if (!call(kernel, "QueryFullProcessImageNameW", D.I32, [D.BigInt, D.U32, D.U8Array, D.U8Array], [handle, 0, bytes, length])) return "";
+    const path = bytes.toString("utf16le", 0, length.readUInt32LE() * 2);
+    return path.slice(path.lastIndexOf("\\") + 1).replace(/\.exe$/iu, "");
+  } finally { call(kernel, "CloseHandle", D.I32, [D.BigInt], [handle]); }
+}
+
+export function listWindows() {
+  const foreground = foregroundHandle();
+  if (!listReady) {
+    open({ library: kernel, path: "kernel32.dll" });
+    open({ library: dwm, path: "dwmapi.dll" });
+    listReady = true;
+  }
+  const result = [];
+  const names = new Map<number, string>();
+  const visited = new Set<bigint>();
+  let handle = call(user, "GetTopWindow", D.BigInt, [D.BigInt], [0n]);
+  const rect = Buffer.alloc(16), owner = Buffer.alloc(4), cloaked = Buffer.alloc(4), title = Buffer.alloc(4096);
+  while (handle) {
+    const current = handle;
+    if (visited.has(current) || visited.size >= 4096) throw new Error("Unstable window order.");
+    visited.add(current);
+    handle = call(user, "GetWindow", D.BigInt, [D.BigInt, D.U32], [current, 2]);
+    if (!call(user, "IsWindowVisible", D.I32, [D.BigInt], [current])
+      || !call(user, "GetWindowThreadProcessId", D.U32, [D.BigInt, D.U8Array], [current, owner])
+      || !call(user, "GetWindowRect", D.I32, [D.BigInt, D.U8Array], [current, rect])) continue;
+    const x = rect.readInt32LE(0), y = rect.readInt32LE(4);
+    const width = rect.readInt32LE(8) - x, height = rect.readInt32LE(12) - y;
+    if (width <= 0 || height <= 0 || (!call(dwm, "DwmGetWindowAttribute", D.I32,
+      [D.BigInt, D.U32, D.U8Array, D.U32], [current, 14, cloaked, 4]) && cloaked.readUInt32LE())) continue;
+    const pid = owner.readUInt32LE();
+    if (!names.has(pid)) names.set(pid, processName(pid));
+    const length = call(user, "GetWindowTextW", D.I32, [D.BigInt, D.U8Array, D.I32], [current, title, title.length / 2]);
+    result.push({
+      pid, id: Number(BigInt.asUintN(32, current)), app: names.get(pid)!, title: title.toString("utf16le", 0, length * 2),
+      active: current === foreground, minimized: !!call(user, "IsIconic", D.I32, [D.BigInt], [current]),
+      bounds: { x, y, width, height },
+    });
+  }
+  return result;
+}
+
+export function nativeWindowId(handle: unknown): number | null {
+  if (typeof handle !== "string" && typeof handle !== "number" && typeof handle !== "bigint") return null;
+  try { return Number(BigInt.asUintN(32, BigInt(handle))) || null; } catch { return null; }
+}
+
+export function windowAt({ x, y }: { x: number; y: number }): number | null {
+  ensureUser();
+  const point = BigInt.asUintN(32, BigInt(x)) | (BigInt(y) << 32n);
+  const child = call(user, "WindowFromPoint", D.BigInt, [D.BigInt], [point]);
+  return child ? nativeWindowId(call(user, "GetAncestor", D.BigInt, [D.BigInt, D.U32], [child, 2])) : null;
+}
+
+export function inputHeld(): boolean {
+  ensureUser();
+  return [1, 2, 4, 16, 17, 18, 91, 92].some((key) => (call(user, "GetAsyncKeyState", D.I32, [D.I32], [key]) & 0x8000) !== 0);
+}
+
 export function activeWindow(pid: number, handle: unknown): number | null {
   const id = foregroundHandle();
-  if (typeof handle !== "string" && typeof handle !== "number" && typeof handle !== "bigint") return null;
-  let expected: bigint;
-  try { expected = BigInt(handle); } catch { return null; }
-  if (!id || BigInt.asUintN(32, id) !== BigInt.asUintN(32, expected) || call(user, "IsIconic", D.I32, [D.BigInt], [id])
+  if (!id || nativeWindowId(id) !== nativeWindowId(handle) || call(user, "IsIconic", D.I32, [D.BigInt], [id])
     || !call(user, "IsWindowVisible", D.I32, [D.BigInt], [id])) return null;
   const owner = Buffer.alloc(4);
   return call(user, "GetWindowThreadProcessId", D.U32, [D.BigInt, D.U8Array], [id, owner])

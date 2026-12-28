@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture } from "./support/app-fixture";
+import { desktopApp } from "./support/desktop-app";
 import { desktopAppServer } from "./support/desktop-provider";
 import { openSettingsCategory } from "./support/settings-navigation";
 import { approvalStatus, decideApproval, setStatusExpanded } from "./support/status-surface";
@@ -181,5 +182,80 @@ for (const mode of ["supervised", "Full Access", "local Stop", "focus loss"] as 
     test.setTimeout(90_000);
     test.skip(process.platform !== "win32", "Windows UI Automation and PrintWindow");
     await desktopWindowScenario(mode);
+  });
+}
+
+for (const mode of ["full", "supervised"] as const) {
+  test("whole desktop across Windows apps with " + mode + " access", async () => {
+    test.setTimeout(120_000);
+    test.skip(process.platform !== "win32", "Windows native desktop input");
+    const app = await createAppFixture({
+      name: "desktop-apps", initialState: "conversation", codexAppServerSource: desktopAppServer,
+      beforeLaunch: ({ testDirectory, workspaceDirectory }) => {
+        const store = new RuntimeStore(join(testDirectory, "data", "inertia.sqlite"), workspaceDirectory, { recoverInterruptedRuns: false });
+        try {
+          const { projects, conversations } = store.snapshot();
+          store.updateProject(projects[0]!.id, { name: "Workshop", preferences: { ...projects[0]!.preferences!, desktopAccess: true } });
+          store.updateConversation(conversations[0]!.id, { title: "Review the workshop drawing", accessMode: mode });
+        } finally { store.close(); }
+      },
+    });
+    const fixtures: ElectronApplication[] = [];
+    try {
+      const { page } = app;
+      await app.resizeWindow(1352, 840);
+      const notes = await desktopApp(app.testDirectory, "Notes");
+      fixtures.push(notes.app);
+      const board = await desktopApp(app.testDirectory, "Drawing board");
+      fixtures.push(board.app);
+      await writeFile(join(app.workspaceDirectory, ".git", "desktop.json"), JSON.stringify({ board: board.target, notes: notes.target }));
+      const main = await app.electronApp.browserWindow(page);
+      await main.evaluate((window) => window.focus());
+      await expect.poll(() => main.evaluate((window) => window.isFocused())).toBe(true);
+      const composer = page.getByRole("region", { name: "Message composer" });
+      await composer.getByRole("textbox", { name: "Message", exact: true })
+        .fill("Draw a line on the workshop board, review it and add a note in Notes.");
+      const opened = app.electronApp.waitForEvent("window");
+      await composer.getByRole("button", { name: "Send message" }).click();
+      if (mode === "supervised") {
+        const approval = approvalStatus(page);
+        await expect(approval).toBeVisible();
+        await setStatusExpanded(approval, true);
+        await expect(approval).toContainText("Allow control of your desktop?");
+        await evidence(approval, "desktop-approval", [approval.getByText(app.workspaceDirectory, { exact: true })]);
+        await decideApproval(approval, "approve");
+      }
+      const panel = await opened;
+      const failure = () => page.getByText(/^(Stopped with|Unexpected desktop|Missing desktop|Missing drawing)/u)
+        .last().textContent({ timeout: 500 }).catch(() => "Closed");
+      if (mode === "supervised") {
+        await expect.poll(async () => panel.isClosed() ? failure() : panel.getByText("Allow once", { exact: false }).isVisible().catch(() => false),
+          { timeout: 30_000 }).toBe(true);
+        await expect(panel.locator("p")).toHaveText("Click “Project name”");
+        await evidence(panel, "desktop-confirm");
+        await panel.getByRole("link", { name: /Stop sharing/u }).click();
+        await expect(page.getByText("Stopped with desktop_stopped at focus", { exact: true })).toBeVisible();
+        await expect(board.page.locator("#name")).toHaveValue("Untitled");
+        await expect(notes.page.locator("#name")).toHaveValue("");
+      } else {
+        await expect.poll(async () => panel.isClosed() ? failure() : panel.getByText("Drawing board", { exact: true }).isVisible().catch(() => false),
+          { timeout: 30_000 }).toBe(true);
+        await expect(panel.locator("header")).toContainText("Full access");
+        await expect(approvalStatus(page)).toHaveCount(0);
+        await evidence(panel, "desktop-active");
+        const ready = page.getByText("Drew on the canvas, closed the dialog and updated Notes.", { exact: true });
+        await expect.poll(async () => (await ready.isVisible()) || (panel.isClosed() ? failure() : "Working"), { timeout: 65_000 }).toBe(true);
+        await expect(board.page.locator("#name")).toHaveValue("Summer workshop");
+        await expect(board.page.locator("#events")).toHaveText("Hovered · Drew line · Scrolled · Right-clicked · Opened dialog");
+        await expect(notes.page.locator("#name")).toHaveValue("Drawing reviewed");
+        expect(board.app.windows()).toHaveLength(1);
+        await evidence(board.page, "desktop-board");
+        await evidence(notes.page, "desktop-notes");
+      }
+      await expect.poll(() => panel.isClosed()).toBe(true);
+    } finally {
+      for (const fixture of fixtures.reverse()) await fixture.close();
+      await app.close();
+    }
   });
 }

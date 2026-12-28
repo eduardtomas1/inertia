@@ -628,21 +628,27 @@ Adding the pack changes the registry's definition digest.
 
 ### inertia.desktop
 
-`inertia.desktop` (revision 1) offers seven deferred tools for [computer use](user/computer-use.md)
+`inertia.desktop` (revision 1) offers nine deferred tools for [computer use](user/computer-use.md)
 on Windows and macOS. Projects opt in with `desktopAccess`. The bridge checks
 the current project and turn before each call. Turning the setting off revokes existing sessions.
 Codex registers the pack when an enabled thread starts.
 
 | Tool | Scope |
 |---|---|
-| `inertia_desktop_windows` | Full Access discovery before sharing. Pass a process ID for its window titles. |
-| `inertia_desktop_observe` | Share one window and return accessibility references, plus a masked image on vision routes. |
-| `inertia_desktop_click`, `inertia_desktop_type`, `inertia_desktop_keypress`, `inertia_desktop_scroll` | Require control and a single-use observation. Verify the result in a new observation. |
-| `inertia_desktop_stop` | Release the window. |
+| `inertia_desktop_windows` | List displays and apps. Pass a process ID to list its windows. |
+| `inertia_desktop_observe` | Inspect a display or bring an app forward by process ID and optional title. Return control references and a masked screenshot on vision routes. |
+| `inertia_desktop_click`, `inertia_desktop_move`, `inertia_desktop_drag`, `inertia_desktop_scroll` | Use image coordinates on one display. Click and scroll also accept control references. |
+| `inertia_desktop_type`, `inertia_desktop_keypress` | Type into the focused app, replace a referenced field, press a key or use a chord. |
+| `inertia_desktop_stop` | End the turn’s desktop session. |
 
-Full Access needs no extra approval. Other modes use an approval card and a
-local window picker. Plan mode can only inspect. If an action might have been
-delivered, the agent must verify the result before continuing.
+Use `control: true` on the first discovery or observation call for input.
+Full Access grants control by default without extra prompts. Plan mode can
+only inspect. Other modes use an approval card and local confirmation for
+sensitive actions. Desktop scope spans apps and displays. Passing
+`scope: "window"` on the first call pins one window and limits input to
+accessibility actions. A session cannot widen its scope or gain control.
+Each input consumes one observation and returns a fresh one. If delivery is
+uncertain, verify the result before continuing and never replay the input automatically.
 
 ### inertia.cad
 

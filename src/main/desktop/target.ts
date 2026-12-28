@@ -4,7 +4,7 @@ import { redactCredentialText } from "../../node/credential-redaction.js";
 import type { SnapshotRect } from "../../shared/snapshots.js";
 import { listMacWindows, macWindowPixels, matchMacWindow } from "../snapshot-macos-window.js";
 import { windowImage } from "../snapshot-image.js";
-import { captureWindowPixels, windowsFrame } from "./windows.js";
+import { captureWindowPixels, listWindows, windowsFrame } from "./windows.js";
 
 export interface DesktopTarget {
   element: Element;
@@ -15,16 +15,17 @@ export interface DesktopTarget {
   title: string;
 }
 
-const excluded = /^(?:inertia|1password|bitwarden|dashlane|keepass(?:xc)?|lastpass|passwords|keychain access|enpass|proton ?pass|nordpass|keeper|system (?:preferences|settings)|securityagent|authorizationhost|loginwindow|logonui|consent|credentialuibroker|securityhealthsystray|taskmgr|systemsettings|sechealthui|applicationframehost|mmc|regedit|windows security|terminal|windowsterminal|iterm2?|(?:windows )?powershell|command prompt|pwsh|cmd|conhost|openconsole|wezterm|alacritty|kitty|ghostty|warp|mintty)(?:[.\s-]|$)/iu;
+const excluded = /^(?:inertia|1password|bitwarden|dashlane|keepass(?:xc)?|lastpass|passwords|keychain access|enpass|proton ?pass|nordpass|keeper|securityagent|authorizationhost|loginwindow|logonui|consent|credentialuibroker|securityhealthsystray|sechealthui|windows security)(?:[.\s-]|$)/iu;
+const unrestricted = /^(?:system (?:preferences|settings)|taskmgr|systemsettings|applicationframehost|mmc|regedit|terminal|windowsterminal|iterm2?|(?:windows )?powershell|command prompt|pwsh|cmd|conhost|openconsole|wezterm|alacritty|kitty|ghostty|warp|mintty)(?:[.\s-]|$)/iu;
 
-function displayName(value: string) {
+export function displayName(value: string) {
   return value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim();
 }
 
-export function permittedApp(app: string, title: string): boolean {
+export function permittedApp(app: string, title: string, desktop = false): boolean {
   return app.length <= 512 && title.length <= 2000 && redactCredentialText(app) === app && redactCredentialText(title) === title
     && !!displayName(app) && !excluded.test(displayName(app))
-    && !/^(?:administrator: )?(?:windows powershell|command prompt)(?:\s|$)/iu.test(displayName(title))
+    && (desktop || (!unrestricted.test(displayName(app)) && !/^(?:administrator: )?(?:windows powershell|command prompt)(?:\s|$)/iu.test(displayName(title))))
     && !/password manager|windows security|user account control|keychain access|1password|bitwarden|keepass(?:xc)?/iu.test(title);
 }
 
@@ -50,7 +51,11 @@ export async function desktopWindows(inertiaPid: number, pid?: number): Promise<
       untrustedWindows: windows.slice(0, 32).map(({ name, active }) => ({ title: displayName(name ?? "").slice(0, 200), active })),
     });
   }
-  const apps = (await xa11y.App.list()).filter((app) => app.pid && app.pid !== inertiaPid && permittedApp(app.name, ""));
+  const source = process.platform === "win32"
+    ? listWindows().map(({ app: name, pid, active: isForeground }) => ({ name, pid, isForeground }))
+    : await xa11y.App.list();
+  const apps = source.filter((app, index) => app.pid && app.pid !== inertiaPid && permittedApp(app.name, "")
+    && index === source.findIndex((other) => other.pid === app.pid));
   return JSON.stringify({
     truncated: apps.length > 60,
     untrustedApps: apps.slice(0, 60).map((app) => ({ app: displayName(app.name).slice(0, 100), pid: app.pid, active: app.isForeground })),

@@ -7,7 +7,7 @@ if (process.argv[2] === "--help") {
   process.exit(0);
 }
 const threadId = "desktop-fixture";
-let sequence = 0, call = 0, turnId, step, firstId, selected, refreshes;
+let sequence = 0, call = 0, turnId, step, firstId, selected, refreshes, desktop;
 const notify = (method, params) => send({ method, params: { threadId, turnId, ...params } });
 const invoke = (next, tool, args) => {
   step = next;
@@ -40,11 +40,15 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     const turn = { id: turnId, status: "inProgress", items: [], error: null };
     reply({ turn });
     notify("turn/started", { turn });
+    if (fs.existsSync(".git/desktop.json")) {
+      desktop = JSON.parse(fs.readFileSync(".git/desktop.json", "utf8"));
+      return invoke("apps", "windows", { control: true });
+    }
     if (fs.existsSync(".git/selected-window.json")) {
       selected = JSON.parse(fs.readFileSync(".git/selected-window.json", "utf8"));
-      return invoke("discovered", "windows", { pid: selected.pid });
+      return invoke("discovered", "windows", { pid: selected.pid, scope: "window" });
     }
-    return invoke("initial", "observe", { control: true });
+    return invoke("initial", "observe", { control: true, scope: "window" });
   }
   if (id !== undefined && method) return reply({});
   if (!result || id !== "desktop-call-" + call) return;
@@ -59,7 +63,42 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     }[step];
     if (payload.error?.code === "desktop_stale" && retry && ++refreshes <= 4) return invoke(retry, "observe", {});
     if (payload.error?.code === "desktop_denied") return done("I left the window unshared.");
-    return done("Stopped with " + (payload.error?.code ?? "unexpected error") + (selected ? " at " + step : ""));
+    return done("Stopped with " + (payload.error?.code ?? "unexpected error") + (selected || desktop ? " at " + step : ""));
+  }
+  if (desktop) {
+    const { board, notes } = desktop;
+    if (step === "apps") {
+      if (!payload.displays?.[0]?.primary || [board, notes].some(({ pid }) => !payload.untrustedApps?.some((app) => app.pid === pid))) {
+        return done("Missing desktop apps");
+      }
+      return invoke("board", "observe", board);
+    }
+    if (step === "finished" && payload.stopped) return done("Drew on the canvas, closed the dialog and updated Notes.");
+    const target = step.startsWith("note") ? notes : board;
+    if (payload.pid !== target.pid || payload.scope !== "desktop") return done("Unexpected desktop target at " + step);
+    const image = result.contentItems?.find((item) => item.imageUrl?.startsWith("data:image/png;base64,"));
+    if (!payload.screenshot || !image) return done("Missing desktop pixels at " + step);
+    const { observationId, width, height } = payload;
+    const at = (x, y) => ({ x: Math.floor(width * x), y: Math.floor(height * y) });
+    const act = (next, tool, args) => invoke(next, tool, { observationId, ...args });
+    if (step === "board") return act("hover", "move", { point: at(.24, .52) });
+    if (step === "hover") return act("focus", "click", { point: at(.24, .245) });
+    if (step === "focus") return act("select", "keypress", { key: "Ctrl+a" });
+    if (step === "select") return act("title", "type", { text: "Summer workshop" });
+    if (step === "title" && payload.fieldChanged !== true) return done("Missing desktop typing verification");
+    if (step === "title") return act("line", "drag", { start: at(.22, .62), end: at(.58, .48) });
+    if (step === "line") return act("wheel", "scroll", { point: at(.36, .55), dy: 2 });
+    if (step === "wheel") return act("menu", "click", { point: at(.32, .62), button: "right" });
+    if (step === "menu") return act("dialog", "click", { point: at(.52, .55), count: 2 });
+    if (step === "dialog") {
+      if (payload.untrustedTitle !== "Review drawing") return done("Missing drawing dialog");
+      return act("back", "keypress", { key: "Escape" });
+    }
+    if (step === "back" && payload.untrustedTitle === board.title) return invoke("notes", "observe", notes);
+    if (step === "notes") return act("noteFocus", "click", { point: at(.24, .245) });
+    if (step === "noteFocus") return act("noteText", "type", { text: "Drawing reviewed" });
+    if (step === "noteText") return invoke("finished", "stop", {});
+    return done("Unexpected desktop step " + step);
   }
   if (step === "discovered") {
     const workshop = payload.untrustedWindows?.find((window) => window.title === selected.title);

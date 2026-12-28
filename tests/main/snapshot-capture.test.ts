@@ -7,7 +7,6 @@ const native = vi.hoisted(() => {
   return { x11: vi.fn(), foreground: vi.fn(), screenshot: vi.fn(), errors: {
     AccessibilityNotEnabledError: class extends XA11yError {}, PermissionDeniedError: class extends XA11yError {},
     SelectorNotMatchedError: class extends XA11yError {}, PlatformError: class extends XA11yError {},
-    InvalidActionDataError: class extends XA11yError {},
   } };
 });
 vi.mock("@crowecawcaw/xa11y", () => ({ default: { App: { foreground: native.foreground, byPid: native.foreground }, screenshot: native.screenshot, ...native.errors } }));
@@ -16,7 +15,7 @@ vi.mock("../../src/main/snapshot-x11-foreground", async (importOriginal) => ({
 }));
 import { captureForegroundSnapshot, SnapshotCaptureFailure, snapshotFailureCategory } from "../../src/main/snapshot-capture-worker";
 import { SnapshotGeometryError } from "../../src/main/snapshot-accessibility";
-import type { SnapshotCapturePhase, SnapshotFailureCategory } from "../../src/shared/snapshots";
+import type { SnapshotCapturePhase, SnapshotFailureCategory, SnapshotRect } from "../../src/shared/snapshots";
 const { AccessibilityNotEnabledError, PermissionDeniedError, SelectorNotMatchedError, PlatformError } = native.errors;
 
 function field(bounds = { x: 60, y: 60, width: 20, height: 20 }): SnapshotElement {
@@ -31,17 +30,14 @@ function foreground(name = "Review window", fields: SnapshotElement[] = [field()
   return { pid: 123, name: "Fixture", asElement: () => window, children: async () => [window] };
 }
 const nativeBounds = { x: 50, y: 50, width: 100, height: 100 };
-function wholePixelScreenshot(width: number, height: number) {
-  return async (options: { region?: Record<string, number> }) => {
-    if (options.region && !Object.values(options.region).every(Number.isSafeInteger)) throw new native.errors.InvalidActionDataError("region must be whole numbers");
-    return { width, height, pixels: Buffer.alloc(width * height * 4, 255) };
-  };
+function screenshot(width: number, height: number, effectiveRegion: SnapshotRect | null = nativeBounds) {
+  return { width, height, effectiveRegion, pixels: Buffer.alloc(width * height * 4, 255) };
 }
 beforeEach(() => {
   vi.resetAllMocks();
   native.x11.mockReturnValue({ id: 100, pid: 123, name: "Review window", bounds: nativeBounds, frameBounds: nativeBounds });
   native.foreground.mockResolvedValue(foreground());
-  native.screenshot.mockImplementation(wholePixelScreenshot(100, 100));
+  native.screenshot.mockResolvedValue(screenshot(100, 100));
 });
 describe("foreground snapshot pixels and context", () => {
   it("masks editable pixels and accessibility text before returning the PNG", async () => {
@@ -52,6 +48,30 @@ describe("foreground snapshot pixels and context", () => {
     ctx.drawImage(await loadImage(result.png), 0, 0);
     expect([...ctx.getImageData(15, 15, 1, 1).data]).toEqual([36, 36, 36, 255]);
     expect([...ctx.getImageData(80, 80, 1, 1).data]).toEqual([255, 255, 255, 255]);
+  });
+  it("uses the pixel-aligned capture for both protected pixels and accessibility coordinates", async () => {
+    native.foreground.mockResolvedValue(foreground("Review window", [field({ x: 60.5, y: 60.5, width: 20, height: 20 })]));
+    native.screenshot.mockResolvedValue(screenshot(124, 124, { x: 50.4, y: 50.4, width: 99.2, height: 99.2 }));
+    const result = await captureForegroundSnapshot();
+    const node = result.source.accessibility.nodes[1]!;
+    expect(node.redacted).toBe(true);
+    expect(node.bounds?.x).toBeCloseTo(12.625);
+    expect(node.bounds?.y).toBeCloseTo(12.625);
+    expect(node.bounds?.width).toBeCloseTo(25);
+    const ctx = createCanvas(124, 124).getContext("2d");
+    ctx.drawImage(await loadImage(result.png), 0, 0);
+    expect([...ctx.getImageData(10, 10, 1, 1).data]).toEqual([36, 36, 36, 255]);
+    expect([...ctx.getImageData(9, 10, 1, 1).data]).toEqual([255, 255, 255, 255]);
+  });
+  it.each([null, { ...nativeBounds, x: NaN }, { ...nativeBounds, x: 49 }, { ...nativeBounds, width: 0 }])(
+    "discards a missing, invalid or out-of-window capture region %o", async (region) => {
+      native.screenshot.mockResolvedValue(screenshot(100, 100, region));
+      await expect(captureForegroundSnapshot()).rejects.toMatchObject({ category: "invalid-geometry", phase: "screenshot" });
+    },
+  );
+  it("discards pixels with an aspect ratio inconsistent with the captured region", async () => {
+    native.screenshot.mockResolvedValue(screenshot(200, 100));
+    await expect(captureForegroundSnapshot()).rejects.toMatchObject({ category: "native-failure", phase: "screenshot" });
   });
   it("refuses capture when the foreground identity changes during traversal", async () => {
     native.foreground.mockResolvedValueOnce(foreground()).mockResolvedValue(foreground("Other window"));
@@ -276,7 +296,7 @@ describe.runIf(process.platform === "linux")("X11 foreground identity", () => {
     const app = foreground();
     native.x11.mockReturnValue({ id: 100, pid: 123, name: "Review window", bounds: oddBounds, frameBounds: oddBounds });
     native.foreground.mockResolvedValue({ ...app, children: async () => [{ ...app.asElement(), bounds: { x: 50.5, y: 50.5, width: 100.5, height: 100.5 } }] });
-    native.screenshot.mockImplementation(wholePixelScreenshot(200, 200));
+    native.screenshot.mockResolvedValue(screenshot(200, 200, { ...nativeBounds, x: 51, y: 51 }));
     const result = await captureForegroundSnapshot();
     expect(native.screenshot).toHaveBeenCalledExactlyOnceWith({ region: { x: 51, y: 51, width: 100, height: 100 } });
     expect(result.source.accessibility.nodes[1]).toMatchObject({ redacted: true, bounds: { x: 18, y: 18, width: 40, height: 40 } });

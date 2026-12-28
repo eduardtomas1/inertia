@@ -9,7 +9,7 @@ import { maskedWindowImage } from "../snapshot-image.js";
 import { inspectControls, verifyField, type DesktopTree, type FieldWrite } from "./controls.js";
 import { checkSurfaces, pointerTargets, screenAction, type ScreenPrompt, type ScreenView } from "./screen-input.js";
 import {
-  accessibleTarget, activateWindow, displayOf, protectedAreas, sameSurface, screenWindows, surfaceAt, windowList, type ScreenWindow,
+  accessibleTarget, activateWindow, displayLayout, displayOf, sameSurface, screenWindows, surfaceAt, windowList, type ScreenWindow,
 } from "./screen-windows.js";
 import { displayName } from "./target.js";
 import { activeWindow, inputHeld, windowAt } from "./windows.js";
@@ -61,11 +61,6 @@ function treeChanged(a: DesktopTree | undefined, b: DesktopTree | undefined) {
     || protectedGeometry(a.protectedBounds) !== protectedGeometry(b.protectedBounds) || a.protectedFocus !== b.protectedFocus));
 }
 
-function surfaceChanged(view: ScreenView, windows: ScreenWindow[]) {
-  return !sameSurface(view.windows.find((w) => w.active), windows.find((w) => w.active))
-    || protectedGeometry(protectedAreas(view.windows, view.frame)) !== protectedGeometry(protectedAreas(windows, view.frame));
-}
-
 export class ScreenDriver {
   private latest?: Observation;
   private running = false;
@@ -99,6 +94,14 @@ export class ScreenDriver {
     const frame = this.displays[selected - 1];
     if (!frame) return { ok: false, code: "display" };
     const view: ScreenView = { frame, windows, ...windowImageSize(frame, maxEdge) };
+    const layout = displayLayout(windows, frame);
+    const verifyWindows = async () => {
+      const current = await this.io.windows();
+      const { visible } = displayLayout(current, frame);
+      if (!sameSurface(active, current.find((w) => w.active)) || visible.length !== layout.visible.length
+        || visible.some((window, index) => !sameSurface(window, layout.visible[index]))) throw new Error("unstable");
+      return current;
+    };
     view.tree = await this.tree(view);
     let image: string | undefined;
     if (this.grant.images) {
@@ -110,21 +113,19 @@ export class ScreenDriver {
         || region.width !== frame.width || region.height !== frame.height || shot.width * shot.height > 64_000_000) {
         throw new Error("incomplete");
       }
-      const after = await this.io.windows();
-      if (surfaceChanged(view, after)) throw new Error("unstable");
+      const after = await verifyWindows();
       const size = windowImageSize(shot, maxEdge);
       view.width = size.width;
       view.height = size.height;
       const tree = await this.tree({ ...view, windows: after });
       if (treeChanged(view.tree, tree)) throw new Error("unstable");
       view.tree = tree;
-      const masks = [...protectedAreas(after, frame), ...tree?.masks ?? []];
+      const masks = [...layout.masks, ...tree?.masks ?? []];
       const { png } = maskedWindowImage(shot, frame, scale, masks, maxEdge);
       if (png.length <= MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES) image = png.toString("base64");
     }
     const verification = await verifyField(view.tree, written);
-    const final = await this.io.windows();
-    if (surfaceChanged(view, final)) throw new Error("unstable");
+    const final = await verifyWindows();
     this.live();
     const id = randomUUID();
     this.latest = { ...view, windows: final, id, expires: performance.now() + 90_000, display: selected };
@@ -223,7 +224,13 @@ export class ScreenDriver {
       this.live();
       if (this.io.ready && !this.io.ready(previous, action)) return { ok: false, code: "stale" };
       sent = true;
-      await resolved.run();
+      try { await resolved.run(); }
+      catch (error) {
+        if (error instanceof Error && "delivery" in error && error.delivery === "not_delivered") {
+          return { ok: false, code: error.name === "ElementStaleError" ? "stale" : "target" };
+        }
+        throw error;
+      }
       this.live();
       await delay(160);
       this.live();
@@ -234,7 +241,6 @@ export class ScreenDriver {
       if (error instanceof Error && (error.message === "unstable" || error.name === "ElementStaleError")) {
         return { ok: false, code: sent ? "unverified" : "stale" };
       }
-      if (sent && error instanceof Error && "delivery" in error && error.delivery === "not_delivered") return { ok: false, code: "target" };
       const code = error instanceof Error ? error.message : "";
       if (!sent && (code === "target" || code === "stale" || code === "protected" || code === "window")) return { ok: false, code };
       this.stop();

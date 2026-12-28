@@ -87,15 +87,18 @@ export function surfaceAt(windows: ScreenWindow[], point: { x: number; y: number
   return windows.find((w) => !w.minimized && contains(w.bounds, point));
 }
 
-export function protectedAreas(windows: ScreenWindow[], frame: SnapshotRect): SnapshotRect[] {
+export function displayLayout(windows: ScreenWindow[], frame: SnapshotRect) {
   let uncovered = [frame];
   const masks: SnapshotRect[] = [];
-  for (const { bounds, minimized, blocked } of windows) {
+  const visible: ScreenWindow[] = [];
+  for (const window of windows) {
+    const { bounds, minimized, blocked } = window;
     if (minimized) continue;
     const remaining = [];
     for (const rect of uncovered) {
       const covered = intersection(rect, bounds);
       if (!covered) { remaining.push(rect); continue; }
+      if (visible.at(-1) !== window) visible.push(window);
       if (blocked) masks.push(covered);
       const { x, y, width, height } = covered;
       if (y > rect.y) remaining.push({ ...rect, height: y - rect.y });
@@ -108,7 +111,7 @@ export function protectedAreas(windows: ScreenWindow[], frame: SnapshotRect): Sn
     if (remaining.length + masks.length > 512) throw new Error("Unstable layout.");
     uncovered = remaining;
   }
-  return masks;
+  return { masks, visible };
 }
 
 function matches(window: ScreenWindow, element: Element): boolean {

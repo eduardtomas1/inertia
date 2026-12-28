@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopInput, DesktopResult, DesktopStart } from "../../src/node/desktop-protocol";
 import type { DesktopTree } from "../../src/main/desktop/controls";
 import { ScreenDriver } from "../../src/main/desktop/screen-driver";
-import { displayOf, protectedAreas, windowList, type ScreenWindow } from "../../src/main/desktop/screen-windows";
+import { displayLayout, displayOf, windowList, type ScreenWindow } from "../../src/main/desktop/screen-windows";
 
 const frame = { x: 0, y: 0, width: 640, height: 480 };
 const left = { x: -320, y: -100, width: 320, height: 200 };
@@ -212,6 +212,31 @@ describe("whole desktop", () => {
     expect(io.confirm).not.toHaveBeenCalled();
   });
 
+  it("resamples when a popup arrives during capture and ignores fully covered windows", async () => {
+    const { io, observe } = fixture({ images: true });
+    const popup = { ...panel, blocked: false };
+    io.windows.mockResolvedValueOnce([window]).mockResolvedValue([popup, window]);
+    const pending = observe();
+    await vi.advanceTimersByTimeAsync(200);
+    expect((await pending).ok).toBe(true);
+    expect(io.pixels).toHaveBeenCalledTimes(2);
+    io.windows.mockResolvedValueOnce([popup, window, panel]);
+    expect((await observe()).ok).toBe(true);
+    expect(io.pixels).toHaveBeenCalledTimes(3);
+  });
+
+  it("distinguishes rejected input from a failed read after input was delivered", async () => {
+    const { device, observe, act, io } = fixture();
+    const failure = Object.assign(new Error("not delivered"), { delivery: "not_delivered" });
+    const press = async () => act({ kind: "keypress", key: "Tab", observationId: data(await observe()).observationId });
+    device.press.mockRejectedValueOnce(failure);
+    expect(await press()).toEqual({ ok: false, code: "target" });
+    device.press.mockImplementationOnce(() => { io.windows.mockRejectedValueOnce(failure); });
+    expect(await press()).toEqual({ ok: false, code: "uncertain" });
+    expect(await observe()).toEqual({ ok: false, code: "stopped" });
+    expect(device.press).toHaveBeenCalledTimes(2);
+  });
+
   it("closes on uncertain delivery and cannot replay a stale or expired action", async () => {
     const { device, observe, act } = fixture();
     const old = data(await observe());
@@ -227,7 +252,7 @@ describe("whole desktop", () => {
   it("orders displays and masks only the exposed portion behind a foreground app", () => {
     const box = { ...window, bounds: { x: 70, y: 60, width: 500, height: 360 } };
     expect(displayOf([frame, left], { ...left, x: -200 })).toBe(2);
-    expect(protectedAreas([box, { ...panel, bounds: frame }], frame)).toHaveLength(4);
+    expect(displayLayout([box, { ...panel, bounds: frame }], frame).masks).toHaveLength(4);
     const list = JSON.parse(windowList([panel, window, { ...box, active: false }], [frame, left]));
     expect(list.displays).toHaveLength(2);
     expect(list.untrustedApps).toEqual([{ pid: window.pid, app: "Paint", active: true }]);

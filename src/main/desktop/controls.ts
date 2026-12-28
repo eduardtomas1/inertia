@@ -3,7 +3,7 @@ import { redactCredentialText } from "../../node/credential-redaction.js";
 import type { DesktopInput } from "../../node/desktop-protocol.js";
 import { PREVIEW_AGENT_NAME_WORD_SOURCE, PREVIEW_AGENT_SENSITIVE_NAME_SOURCE } from "../../shared/preview-agent-sensitive-fields.js";
 import type { SnapshotRect } from "../../shared/snapshots.js";
-import { protectedField, walkWindow } from "../snapshot-accessibility.js";
+import { protectedField } from "../snapshot-accessibility.js";
 import type { DesktopTarget } from "./target.js";
 
 const sensitive = new RegExp(PREVIEW_AGENT_SENSITIVE_NAME_SOURCE, "u");
@@ -84,9 +84,14 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
   let hiddenFocus = false;
   let unresolvedFocusDepth = -1;
   let budget = 28_000;
-  const deadline = performance.now() + 3000;
-  const complete = await walkWindow(root, () => performance.now() < deadline, 40, (element, depth) => {
-    if (depth === 0) return true;
+  const capture = await root.capture({ maxDepth: 40, maxNodes: 4096, timeout: 3000 });
+  if (capture.vanished) throw new Error("unstable");
+  if (!capture.nodes.length || Object.values(capture.truncated).some(Boolean)) throw new Error("Incomplete window.");
+  let skipBelow = Infinity;
+  for (const { element, depth, childrenTruncated, errors } of capture.nodes) {
+    if (childrenTruncated || errors.length) throw new Error("Incomplete window.");
+    if (depth === 0 || depth > skipBelow) continue;
+    skipBelow = Infinity;
     if (depth <= unresolvedFocusDepth) {
       hiddenFocus = true;
       unresolvedFocusDepth = -1;
@@ -98,20 +103,25 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     if (secret && element.focused) protectedFocus = true;
     const mask = secret || protectedField(element);
     const rect = element.bounds;
+    if (rect && (!Object.values(rect).every(Number.isFinite) || rect.width < 0 || rect.height < 0)) throw new Error("Invalid bounds.");
     if (mask) {
       if (!rect || rect.width <= 0 || rect.height <= 0) {
         if (element.focused) hiddenFocus = true;
-        if (!images || !element.visible) return false;
-        throw new Error("Unlocated private field.");
+        if (images && element.visible) throw new Error("Unlocated private field.");
+        skipBelow = depth;
+        continue;
       }
       masks.push(rect);
       if (secret) protectedBounds.push(rect);
+      skipBelow = depth;
     }
     if (secret || (mask && !element.editable && element.role !== "combo_box")) {
       if (element.focused) hiddenFocus = true;
-      if (element.editable || element.password) return false;
-      protectedDepth = Math.min(protectedDepth, depth);
-      return true;
+      if (!element.editable && !element.password) {
+        protectedDepth = Math.min(protectedDepth, depth);
+        skipBelow = Infinity;
+      }
+      continue;
     }
     const name = element.name ?? "";
     const privateName = mask && (element.value == null
@@ -127,7 +137,7 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     const op = operation(element, inFrame);
     const actionable = op && bounds && bounds.width > 0 && bounds.height > 0 && element.pid === target.pid;
     if (element.focused) unresolvedFocusDepth = actionable && op !== "scrollIntoView" && element.focusable ? -1 : depth;
-    if (!actionable && (!label || !element.visible)) return !mask;
+    if (!actionable && (!label || !element.visible)) continue;
     const ref = "e" + (controls.length + 1);
     const node = {
       role: element.role.slice(0, 60), ...(label ? { label } : {}), ...(mask ? { redacted: true } : {}),
@@ -141,7 +151,7 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     if (budget < cost || controls.length >= 512 || (!actionable && entries.length >= 512)) {
       if (element.focused) hiddenFocus = true;
       truncated = true;
-      return !mask;
+      continue;
     }
     entries.push({ node, cost, control: !!actionable });
     if (actionable) {
@@ -150,9 +160,8 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
       ancestors[depth] = control;
       controls.push(control);
     }
-    return !mask;
-  });
-  if (!complete || (!desktop && entries.length === 0)) throw new Error("Incomplete window.");
+  }
+  if (!desktop && entries.length === 0) throw new Error("Incomplete window.");
   const nodes: object[] = [];
   let remaining = 512 - controls.length;
   for (const { node, cost, control } of entries) {

@@ -37,6 +37,16 @@ function fixture({ control = true, images = false, fullAccess = false } = {}) {
   bottom.hiddenReason = "scrolled_out";
   const children = [field, password, button, bottom];
   root.children.mockImplementation(async () => children as unknown as Element[]);
+  const capture = vi.fn(async () => {
+    const nodes: { element: Element; depth: number; errors: string[]; childrenTruncated: boolean }[] = [];
+    const append = async (item: Element, depth: number): Promise<void> => {
+      nodes.push({ element: item, depth, errors: [], childrenTruncated: false });
+      for (const child of await item.children()) await append(child, depth + 1);
+    };
+    await append(root as unknown as Element, 0);
+    return { nodes, truncated: { byTime: false }, vanished: 0 };
+  });
+  Object.assign(root, { capture });
   const target: DesktopTarget = { element: root as unknown as Element, pid: root.pid, id: 401, app: "Workshop", title: "Test", frame };
   const io = {
     current: vi.fn(async (): Promise<DesktopTarget | null> => target),
@@ -45,7 +55,7 @@ function fixture({ control = true, images = false, fullAccess = false } = {}) {
   };
   const driver = new DesktopDriver(io, target, { kind: "start", scope: "window", control, images, provider: "codex", fullAccess, initial: { kind: "observe" } });
   const observe = () => driver.perform({ kind: "observe" });
-  return { driver, root, field, password, button, bottom, target, io, observe, children };
+  return { driver, root, field, password, button, bottom, target, io, observe, children, capture };
 }
 
 function read(result: DesktopResult) {
@@ -160,12 +170,33 @@ describe("native window inspection", () => {
     expect(moving.io.pixels).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["truncated", "children", "error", "geometry"])("withholds pixels after a failed native read (%s)", async (reason) => {
+    const { capture, io, observe } = fixture({ images: true });
+    const result = await capture();
+    if (reason === "truncated") result.truncated.byTime = true;
+    if (reason === "children") result.nodes[1]!.childrenTruncated = true;
+    if (reason === "error") result.nodes[1]!.errors.push("access denied");
+    if (reason === "geometry") result.nodes[1]!.element.bounds!.x = NaN;
+    capture.mockResolvedValue(result);
+    expect(await observe()).toEqual({ ok: false, code: "incomplete" });
+    expect(io.pixels).not.toHaveBeenCalled();
+  });
+
+  it("retries a disappearing control with a bounded structure-only read", async () => {
+    const { capture, observe } = fixture();
+    capture.mockResolvedValueOnce({ ...await capture(), vanished: 1 });
+    expect((await observe()).ok).toBe(true);
+    expect(capture).toHaveBeenLastCalledWith({ maxDepth: 40, maxNodes: 4096, timeout: 3000 });
+    expect(capture).toHaveBeenCalledTimes(3);
+  });
+
   it.each(["APIKey", "Access Token", "OTP", "Card number", "Verification Code"])("does not expose %s or its children", async (name) => {
     const { field, observe } = fixture();
     field.stableId = name;
+    field.children.mockResolvedValue([element("Private child", 24) as unknown as Element]);
     const state = read(await observe());
     expect(state.untrustedWindowContent.some((node) => node.action === "setValue")).toBe(false);
-    expect(field.children).not.toHaveBeenCalled();
+    expect(JSON.stringify(state)).not.toContain("Private child");
   });
 
   it.each(["Inertia", "Terminal", "1Password", "consent.exe", "Windows Security", "Keychain Access", "PowerShell"])("blocks %s", (app) => {

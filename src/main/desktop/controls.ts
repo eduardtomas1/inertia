@@ -62,10 +62,15 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
   const masks: SnapshotRect[] = [];
   let truncated = false;
   let hiddenFocus = false;
+  let unresolvedFocusDepth = -1;
   let budget = 28_000;
   const deadline = performance.now() + 3000;
   const complete = await walkWindow(root, () => performance.now() < deadline, 40, (element, depth) => {
     if (depth === 0) return true;
+    if (depth <= unresolvedFocusDepth) {
+      hiddenFocus = true;
+      unresolvedFocusDepth = -1;
+    }
     const parent = ancestors[depth - 1];
     ancestors[depth] = parent;
     if (depth <= protectedDepth) protectedDepth = Infinity;
@@ -99,7 +104,7 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     const inFrame = !!bounds && bounds.x < width && bounds.y < height && bounds.x + bounds.width > 0 && bounds.y + bounds.height > 0;
     const op = operation(element, inFrame);
     const actionable = op && bounds && bounds.width > 0 && bounds.height > 0 && element.pid === target.pid;
-    if (!actionable && element.focused) hiddenFocus = true;
+    if (element.focused) unresolvedFocusDepth = actionable && op !== "scrollIntoView" && element.focusable ? -1 : depth;
     if (!actionable && (!label || !element.visible)) return !mask;
     const ref = "e" + (controls.length + 1);
     const node = {
@@ -136,7 +141,7 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     }
     nodes.push(node);
   }
-  return { nodes, controls, masks, truncated, hiddenFocus };
+  return { nodes, controls, masks, truncated, hiddenFocus: hiddenFocus || unresolvedFocusDepth !== -1 };
 }
 
 function contains(bounds: SnapshotRect, point: { x: number; y: number }): boolean {
@@ -150,6 +155,7 @@ export function desktopAction(tree: DesktopTree, input: DesktopInput, width: num
     if (tree.hiddenFocus) return null;
     const focusable = tree.controls.filter((item) => item.op !== "scrollIntoView" && item.element.focusable);
     const index = focusable.findIndex((item) => item.focused);
+    if (index >= 0 && focusable.some((item, i) => i !== index && item.focused)) return null;
     if (input.key === "Tab" || input.key === "Shift+Tab") {
       const next = index < 0 ? (input.key === "Tab" ? 0 : focusable.length - 1) : index + (input.key === "Tab" ? 1 : -1);
       control = focusable[next];

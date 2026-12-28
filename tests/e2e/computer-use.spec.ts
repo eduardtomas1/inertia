@@ -25,7 +25,8 @@ async function openForm(root: string, title: string, background = false): Promis
   <button onclick="const next = this.textContent === 'Preview'; document.querySelector('#status').textContent =
     (next ? 'Ready for ' : 'Registered ') + document.querySelector('#name').value;
     document.title = document.title.split(' · ')[0] + (next ? ' · Preview' : ' · Registered');
-    this.textContent = next ? 'Submit' : 'Done'">Preview</button>`;
+    this.textContent = next ? 'Submit' : 'Done'">Preview</button>
+  ${background ? '<div style="height:600px"></div><button>More events</button>' : ""}`;
   await writeFile(script, `
     const {app, BrowserWindow} = require("electron");
     app.commandLine.appendSwitch("force-renderer-accessibility");
@@ -93,7 +94,7 @@ async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local
     const title = "Workshop " + randomUUID().slice(0, 8);
     const prompt = "Use the workshop test window to preview and submit a registration for Ada.";
     let panel: Page;
-    const closedReason = () => page.getByText(/^(Stopped with|Unexpected|Missing pixels|Could not verify|No test window|Fixture already active)/u)
+    const closedReason = () => page.getByText(/^(Stopped with|Unexpected|Missing|Could not verify|No test window|Fixture already active)/u)
       .last().textContent({ timeout: 500 }).catch(() => "Closed");
     if (full) {
       form = await openForm(app.testDirectory, title, true);
@@ -149,8 +150,12 @@ async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local
     }
     const workshop = await form.firstWindow();
     await expect(workshop.locator("#code")).toHaveValue("QA");
-    await expect(workshop.locator("#status")).toHaveText("Registered Ada");
+    await expect.poll(async () => {
+      const status = await workshop.locator("#status").textContent();
+      return status === "Registered Ada" || !panel.isClosed() ? status : closedReason();
+    }).toBe("Registered Ada");
     await expect(workshop).toHaveTitle(title + " · Registered");
+    if (full) await expect(workshop.getByRole("button", { name: "More events" })).toBeInViewport();
     await expect(page.getByText("Verified registration and released the window.", { exact: true })).toBeVisible();
     await expect.poll(() => panel.isClosed()).toBe(true);
     if (mode === "supervised") await evidence(workshop, "verified");

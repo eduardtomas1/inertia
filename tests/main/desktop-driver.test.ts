@@ -104,6 +104,25 @@ describe("native window inspection", () => {
     expect(io.pixels).not.toHaveBeenCalled();
   });
 
+  it("recognizes focus inside an active UIA group and refuses ambiguous or unrelated focus", async () => {
+    const { driver, root, field, button, observe } = fixture();
+    const group = element("", 0, "group");
+    group.actions = [];
+    group.focused = true;
+    group.focusable = false;
+    field.focused = true;
+    root.children.mockResolvedValue([group, button] as unknown as Element[]);
+    group.children.mockResolvedValue([field] as unknown as Element[]);
+    const tab = async () => driver.perform({ kind: "keypress", key: "Tab", observationId: read(await observe()).observationId });
+    expect((await tab()).ok).toBe(true);
+    expect(button.focus).toHaveBeenCalledOnce();
+    button.focused = true;
+    expect(await tab()).toEqual({ ok: false, code: "target" });
+    group.children.mockResolvedValue([]);
+    expect(await tab()).toEqual({ ok: false, code: "target" });
+    expect(button.focus).toHaveBeenCalledOnce();
+  });
+
   it("rejects overlapping or out of bounds points, wrong control types and invisible clicks", async () => {
     const { driver, observe, button, bottom } = fixture();
     bottom.bounds = button.bounds;

@@ -9,7 +9,8 @@ if (process.argv[2] === "--help") {
 const threadId = "desktop-fixture";
 let sequence = 0, call = 0, turnId, step, firstId, selected, refreshes;
 const notify = (method, params) => send({ method, params: { threadId, turnId, ...params } });
-const invoke = (tool, args) => {
+const invoke = (next, tool, args) => {
+  step = next;
   const id = "desktop-call-" + ++call;
   send({ id, method: "item/tool/call", params: { threadId, turnId, callId: id, tool: "inertia_desktop_" + tool, arguments: args } });
 };
@@ -41,11 +42,9 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     notify("turn/started", { turn });
     if (fs.existsSync(".git/selected-window.json")) {
       selected = JSON.parse(fs.readFileSync(".git/selected-window.json", "utf8"));
-      step = -1;
-      return invoke("windows", { pid: selected.pid });
+      return invoke("discovered", "windows", { pid: selected.pid });
     }
-    step = 0;
-    return invoke("observe", { control: true });
+    return invoke("initial", "observe", { control: true });
   }
   if (id !== undefined && method) return reply({});
   if (!result || id !== "desktop-call-" + call) return;
@@ -54,52 +53,54 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   let payload;
   try { payload = JSON.parse(text); } catch { return done("Invalid response"); }
   if (!result.success) {
-    if (payload.error?.code === "desktop_stale" && [1, 2, 4, 5].includes(step) && ++refreshes <= 4) {
-      step = step === 2 ? 3 : step - 1;
-      return invoke("observe", {});
-    }
+    const retry = {
+      typed: "initial", stale: "preview", focused: "preview", tabbed: "focused",
+      previewed: "preview", registered: "previewed", scrolled: "registered",
+    }[step];
+    if (payload.error?.code === "desktop_stale" && retry && ++refreshes <= 4) return invoke(retry, "observe", {});
     if (payload.error?.code === "desktop_denied") return done("I left the window unshared.");
-    return done("Stopped with " + (payload.error?.code ?? "unexpected error"));
+    return done("Stopped with " + (payload.error?.code ?? "unexpected error") + (selected ? " at " + step : ""));
   }
-  if (step === -1) {
+  if (step === "discovered") {
     const workshop = payload.untrustedWindows?.find((window) => window.title === selected.title);
     if (!workshop) return done("No test window");
     if (workshop.active) return done("Fixture already active");
-    step++;
-    return invoke("observe", selected);
+    return invoke("initial", "observe", selected);
   }
-  if (step === 6 && payload.stopped) return done("Verified registration and released the window.");
+  if (step === "stopped" && payload.stopped) return done("Verified registration and released the window.");
   const { observationId, untrustedWindowContent: nodes } = payload;
   if (!nodes || /fixture-private|Access password/i.test(text)) return done("Unexpected private content");
   const image = result.contentItems.find((item) => item.imageUrl?.startsWith("data:image/png;base64,"));
   if (!payload.screenshot || !image) return done("Missing pixels");
   const field = nodes.find((node) => node.action === "setValue" && node.label === "Display name");
   const preview = nodes.find((node) => node.label === "Preview" && node.ref);
-  if (step === 0 && field) {
+  if (step === "initial" && !field && ++refreshes <= 3) return setTimeout(() => invoke("initial", "observe", {}), 250);
+  if (step === "initial" && field) {
     firstId = observationId;
-    step++;
-    return invoke("type", { observationId, ref: field.ref, text: "Ada" });
+    return invoke("typed", "type", { observationId, ref: field.ref, text: "Ada" });
   }
-  if (step === 1 && preview) {
+  if (step === "typed" && preview) {
     if (payload.valueMatched !== true) return done("Could not verify the display name");
     fs.writeFileSync(".git/observed.png", Buffer.from(image.imageUrl.split(",")[1], "base64"));
-    step++;
-    return invoke("click", { observationId: firstId, ref: preview.ref });
+    return invoke("stale", "click", { observationId: firstId, ref: preview.ref });
   }
-  if (step === 3 && preview) {
-    step++;
+  if (step === "preview" && preview) {
+    if (selected) return field ? invoke("focused", "click", { observationId, ref: field.ref }) : done("Missing display name");
     const { x, y, width, height } = preview.bounds;
-    return invoke("click", { observationId, point: { x: x + Math.floor(width / 2), y: y + Math.floor(height / 2) } });
+    return invoke("previewed", "click", { observationId, point: { x: x + Math.floor(width / 2), y: y + Math.floor(height / 2) } });
   }
+  if (step === "focused" && field?.focused) return invoke("tabbed", "keypress", { observationId, key: "Tab" });
+  if (step === "tabbed" && preview?.focused) return invoke("previewed", "keypress", { observationId, key: "Enter" });
   const submit = nodes.find((node) => node.label === "Submit" && node.ref);
-  if (step === 4 && submit && nodes.some((node) => node.label === "Ready for Ada")) {
-    step++;
-    return invoke("click", { observationId, ref: submit.ref });
+  if (step === "previewed" && submit && nodes.some((node) => node.label === "Ready for Ada")) {
+    return invoke("registered", "click", { observationId, ref: submit.ref });
   }
-  if (step === 5 && nodes.some((node) => node.label === "Registered Ada")) {
-    step++;
-    return invoke("stop", {});
+  const bottom = nodes.find((node) => node.label === "More events" && node.ref);
+  if (step === "registered" && nodes.some((node) => node.label === "Registered Ada")) {
+    if (!selected) return invoke("stopped", "stop", {});
+    if (bottom?.action === "scrollIntoView") return invoke("scrolled", "scroll", { observationId, ref: bottom.ref });
   }
-  done("Unexpected window state " + step);
+  if (step === "scrolled" && bottom?.action === "press") return invoke("stopped", "stop", {});
+  done("Unexpected window state " + step + " with " + nodes.filter((node) => node.ref).length + " controls");
 });
 `;

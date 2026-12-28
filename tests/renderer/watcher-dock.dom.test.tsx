@@ -104,6 +104,57 @@ const dock = () => screen.findByRole("complementary", { name: "Watching Refactor
 const handle = () => screen.getByRole("button", { name: /^Open watcher/u });
 
 describe("watcher dock", () => {
+  it("explains an empty chat and enables both check actions when the first turn arrives", async () => {
+    const current = link({
+      lastWakeAt: null,
+      counters: { ...link().counters, wakesTotal: 0, wakesThisTurn: 0, eventsPending: 0, eventsSeen: 0 },
+    });
+    const { update, runtime } = setup({ link: current });
+    const aside = await dock();
+    expect(await within(aside).findByText(/Send a message in the main chat/u)).toBeVisible();
+    const check = within(aside).getByRole("button", { name: "Check now" });
+    expect(check).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(check);
+    fireEvent.click(within(aside).getByRole("button", { name: "More watcher actions" }));
+    const review = await screen.findByRole("menuitem", { name: "Review the last turn" });
+    expect(review).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(review);
+    expect(runtime.commands.map(({ type }) => type)).toEqual(["watcher.feed.get"]);
+    update({ ...current, watchedTurnId: "first-turn" });
+    expect(check).not.toHaveAttribute("aria-disabled");
+    expect(review).not.toHaveAttribute("aria-disabled");
+    expect(within(aside).getByText(/Check now to review the last turn/u)).toBeVisible();
+    fireEvent.click(review);
+    await waitFor(() => expect(runtime.commands.at(-1)?.type).toBe("watcher.review"));
+  });
+
+  it("opens the watcher chat from the latest failed check and removes the shortcut after recovery", async () => {
+    const failure = feedItem(1, { outcome: "failed" });
+    let items = [failure];
+    const current = link();
+    const openWatcherChat = vi.fn();
+    const runtime = watcherRuntime({ link: () => current, feed: () => items });
+    const tree = () => <Dock model={surfaceModel({ watchers: [current], request: runtime.request, openWatcherChat })} />;
+    const view = render(tree());
+    const aside = await dock();
+    const action = await within(aside).findByRole("button", { name: "Open watcher chat" });
+    fireEvent.click(action);
+    expect(openWatcherChat).toHaveBeenCalledWith(WATCHER_ID);
+    items = [feedItem(2), failure];
+    current.feedRevision += 1;
+    view.rerender(tree());
+    await waitFor(() => expect(action).not.toBeInTheDocument());
+    expect(within(aside).getByText("The check failed.")).toBeVisible();
+  });
+
+  it("distinguishes dismissed results from a watcher that has never checked", async () => {
+    setup({ feed: () => [feedItem(1, {
+      outcome: "finding", finding: "Old finding.", delivery: { mode: null, state: "dismissed", detail: null, at: NOW },
+    })] });
+    expect(await screen.findByText("All findings dismissed")).toBeVisible();
+    expect(screen.queryByText("No checks yet")).not.toBeInTheDocument();
+  });
+
   it("is an aside named by its heading, with no handle while it is open", async () => {
     setup();
     const aside = await dock();

@@ -574,6 +574,14 @@ export class WatcherLinkRepository {
     };
   }
 
+  hasNewerDelivery(linkId: string, sequence: number, requestedAt: string): boolean {
+    return cachedStatement(this.database, `
+      SELECT 1 FROM watcher_wakes
+      WHERE link_id = ? AND sequence > ? AND delivery_state IN ('sent', 'queued') AND delivered_at > ?
+      LIMIT 1
+    `).get(linkId, sequence, requestedAt) !== undefined;
+  }
+
   setDelivery(wakeId: string, update: WatcherDeliveryUpdate, now: string): WatcherWakeRecord | null {
     const at = requireTimestamp(now, "Watcher delivery time");
     if ((update.mode === null) !== (update.state === "dismissed")) return null;

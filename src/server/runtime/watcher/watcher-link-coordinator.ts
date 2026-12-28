@@ -311,6 +311,8 @@ export class WatcherLinkCoordinator {
     const link = this.#require(linkId);
     if (link.status === "paused") throw new RuntimeRequestError("Resume the watcher before asking it to check.");
     if (link.status === "waking") throw new RuntimeRequestError("The watcher is already checking.");
+    const retryEndedTurn = link.latest?.outcome === "failed" && link.finalPassTurnId === link.cursor.turnId;
+    if (link.cursor.turnId === null || retryEndedTurn) return this.review(linkId);
     this.#deps.scheduler.requestWake(linkId, "manual");
     return this.#detail(link);
   }
@@ -325,7 +327,9 @@ export class WatcherLinkCoordinator {
     const now = this.#deps.now();
     if (link.cursor.turnId !== latest.id) {
       store.watcherLinks.beginWatchedTurn(linkId, latest.id, now);
-      if (!this.#deps.turns.isActive(link.watchedConversationId!)) store.watcherLinks.markFinalPass(linkId, latest.id, now);
+      const running = this.#deps.turns.isActive(link.watchedConversationId!);
+      this.#deps.scheduler.track(linkId, { watchedTurnId: latest.id, watchedRunning: running });
+      if (!running) store.watcherLinks.markFinalPass(linkId, latest.id, now);
     }
     const rewound = store.watcherLinks.rewindCursor(linkId, latest.id, now);
     if (!rewound) throw new RuntimeRequestError("This watcher changed meanwhile. Try again.");

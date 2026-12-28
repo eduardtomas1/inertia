@@ -635,6 +635,11 @@
   color: var(--text);
 }
 
+.watcher-notice-line .watcher-text-button {
+  justify-self: start;
+  margin: 2px 0 0 -6px;
+}
+
 .watcher-receipt.is-notice:is([data-outcome="failed"], [data-outcome="write-detected"]) .watcher-notice-line-title {
   color: var(--danger);
 }

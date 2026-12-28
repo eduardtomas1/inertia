@@ -104,6 +104,7 @@ function watcherNoteStaleReason(
   store: RuntimeStore,
   conversationId: string,
   attribution: WatcherNoteAttribution,
+  requestedAt: string,
 ): string | null {
   const link = store.watcherLinks.get(attribution.linkId);
   if (!link || link.status === "detached" || link.watchedConversationId !== conversationId) {
@@ -119,20 +120,13 @@ function watcherNoteStaleReason(
   if (wake.delivery?.state === "sent") {
     return "the finding was already sent";
   }
-  if (
-    wake.watchedTurnId !== null
-    && store.orchestration.events.projection("rolled-back-turn", wake.watchedTurnId) !== null
-  ) {
+  if (attribution.automatic && wake.resolvedBySequence !== null) {
+    return `the watcher resolved this finding in check ${wake.resolvedBySequence}`;
+  }
+  if (wake.watchedTurnId !== null && store.orchestration.history.rolledBack(wake.watchedTurnId)) {
     return "the reviewed turn was rolled back";
   }
-  const recent = store.watcherLinks.feed(link.id, 10)?.items ?? [];
-  const newerDelivered = recent.some(
-    (other) => other.wakeId !== wake.wakeId
-      && other.outcome === "finding"
-      && other.createdAt > wake.createdAt
-      && (other.delivery?.state === "sent" || other.delivery?.state === "queued"),
-  );
-  if (newerDelivered) {
+  if (store.watcherLinks.hasNewerDelivery(link.id, wake.sequence, requestedAt)) {
     return WATCHER_DELIVERY_DETAIL.superseded;
   }
   return null;
@@ -155,7 +149,7 @@ export function cancelStaleWatcherNote(
   ) {
     return false;
   }
-  const reason = watcherNoteStaleReason(store, conversationId, item.attribution.watcherNote);
+  const reason = watcherNoteStaleReason(store, conversationId, item.attribution.watcherNote, item.requestedAt);
   if (reason === null) return false;
   store.orchestration.queue.cancel({
     conversationId,
@@ -370,6 +364,9 @@ export class WatcherDeliveryService {
     if (wake.delivery?.state === "dismissed") throw new RuntimeRequestError("This finding was dismissed.");
     if (link.status === "detached" || link.watchedConversationId === null) {
       throw new RuntimeRequestError("This watcher no longer watches a chat.");
+    }
+    if (wake.watchedTurnId !== null && this.#deps.store.orchestration.history.rolledBack(wake.watchedTurnId)) {
+      throw new RuntimeRequestError("The reviewed turn was rolled back.");
     }
     const watchedId = link.watchedConversationId;
     const watched = this.#deps.store.conversation(watchedId);

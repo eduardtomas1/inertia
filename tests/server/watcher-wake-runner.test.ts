@@ -552,6 +552,63 @@ describe("watcher wake runner", () => {
     }
   });
 
+  it("refuses an empty check without spending a wake, then follows the first turn", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach();
+      await expect(f.command("watcher.wake", { linkId: link.id })).rejects.toThrow("no turn to review yet");
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      expect(feed(f, link.id)).toEqual([]);
+      await f.startWatchedTurn();
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      expect(f.provider.input(link.watcherConversationId).prompt).toContain("Fix the parser bug.");
+      await f.finishTurn(link.watcherConversationId, "SILENT");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each([true, false])("respects change sharing on the first Check now of an ended turn and on retry (%s)", async (changedFiles) => {
+    const turnDiff = vi.fn(async () => ({
+      patchState: "available" as const, truncated: false,
+      patch: "diff --git a/parser.ts b/parser.ts\n--- a/parser.ts\n+++ b/parser.ts\n@@ -1 +1 @@\n-previous\n+replacement\n",
+      files: [{ path: "parser.ts", status: "M", insertions: 1, deletions: 1, untracked: false, staged: false, unstaged: true, indexStatus: " ", worktreeStatus: "M" }],
+    }));
+    const f = await createWatcherFixture({ turnDiff });
+    try {
+      const turn = await f.startWatchedTurn();
+      await f.finishTurn(f.watched.id, "Done.");
+      const link = await f.attach({ sharing: { brief: true, activities: true, partialReplies: false, changedFiles } });
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      expect(feed(f, link.id)).toEqual([]);
+      await f.command("watcher.wake", { linkId: link.id });
+      await f.advance(1);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      const { prompt } = f.provider.input(link.watcherConversationId);
+      expect(prompt).toContain("Fix the parser bug.");
+      expect(prompt.includes("+replacement")).toBe(changedFiles);
+      expect(prompt).not.toContain("Nothing new");
+      expect(prompt).not.toContain("Done.");
+      expect(turnDiff).toHaveBeenCalledTimes(changedFiles ? 1 : 0);
+      await f.finishTurn(link.watcherConversationId, null, "failed", { reason: "provider-error", message: "The provider stopped." });
+      await f.command("watcher.wake", { linkId: link.id });
+      await f.advance(1);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      const retry = f.provider.input(link.watcherConversationId).prompt.split("Structured execution context")[0]!;
+      expect(retry.includes("+replacement")).toBe(changedFiles);
+      expect(retry).not.toContain("Done.");
+      expect(turnDiff).toHaveBeenCalledTimes(changedFiles ? 2 : 0);
+      await f.finishTurn(link.watcherConversationId, "SILENT");
+      expect(f.linkView(link.id)).toMatchObject({ finalPassTurnId: turn.id, counters: { wakesThisTurn: 0 } });
+      f.restartRuntime().resume();
+      await f.advance(60_000);
+      expect(feed(f, link.id).map((wake) => wake.outcome)).toEqual(["silent", "failed"]);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("runs Check now with nothing new and records its receipt, mid-turn and after the final check", async () => {
     const f = await createWatcherFixture();
     try {
@@ -694,6 +751,36 @@ describe("watcher wake runner", () => {
       expect(feed(f, link.id)[0]).toMatchObject({ outcome: "finding", delivery: { mode: "queue", state: "queued" } });
       expect(f.store.queuedMessages.list(f.watched.id)).toMatchObject([{ content: "- The parser drops the last token.", watcherNote: { automatic: true } }]);
       expect(f.provider.steerCalls).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["auto", "manual"])("withdraws only automatic notes when a later check resolves a queued finding (%s)", async (delivery) => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "- The parser drops the last token.");
+      const { wakeId } = feed(f, link.id)[0]!;
+      if (delivery === "manual") await f.watchers.delivery.deliver(link.id, wakeId, "queue", randomUUID());
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+      await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "SILENT\nResolved: check 1");
+      const automatic = delivery === "auto";
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(automatic ? 0 : 1);
+      expect(feed(f, link.id)[1]).toMatchObject({
+        resolvedBySequence: 2,
+        delivery: automatic ? { state: "failed", detail: expect.stringContaining("resolved") } : { state: "queued" },
+      });
+      await f.finishTurn(f.watched.id, "Fixed.");
+      if (automatic) {
+        expect(f.provider.runs.has(f.watched.id)).toBe(false);
+      } else {
+        await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+        expect(f.provider.input(f.watched.id).prompt).toContain("The parser drops the last token.");
+      }
     } finally {
       await f.close();
     }

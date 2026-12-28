@@ -295,6 +295,7 @@ export async function createWatcherFixture(options: WatcherFixtureOptions = {}) 
       return task;
     },
     onWatcherNoteUndelivered: (note, reason) => watchers?.delivery.noteUndelivered(note, reason),
+    cancelStaleWatcherNote: (conversationId, itemId) => watchers?.delivery.cancelIfStale(conversationId, itemId) ?? false,
   });
   const capture = vi.fn(options.captureFingerprint
     ?? (async (_path: string, _options: CheckoutFingerprintOptions) => ({ state: "unavailable", reason: "Not a repository." } as CheckoutFingerprint)));

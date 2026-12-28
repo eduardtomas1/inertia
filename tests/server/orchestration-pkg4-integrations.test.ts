@@ -150,6 +150,31 @@ describe("Phase 5 Package 4: Watcher V2 queue integration", () => {
     }
   });
 
+  it.each([true, false])("only supersedes a queued note when the newer finding was sent later (queued first: %s)", async (queuedFirst) => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach();
+      const earlier = await createFinding(f, link, "Earlier finding.");
+      if (queuedFirst) {
+        for (let i = 2; i < 10; i += 1) await createFinding(f, link, `Finding ${i}.`);
+      }
+      const later = await createFinding(f, link, "Later finding.");
+      await f.command("watcher.pause", { linkId: link.id });
+      await f.startWatchedTurn("Busy");
+      const itemId = randomUUID();
+      const queue = () => f.watchers.delivery.deliver(link.id, earlier, "queue", itemId);
+      const steer = () => f.watchers.delivery.deliver(link.id, later, "steer", randomUUID());
+      await (queuedFirst ? queue() : steer());
+      await f.advance(1);
+      await (queuedFirst ? steer() : queue());
+      expect(f.store.watcherLinks.getWake(later)?.delivery?.state).toBe("sent");
+      expect(f.watchers.delivery.cancelIfStale(f.watched.id, itemId)).toBe(queuedFirst);
+      expect(f.store.orchestration.queue.getItem(itemId)?.state).toBe(queuedFirst ? "cancelled" : "waiting");
+    } finally {
+      await f.close();
+    }
+  });
+
   it("cancels stale watcher notes with reason 'stale' when detached or reviewed turn rolled back", async () => {
     const f = await createWatcherFixture();
     try {

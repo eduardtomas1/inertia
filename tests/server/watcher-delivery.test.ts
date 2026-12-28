@@ -200,6 +200,22 @@ describe("watcher note delivery", () => {
     });
   }
 
+  it.each(["queue", "steer"] as const)("refuses to %s a finding after its reviewed turn was rolled back", async (mode) => {
+    const f = await createWatcherFixture();
+    try {
+      const { link, wakeId } = await finding(f);
+      const reviewed = f.store.watcherLinks.getWake(wakeId)!.watchedTurnId;
+      if (mode === "steer") await f.startWatchedTurn("Keep going");
+      vi.spyOn(f.store.orchestration.history, "rolledBack").mockImplementation((id) => id === reviewed);
+      await expect(deliver(f, link.id, wakeId, mode)).rejects.toThrow("rolled back");
+      expect(f.provider.steerCalls).toEqual([]);
+      expect(noteMessages(f)).toEqual([]);
+      expect(f.store.orchestration.queue.listActive(f.watched.id)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("refuses to steer a Cursor turn and falls back to the queue when the agent refuses the note", async () => {
     const cursor = await createWatcherFixture({ watchedSelection: watcherTestSelection("cursor") });
     try {

@@ -32,6 +32,33 @@ function watcherInputs(f: WatcherFixture, watcherId: string) {
 }
 
 describe("watcher bookkeeping across overlapping watched turns", () => {
+  it("keeps a requested review on the completed turn if the next turn starts before dispatch", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const first = await f.startWatchedTurn("Review this task.");
+      await f.finishTurn(f.watched.id, "First result.");
+      const link = await f.attach();
+      const watcherId = link.watcherConversationId;
+      await f.command("watcher.review", { linkId: link.id });
+      const second = await f.startWatchedTurn("Next task.");
+      await f.advance(1);
+      await watcherRunning(f, watcherId);
+      const requested = f.provider.input(watcherId);
+      expect(f.store.watcherLinks.wakeForTurn(requested.turnId)).toMatchObject({ trigger: "initial", watchedTurnId: first.id });
+      expect(digestOf(requested.prompt)).toContain("First result.");
+      expect(digestOf(requested.prompt)).not.toContain("Next task.");
+      await f.finishTurn(watcherId, "SILENT");
+      await f.advance(60_000);
+      await watcherRunning(f, watcherId);
+      const automatic = f.provider.input(watcherId);
+      expect(f.store.watcherLinks.wakeForTurn(automatic.turnId)).toMatchObject({ trigger: "activity", watchedTurnId: second.id });
+      expect(digestOf(automatic.prompt)).toContain("Next task.");
+      expect(f.linkView(link.id).counters.wakesThisTurn).toBe(1);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("runs the final pass of a turn on that turn after the next one began, and charges nothing to the next", async () => {
     const f = await createWatcherFixture();
     try {
@@ -341,6 +368,26 @@ describe("watcher checks past the per-check activity cap", () => {
       await f.advance(30 * 60_000);
       expect(watcherInputs(f, watcherId)).toHaveLength(3);
       expect(f.linkView(link.id)).toMatchObject({ status: "watching", finalPassTurnId: turn.id });
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("finishes an exact page without spending a second check or reading the diff twice", async () => {
+    const turnDiff = vi.fn(async () => ({ files: [], patch: "", patchState: "available" as const, truncated: false }));
+    const f = await createWatcherFixture({ turnDiff });
+    try {
+      const link = await f.attach();
+      const turn = await f.startWatchedTurn();
+      watchedActivities(f, 200);
+      await f.finishTurn(f.watched.id, "Done.");
+      await f.advance(WATCHER_SETTLE_DELAY_MS + 1);
+      await watcherRunning(f, link.watcherConversationId);
+      await f.finishTurn(link.watcherConversationId, "SILENT");
+      await f.advance(60_000);
+      expect(watcherInputs(f, link.watcherConversationId)).toHaveLength(1);
+      expect(turnDiff).toHaveBeenCalledTimes(1);
+      expect(f.linkView(link.id)).toMatchObject({ finalPassTurnId: turn.id, counters: { eventsSeen: 200 } });
     } finally {
       await f.close();
     }

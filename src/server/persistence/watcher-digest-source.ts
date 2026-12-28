@@ -99,7 +99,7 @@ export class WatcherDigestSource {
     cursor: WatcherActivityCursor,
     limit: number,
   ): AgentActivity[] {
-    const bounded = boundedLimit(limit, MAX_WATCHER_DIGEST_ACTIVITIES);
+    const bounded = boundedLimit(limit, MAX_WATCHER_DIGEST_ACTIVITIES + 1);
     if (bounded === 0) return [];
     const rows = cursor.at === null
       ? cachedStatement(this.context.database, `
@@ -133,7 +133,7 @@ export class WatcherDigestSource {
     limit: number,
     maximumBytes: number,
   ): WatcherDigestMessage[] {
-    const bounded = boundedLimit(limit, MAX_WATCHER_DIGEST_MESSAGES);
+    const bounded = boundedLimit(limit, MAX_WATCHER_DIGEST_MESSAGES + 1);
     if (bounded === 0) return [];
     const rows = (cursor.at === null
       ? cachedStatement(this.context.database, `

@@ -284,6 +284,7 @@ test.describe("watcher on the fake Codex route", () => {
     }).toBeGreaterThanOrEqual(-1);
     await expect(handle()).toHaveCount(0);
     await expect(dock().getByText(/No checks yet/u)).toBeVisible();
+    await expect(dock().getByText(/when this turn ends/u)).toBeVisible();
     await capture(info, "gif-02-dock-open");
     await capture(info, "dock-empty-light");
     expect(app.rendererErrors).toEqual([]);
@@ -538,6 +539,32 @@ test.describe("watcher on the fake Codex route", () => {
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await toggle.click();
     await expect(phase()).toHaveText(/ · Reviewer · Watching$/u);
+    expect(app.rendererErrors).toEqual([]);
+  });
+
+  test("opens the failed check in the watcher chat and recovers on the next check", async ({ browserName: _browserName }, info) => {
+    test.setTimeout(info.timeout + 2 * CHECK_SETTLE_TIMEOUT_MS);
+    const page = app.page;
+    const check = dock().getByRole("button", { name: "Check now" });
+    await queueWatcherReply("");
+    await check.click();
+    const failure = feedEntries().first();
+    await expect(failure.getByText("The check failed.")).toBeVisible({ timeout: CHECK_SETTLE_TIMEOUT_MS });
+    const open = failure.getByRole("button", { name: "Open watcher chat" });
+    await expect(open).toBeVisible();
+    await capture(info, "dock-check-failed");
+    await open.click();
+    const close = page.getByRole("button", { name: /^Close split chat Watcher · Reviewer/u });
+    await expect(close).toBeVisible();
+    await close.click();
+    await expect(page.getByRole("main", { name: "Split conversation workspace" })).toHaveCount(0);
+    if (!await dock().isVisible()) await handle().click();
+    await queueWatcherReply("SILENT");
+    await check.click();
+    await expect(feedEntries().first().locator("summary")).toHaveText(/nothing to report/u, { timeout: CHECK_SETTLE_TIMEOUT_MS });
+    await expect(dock().getByRole("button", { name: "Open watcher chat" })).toHaveCount(0);
+    await expectCheckSettled();
+    await capture(info, "dock-check-recovered");
     expect(app.rendererErrors).toEqual([]);
   });
 

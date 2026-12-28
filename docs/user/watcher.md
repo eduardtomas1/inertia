@@ -29,7 +29,9 @@ The watcher opens in a dock beside the chat. When the dock is collapsed, a slim 
 
 The bar at the top of the dock has two lines: the title of the chat it watches, and one line with the watcher's agent, its preset and what it is doing, for example **Codex · Reviewer · Watching**. While a check runs, that line says what the watcher is doing, such as reading a file, and how long the check has run. Between checks it reads **Watching**, or **Sends findings automatically** with automatic sending on, and while the watcher is paused it reads **Paused**.
 
-Beside the title, **Check now** runs a check without waiting. While the watcher is paused, the same button reads **Resume**. While a check of a watcher with chat access waits for an approval, the line reads **Needs your approval** and the button reads **Open chat**, which opens the watcher chat so you can answer.
+Beside the title, **Check now** runs a check without waiting. In an empty chat, send the first message to enable checks. If you attach a watcher after a turn ends, the first **Check now** reviews that turn, including its changes if you share them. Later checks cover new work. While the watcher is paused, the same button reads **Resume**. While a check of a watcher with chat access waits for an approval, the line reads **Needs your approval** and the button reads **Open chat**, which opens the watcher chat so you can answer.
+
+If the latest check fails, choose **Open watcher chat** on the failed check to see what happened. Choose **Check now** to try again. A retry of a failed review of a completed turn includes the shared changes again.
 
 The **More watcher actions** menu holds:
 
@@ -51,7 +53,7 @@ The watcher doesn't read every word as it streams. Inertia wakes it when a turn 
 
 When a turn in the main chat ends, the watcher makes a final check. With **Changed files** shared, the final check includes the turn's unified diff, shortened to fit the digest size; when the diff isn't available, it lists the changed paths instead. A review of a turn that has already ended includes the same diff. If Inertia couldn't capture the turn's changes at all, the final check says so. If the next turn has already started, for example from a queued message, the final check still reviews the turn that ended, and the next turn is reviewed on its own.
 
-Each check reminds the watcher of up to five of its findings from earlier checks of the same turn, and whether each was sent or dismissed, so it doesn't report them again. When a later check says that an earlier finding is fixed, that card's check line adds **resolved in check *N***, for example **Check 3 · 9:04 PM · resolved in check 5**, and the card moves below the open findings.
+Each check reminds the watcher of up to five of its findings from earlier checks of the same turn, and whether each was sent or dismissed, so it doesn't report them again. When a later check says that an earlier finding is fixed, that card's check line adds **resolved in check *N***, for example **Check 3 · 9:04 PM · resolved in check 5**, and the card moves below the open findings. Inertia withdraws an automatic note that is still waiting for that finding. A note you chose to send stays queued.
 
 Each card and each row in the watcher chat carries the watcher's lifetime check number, **Check *N***. That number counts every check, including **Check now** and reviews of the last turn, so it can be higher than the checks used this turn.
 

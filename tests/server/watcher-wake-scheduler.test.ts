@@ -657,6 +657,54 @@ describe("watcher wake scheduler", () => {
       .toEqual(["turn-1", "turn-2"]);
   });
 
+  it("keeps the next turn's activity while a previous final check starts and retries", () => {
+    const attempts: WatcherWakeAttempt[] = ["transient", "started", "started"];
+    const { scheduler, timers, wakes } = harness({ attempt: () => attempts.shift() ?? "started" });
+    scheduler.observe(LINK, started());
+    scheduler.onWatchedTurnSettled(LINK, "turn-1");
+    scheduler.observe(LINK, started("turn-2"));
+    timers.advance(WATCHER_SETTLE_DELAY_MS + WATCHER_RETRY_BASE_MS);
+    expect(scheduler.pendingEvents(LINK)).toBe(1);
+    scheduler.wakeFinished(LINK);
+    timers.advance(COOLDOWN_MS);
+    expect(wakes.map(({ trigger, context }) => [trigger, context.watchedTurnId])).toEqual([
+      ["turn-end", "turn-1"], ["turn-end", "turn-1"], ["activity", "turn-2"],
+    ]);
+    expect(wakes.at(-1)?.context.events).toBe(1);
+  });
+
+  it("honors a review of a new turn queued behind the previous turn's final check", () => {
+    const { scheduler, timers, wakes } = harness();
+    scheduler.observe(LINK, started());
+    scheduler.onWatchedTurnSettled(LINK, "turn-1");
+    scheduler.observe(LINK, started("turn-2"));
+    scheduler.requestWake(LINK, "initial");
+    timers.advance(WATCHER_SETTLE_DELAY_MS);
+    scheduler.wakeFinished(LINK);
+    timers.advance(0);
+    expect(wakes.map(({ trigger, context }) => [trigger, context.watchedTurnId])).toEqual([
+      ["turn-end", "turn-1"], ["initial", "turn-2"],
+    ]);
+    scheduler.wakeFinished(LINK);
+    timers.advance(COOLDOWN_MS * 2);
+    expect(wakes).toHaveLength(2);
+  });
+
+  it("restores a paused review on resume without a new watched event", () => {
+    const { scheduler, timers, wakes } = harness({
+      attempt: () => {
+        if (wakes.length > 1) return "started";
+        scheduler.pause(LINK);
+        return "paused";
+      },
+    });
+    scheduler.requestWake(LINK, "initial");
+    timers.advance(0);
+    scheduler.resume(LINK);
+    timers.advance(0);
+    expect(wakes.map(({ trigger }) => trigger)).toEqual(["initial", "initial"]);
+  });
+
   it("reports pending-count changes when a wake consumes events and when a retry puts them back", () => {
     const attempts: WatcherWakeAttempt[] = ["transient", "started"];
     const timers = new ClockedScheduler();

@@ -12,6 +12,8 @@ import { WatcherNoticeLine, WatcherReceiptGroup } from "./WatcherReceiptGroup";
 
 interface WatcherFeedProps {
   feed: WatcherFeedState;
+  emptyHint?: string | null;
+  onOpenWatcherChat?: (() => void) | null;
   actions: WatcherActions | null;
   headingId: string;
   linkId: string;
@@ -55,6 +57,8 @@ export function resetWatcherFeedMotion(): void {
 
 export function WatcherFeed({
   feed,
+  emptyHint,
+  onOpenWatcherChat,
   actions,
   headingId,
   linkId,
@@ -188,8 +192,11 @@ export function WatcherFeed({
           <button type="button" className="watcher-text-button" onClick={feed.retry}>Retry</button>
         </p>
       )}
-      {feed.loaded && groups.length === 0 && (
-        <p className="watcher-feed-empty">No checks yet</p>
+      {feed.loaded && !feed.error && groups.length === 0 && (
+        <div className="watcher-notice">
+          <p className="watcher-notice-title">{feed.items.length === 0 ? "No checks yet" : feed.hasMore ? "No visible checks" : "All findings dismissed"}</p>
+          {feed.items.length === 0 && emptyHint && <p>{emptyHint}</p>}
+        </div>
       )}
       {groups.length > 0 && (
         <ol className="watcher-feed-list" aria-label="Watcher checks">
@@ -221,7 +228,14 @@ export function WatcherFeed({
                   cardRef={registerCard}
                 />
               ) : (
-                <WatcherNoticeLine item={group.item} readOnly={readOnly} motionIndex={index} enter={enter} onEntered={onEntered} />
+                <WatcherNoticeLine
+                  item={group.item}
+                  readOnly={readOnly}
+                  motionIndex={index}
+                  enter={enter}
+                  onEntered={onEntered}
+                  onOpenWatcherChat={group.item === feed.items[0] ? onOpenWatcherChat : null}
+                />
               )}
             </li>
             );

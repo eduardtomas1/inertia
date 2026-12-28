@@ -124,12 +124,14 @@ export function WatcherReceiptGroup({
 
 export function WatcherNoticeLine({
   item,
+  onOpenWatcherChat,
   readOnly,
   motionIndex,
   enter,
   onEntered,
 }: {
   item: WatcherFeedItem;
+  onOpenWatcherChat?: (() => void) | null;
   readOnly: boolean;
   motionIndex: number;
   enter: boolean;
@@ -146,6 +148,9 @@ export function WatcherNoticeLine({
       <span className="watcher-notice-line">
         <span className="watcher-notice-line-title">{outcome === null ? `Check ${item.sequence}` : watcherOutcomeText(outcome)}</span>
         {outcome !== null && <WatcherCheckLine item={item} readOnly={readOnly} />}
+        {outcome === "failed" && item.watcherTurnId && onOpenWatcherChat && (
+          <button type="button" className="watcher-text-button is-primary" onClick={onOpenWatcherChat}>Open watcher chat</button>
+        )}
       </span>
     </div>
   );

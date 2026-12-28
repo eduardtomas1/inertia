@@ -26,6 +26,7 @@ import { WatcherMenu } from "./WatcherMenu";
 interface WatcherBarProps {
   link: WatcherLinkView;
   watched: ConversationShell | undefined;
+  waitingForTurn?: boolean;
   watcher: ConversationShell | undefined;
   agentLabel: string;
   headingId: string;
@@ -233,6 +234,7 @@ function WatcherBarMenuItems({
 export function WatcherBar({
   link,
   watched,
+  waitingForTurn = false,
   watcher,
   agentLabel,
   headingId,
@@ -283,7 +285,7 @@ export function WatcherBar({
   const preset = watcherPresetName(link.preset);
   const summary = `Watcher for ${title}: ${agentLabel}, ${preset}`;
   const resumeUnavailable = !actions || pending !== null || resumeBlocked !== null;
-  const checkUnavailable = !actions || pending !== null || waking;
+  const checkUnavailable = !actions || pending !== null || waking || waitingForTurn;
   const reviewUnavailable = checkUnavailable || paused || link.status === "detached";
   const openChat = attention !== null && !paused ? onOpenWatcherChat : null;
   const primaryUnavailable = openChat ? false : paused ? resumeUnavailable : checkUnavailable;
@@ -311,7 +313,7 @@ export function WatcherBar({
       </div>
       <div className="watcher-bar-actions">
         <TooltipButton
-          tooltip={paused && resumeBlocked ? resumeBlocked : ""}
+          tooltip={paused ? resumeBlocked ?? "" : waitingForTurn ? "Start a turn in the main chat first." : ""}
           className="watcher-text-button"
           aria-disabled={primaryUnavailable || undefined}
           onClick={() => {

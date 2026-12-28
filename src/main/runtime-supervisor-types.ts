@@ -189,6 +189,7 @@ export interface RuntimeSupervisorOptions {
   credentialRequestTimeoutMs?: number;
   secureFileBroker?: RuntimeSecureFileBroker;
   agentBrowserBroker?: RuntimeAgentBrowserBroker;
+  desktopSession?: import("./desktop/coordinator").CreateDesktopSession;
   issueEvidenceBroker?: import("./runtime-issue-evidence-coordinator.js").RuntimeIssueEvidenceBroker;
   conversationAttachmentStoreRunner?: ConversationAttachmentStoreAnyOperationRunner;
   documentPreparationRunner?: DocumentPreparationRunner;

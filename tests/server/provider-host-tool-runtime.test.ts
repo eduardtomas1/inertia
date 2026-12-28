@@ -54,6 +54,40 @@ function deferred() {
 }
 
 describe("provider host-tool cancellation authority", () => {
+  it("clears a turn approval when its host operation is revoked before a decision", async () => {
+    const revoked = deferred();
+    const decisions: string[] = [];
+    const { invoke, owner, approvals, resolved } = fixture(async (call) => {
+      const decision = call.requestApproval({ ...approval, scope: "turn" });
+      void decision.then((value) => decisions.push(value));
+      await Promise.race([decision, revoked.promise]);
+      return { success: false, text: "revoked" };
+    });
+    const result = invoke("desktop");
+    await vi.waitFor(() => expect(approvals).toHaveLength(1));
+    const request = approvals[0]!;
+    expect(request.scope).toBe("turn");
+    expect(request.cwd).toBeUndefined();
+    revoked.resolve();
+    expect((await result).text).toBe("revoked");
+    expect(decisions).toEqual(["cancel"]);
+    expect(resolved).toEqual([[request.requestId, "cancelled"]]);
+    expect(owner.respondToApproval(request.requestId, "approve")).toBe(false);
+  });
+
+  it("preserves the working folder for approvals without turn-wide access", async () => {
+    const { invoke, owner, approvals } = fixture(async (call) => {
+      const decision = await call.requestApproval(approval);
+      return { success: decision === "approve", text: decision };
+    });
+    const result = invoke("ordinary");
+    await vi.waitFor(() => expect(approvals).toHaveLength(1));
+    expect(approvals[0]?.cwd).toBe("/project");
+    expect(approvals[0]?.scope).toBeUndefined();
+    expect(owner.respondToApproval(approvals[0]!.requestId, "approve")).toBe(true);
+    expect((await result).success).toBe(true);
+  });
+
   it("does not dispatch an already-cancelled call or allow its identity to be replayed", async () => {
     const dispatch = vi.fn(async () => ({ success: true, text: "created" }));
     const { invoke, owner, approvals } = fixture(dispatch);

@@ -2,6 +2,15 @@ import type { SnapshotRect } from "../shared/snapshots.js";
 
 interface SnapshotImageScale { x: number; y: number }
 
+export function protectedGeometry(rectangles: readonly SnapshotRect[]): string {
+  return JSON.stringify(rectangles.map(({ x, y, width, height }) => JSON.stringify([x, y, width, height])).sort());
+}
+
+export function windowImageSize(shot: { width: number; height: number }, maxEdge: number) {
+  const scale = Math.min(1, maxEdge / shot.width, maxEdge / shot.height);
+  return { scale, width: Math.max(1, Math.round(shot.width * scale)), height: Math.max(1, Math.round(shot.height * scale)) };
+}
+
 export function snapshotImageScale(
   frame: SnapshotRect, image: { width: number; height: number }, pixelTolerance = Infinity,
 ): SnapshotImageScale | null {

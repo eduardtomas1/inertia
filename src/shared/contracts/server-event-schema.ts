@@ -462,6 +462,7 @@ function approvalRequest(value: unknown): boolean {
   )
     && providerId(value, "providerId")
     && oneOf(value, "kind", SERVER_EVENT_OPTIONS.approvalKinds)
+    && (value.scope === undefined || value.scope === "turn")
     && ["detail", "command", "cwd", "reason"].every((key) =>
       nullableStringField(value, key))
     && (value.networkScope === null

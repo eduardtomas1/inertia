@@ -211,6 +211,7 @@ export class TurnInteractionCoordinator {
     this.options.streams.flush(active, "reasoning");
     const pending: AgentApprovalRequest = {
       id: request.requestId,
+      ...(request.scope === "turn" ? { scope: request.scope } : {}),
       providerId: active.turn.providerId,
       conversationId: active.conversation.id,
       runId: active.turn.runId,

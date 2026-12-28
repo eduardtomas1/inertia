@@ -15,6 +15,7 @@ import { WORKSPACE_TOOL_DEFINITIONS } from "./workspace-host-tools";
 import type { ProjectPreferences } from "../../shared/project-preferences";
 import { SECRET_REQUEST_TOOL_DEFINITION } from "./agent-secrets/secret-request-host-tool";
 import { CAD_INSTRUCTION, CAD_TOOL_DEFINITIONS } from "./cad-host-tools";
+import { DESKTOP_INSTRUCTION, DESKTOP_TOOL_DEFINITIONS } from "./desktop-host-tools";
 import {
   FULL_HARNESS_CAPABILITY_OFFER,
   HarnessCapabilityRegistry,
@@ -30,6 +31,7 @@ export const INERTIA_ORCHESTRATION_PACK_ID = "inertia.orchestration";
 export const INERTIA_FRONTEND_WORKBENCH_PACK_ID = "inertia.frontend-workbench";
 export const INERTIA_SECRETS_PACK_ID = "inertia.secrets";
 export const INERTIA_CAD_PACK_ID = "inertia.cad";
+export const INERTIA_DESKTOP_PACK_ID = "inertia.desktop";
 
 export type OrchestrationExposureMode = "claude" | "codex-native" | "proxy";
 
@@ -52,6 +54,11 @@ export const BROWSER_ACCESS_DISABLED: HarnessCapabilityWithholding = Object.free
 export const CAD_ACCESS_DISABLED: HarnessCapabilityWithholding = Object.freeze({
   code: "cad_disabled",
   message: "CAD tools are off in this project's settings. The user can turn on Agent CAD tools in the project settings, then start a new chat.",
+});
+
+export const DESKTOP_ACCESS_DISABLED: HarnessCapabilityWithholding = Object.freeze({
+  code: "desktop_disabled",
+  message: "Computer use is off. Enable it in project settings. Existing Codex threads may require a new chat.",
 });
 
 const OFFERS = new Map<string, HarnessCapabilityTurnOffer>();
@@ -101,19 +108,20 @@ const ORCHESTRATION_INSTRUCTION: HiddenProviderInstruction = orchestrationInstru
 );
 
 export function inertiaCapabilityOfferForProject(
-  preferences: Partial<Pick<ProjectPreferences, "browserAccess" | "cadAccess">> | null | undefined,
+  preferences: Partial<Pick<ProjectPreferences, "browserAccess" | "cadAccess" | "desktopAccess">> | null | undefined,
   options: InertiaCapabilityOfferOptions = {},
 ): HarnessCapabilityTurnOffer {
   const browserOff = preferences?.browserAccess === false;
   const cadOff = preferences?.cadAccess !== true;
+  const desktopOff = preferences?.desktopAccess !== true;
   const subagent = options.subagent === true;
   const orchestration = options.orchestration
     ? { ...options.orchestration, subagent }
     : subagent
       ? { ...DEFAULT_ORCHESTRATION_OPTIONS, subagent: true }
       : undefined;
-  if (!browserOff && !cadOff && !subagent && !orchestration) return FULL_HARNESS_CAPABILITY_OFFER;
-  const key = `${String(browserOff)}:${String(cadOff)}${subagent ? ":sub" : ""}${
+  if (!browserOff && !cadOff && !desktopOff && !subagent && !orchestration) return FULL_HARNESS_CAPABILITY_OFFER;
+  const key = `${String(browserOff)}:${String(cadOff)}:${String(desktopOff)}${subagent ? ":sub" : ""}${
     orchestration ? `:${String(orchestration.nativeSubagents)}:${orchestration.exposure}` : ""
   }`;
   let offer = OFFERS.get(key);
@@ -121,6 +129,7 @@ export function inertiaCapabilityOfferForProject(
     const withheld = new Map<string, HarnessCapabilityWithholding>();
     if (browserOff) withheld.set(INERTIA_FRONTEND_WORKBENCH_PACK_ID, BROWSER_ACCESS_DISABLED);
     if (cadOff) withheld.set(INERTIA_CAD_PACK_ID, CAD_ACCESS_DISABLED);
+    if (desktopOff) withheld.set(INERTIA_DESKTOP_PACK_ID, DESKTOP_ACCESS_DISABLED);
     const packInstructions = orchestration
       ? new Map<string, readonly HiddenProviderInstruction[]>([
           [INERTIA_ORCHESTRATION_PACK_ID, Object.freeze([orchestrationInstruction(orchestration)])],
@@ -188,6 +197,7 @@ interface InertiaHarnessCapabilityInput {
   browserEnabled: boolean;
   secretsEnabled?: boolean;
   cadEnabled?: boolean;
+  desktopEnabled?: boolean;
   invoke: HarnessCapabilityTool["invoke"];
   /** Durable record of what each Codex thread registered when it started. */
   threadRegistrations?: ThreadToolRegistrations;
@@ -287,6 +297,20 @@ export function createInertiaHarnessCapabilities(
       tags: ["cad", "permissions"],
       evidenceKinds: ["host-tool-result"],
       scenarioIds: ["cad-preview-then-apply", "single-use-proposal", "in-app-approval"],
+    },
+  });
+  if (input.desktopEnabled) packs.push({
+    id: INERTIA_DESKTOP_PACK_ID,
+    revision: 1,
+    title: "Computer use",
+    summary: "See the desktop and use apps, displays, mouse and keyboard with the chat's access mode.",
+    instructions: [DESKTOP_INSTRUCTION],
+    tools: DESKTOP_TOOL_DEFINITIONS.map((definition) => ({ definition, invoke: input.invoke })),
+    registeredOnlyWhenOffered: true,
+    evaluation: {
+      tags: ["desktop", "accessibility", "permissions"],
+      evidenceKinds: ["host-tool-result"],
+      scenarioIds: ["desktop-window-approval", "desktop-observe-act-verify", "desktop-takeover"],
     },
   });
   return new HarnessCapabilityRegistry(packs, { threadRegistrations: input.threadRegistrations });

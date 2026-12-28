@@ -122,10 +122,13 @@ async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local
       const opened = app.electronApp.waitForEvent("window");
       await decideApproval(approval, "approve");
       panel = await opened;
+      await expect(panel.getByRole("link", { name: /Cancel/u })).toBeVisible();
       form = await openForm(app.testDirectory, title);
       const workshop = await form.firstWindow();
       await expect(workshop).toHaveTitle(title);
-      await form.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.focus());
+      const workshopWindow = await form.browserWindow(workshop);
+      await workshopWindow.evaluate((target) => target.focus());
+      await expect.poll(() => workshopWindow.evaluate((target) => target.isFocused())).toBe(true);
       const choice = panel.locator("body").filter({ has: panel.getByText(title, { exact: true }) });
       const selection = choice.getByRole("link", { name: /Share window/u });
       await expect(selection).toBeVisible();

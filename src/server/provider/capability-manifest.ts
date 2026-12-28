@@ -286,6 +286,8 @@ const CORE_NATIVE = {
   "maintenance-update": "negotiated",
 } as const satisfies Partial<Record<ProviderCapabilityId, ProviderCapabilitySupport>>;
 
+const ACP_SDK_VERSION = "2.16.1";
+
 const DEFINITIONS: readonly ManifestDefinition[] = [
   {
     providerId: "codex",
@@ -318,7 +320,7 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     harnessId: "claude-agent-sdk",
     implementationRevision: 1,
     protocolRevision: "claude-agent-sdk/messages-v1",
-    bundledSdkVersion: "0.3.357",
+    bundledSdkVersion: "0.3.358",
     requiresConfiguration: ["custom-backend", "endpoint-selection"],
     support: {
       ...CORE_NATIVE,
@@ -339,8 +341,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "cursor",
     harnessId: "cursor-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.16.0/cursor",
-    bundledSdkVersion: "2.16.0",
+    protocolRevision: `acp-v1/sdk-${ACP_SDK_VERSION}/cursor`,
+    bundledSdkVersion: ACP_SDK_VERSION,
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -364,8 +366,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "kimi",
     harnessId: "kimi-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.16.0/kimi",
-    bundledSdkVersion: "2.16.0",
+    protocolRevision: `acp-v1/sdk-${ACP_SDK_VERSION}/kimi`,
+    bundledSdkVersion: ACP_SDK_VERSION,
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -393,8 +395,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "antigravity",
     harnessId: "antigravity-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.16.0/antigravity",
-    bundledSdkVersion: "2.16.0",
+    protocolRevision: `acp-v1/sdk-${ACP_SDK_VERSION}/antigravity`,
+    bundledSdkVersion: ACP_SDK_VERSION,
     support: {
       ...CORE_NATIVE,
       images: "negotiated",
@@ -409,8 +411,8 @@ const DEFINITIONS: readonly ManifestDefinition[] = [
     providerId: "grok",
     harnessId: "grok-acp",
     implementationRevision: 1,
-    protocolRevision: "acp-v1/sdk-2.16.0/grok",
-    bundledSdkVersion: "2.16.0",
+    protocolRevision: `acp-v1/sdk-${ACP_SDK_VERSION}/grok`,
+    bundledSdkVersion: ACP_SDK_VERSION,
     support: {
       ...CORE_NATIVE,
       images: "negotiated",

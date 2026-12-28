@@ -18,7 +18,8 @@ export interface PiLaunchConfiguration {
   sessionDirectory: string;
 }
 
-export function piNativeTools(platform: NodeJS.Platform = process.platform): string[] {
+export function piNativeTools(platform: NodeJS.Platform = process.platform, readOnly = false): string[] {
+  if (readOnly) return ["read", "grep", "find", "ls"];
   return ["read", "bash", ...(platform === "win32" ? ["powershell"] : []), "edit", "write", "grep", "find", "ls"];
 }
 

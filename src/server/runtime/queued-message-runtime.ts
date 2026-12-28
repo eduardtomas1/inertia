@@ -374,7 +374,7 @@ export function createQueuedMessageRuntime(
         else if (pendingResume !== null) manualSendRetryKey = pendingResume.retryKey;
       }
     }
-    if (first.watcherNote && options.cancelStaleWatcherNote?.(conversationId, first.id)) {
+    if ((first.watcherNote || first.userMessageId !== null) && options.cancelStaleWatcherNote?.(conversationId, first.id)) {
       changed(conversationId);
       if (requestedId !== undefined) throw new RuntimeRequestError("This watcher note is no longer current.");
       return true;

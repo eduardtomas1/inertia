@@ -87,7 +87,7 @@ After **Send**, the card shows its status, such as **Queued · sends after the c
 
 If a queued note leaves the main chat's queue without being sent—because you removed it there, a newer note from the same watcher superseded it, the note became stale (its watcher detached, its finding was dismissed, or the reviewed turn was rolled back), or a route issue blocked it—the card says **Not sent** with the reason, and you can send or dismiss it again. Sending it again or dismissing it withdraws any blocked copy from the queue. A blocked note never holds back the messages queued after it.
 
-Watcher notes queue in FIFO order alongside your own queued messages (and merge with delegated result deliveries by request time). Watcher notes have their own cap, independent of the main chat's 20-item user and agent queue cap: at most **1 waiting note per watcher** (a newer note from the same watcher automatically supersedes its earlier waiting note) and **5 waiting watcher notes in total** across distinct watchers. When 5 watcher notes are already waiting, the new note is refused, its card says **Not sent** with the reason, and you can send it once a slot opens. In the main chat's queue, notes are labelled **From watcher** and follow the main chat's current model selection when they start.
+Watcher notes queue in FIFO order alongside your own queued messages (and merge with delegated result deliveries by request time). Watcher notes have their own cap, independent of the main chat's 20-item user and agent queue cap: at most **1 waiting note per watcher** and **5 waiting watcher notes in total** across distinct watchers. A new automatic finding can replace a waiting automatic note. It never replaces one you chose to send. Earlier findings remain in the dock. When 5 watcher notes are already waiting, the new note is refused, its card says **Not sent** with the reason, and you can send it once a slot opens. In the main chat's queue, notes are labelled **From watcher** and follow the main chat's current model selection when they start.
 
 In the main chat, a delivered note follows a **Note from watcher** divider that names the preset and the watcher's agent, and a steered note carries the same tag. The main agent is told that the note comes from the watcher and, for a note sent automatically, that you didn't choose to send it. The note's **From watcher** label says the same when you point at it. A note is never presented as your own words.
 
@@ -96,14 +96,14 @@ In the main chat, a delivered note follows a **Note from watcher** divider that 
 Choose how to send findings when you add a watcher. For an existing watcher, open **More watcher actions** in the dock.
 
 - **Manual** (the default) keeps findings in the dock until you send them. Choose **Send manually** to switch back.
-- **After turn** queues each finding for the main chat. When the chat is idle and the queue is empty, the finding starts the next turn. Watchers that already sent findings automatically keep this behavior. Choose **Send after turn** in the menu.
+- **After turn** queues the latest finding for the main chat. When the chat is idle and the queue is empty, the finding starts the next turn. Watchers that already sent findings automatically keep this behavior. Choose **Send after turn** in the menu.
 - **Live** sends feedback into the turn being reviewed while the main agent is working. Choose **Send live feedback** in the menu. A delivered note appears in the main chat as **From watcher**. Its card says **automatically · into the running turn**.
 
-The main chat's agent determines when it can receive a note. Codex, Claude Code, OpenCode, Pi and Cursor SDK can take notes during a running turn. Cursor ACP, Kimi Code, Grok and Antigravity can still use live checks. Their findings appear in the dock right away and wait in the main chat's queue until the turn ends.
+The main chat's agent determines when it can receive a note. Codex, Claude Code, OpenCode, Pi and Cursor SDK can take notes during a running turn. Cursor ACP, Kimi Code, Grok and Antigravity can still use live checks. Their findings appear in the dock right away. The latest one waits in the main chat's queue until the turn ends.
 
 Inertia also queues a note if the main agent is waiting for input, declines it or has moved to another turn. If delivery is uncertain, Inertia shows a failed receipt and leaves the decision to retry with you. It avoids automatically repeating the same unresolved finding in the same turn.
 
-Findings stay in the dock when the main turn failed, was stopped or was itself started by a watcher note. This prevents a note from restarting a stopped chat or keeping two agents in a loop. You can still choose **Send** or **Dismiss**. The same queue limits apply to both automatic modes.
+Findings stay in the dock when the main turn failed, was stopped or was itself started by a watcher note. Pausing or switching back to **Manual** stops pending automatic notes from starting a turn. A note you chose to send keeps its place. You can still choose **Send** or **Dismiss**. The same queue limits apply to both automatic modes.
 
 ## Access
 
@@ -169,7 +169,7 @@ Every agent can be a watcher. How a read-only watcher is held to read-only depen
 
 When you choose a route, the dialog repeats this under **Access** for that agent.
 
-For Cursor SDK, open the model chooser and choose **Load Cursor SDK models**. Pick a specific model from the list. If the SDK is unavailable in your installation, you can still use a configured Cursor ACP route.
+In development builds with Cursor SDK enabled, open the model chooser, choose **Load Cursor SDK models** and pick a model. Packaged builds currently support Cursor through Cursor ACP.
 
 A custom backend can watch too, but it can only review what each check sends: it can't read more of the main chat, and the dock says so.
 

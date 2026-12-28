@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { accessModeUnavailableReason } from "@shared/access-modes";
-import { supportsActiveParentFollowUp } from "@shared/follow-up-steer";
 import type {
   AccessMode,
   AppSettings,
@@ -45,6 +44,7 @@ import { useRovingRadios } from "../../hooks/useRovingRadios";
 import { resultEvent, type CommandWithoutId } from "../../lib/runtimeCommands";
 import { runtimeCommandDelivery } from "../../utils/connectionMessages";
 import { watcherErrorText } from "../../utils/watcherCopy";
+import { watcherSupportsLiveFeedback } from "../../utils/watcherLinks";
 import {
   composerRouteReadiness,
   type ComposerRouteRepair,
@@ -381,7 +381,7 @@ export function WatcherAttachDialog({
       profiles: snapshot.backendProfiles ?? [],
     }) : null;
   }, [routeProviderId, selection, snapshot.backendProfiles, snapshot.providers, watchedProviderId]);
-  const routeModel = sdkRoute ? null : routeState?.model;
+  const routeModel = routeState?.model;
   const reasoningOptions = routeModel?.reasoningOptions;
   const reasoningValues = useMemo(() => reasoningOptions?.map(({ value }) => value) ?? [], [reasoningOptions]);
   const defaultReasoning = routeModel?.defaultReasoningEffort ?? "";
@@ -714,8 +714,8 @@ export function WatcherAttachDialog({
         options={WATCHER_DELIVERY_POLICIES}
         value={delivery}
         label={(option) => DELIVERY_LABELS[option]}
-        description={delivery === "live" && !supportsActiveParentFollowUp(watched.modelSelection.harnessId)
-          ? "Checks run while the agent works. This agent receives queued findings after the turn."
+        description={delivery === "live" && !watcherSupportsLiveFeedback(watched)
+          ? "Checks run while the agent works. The latest finding waits in the queue until after the turn."
           : DELIVERY_HINTS[delivery]}
         disabled={submitting}
         onPick={setDelivery}

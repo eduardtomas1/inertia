@@ -28,6 +28,63 @@ function fixture() {
 }
 
 describe("Cursor SDK account cleanup quarantine", () => {
+  it("restores a saved route once for simultaneous checks and keeps it across an unchanged status refresh", async () => {
+    const { controller, invoke } = fixture();
+    const signal = new AbortController().signal;
+    await Promise.all([controller.ensureCatalog(signal), controller.ensureCatalog(signal)]);
+    await controller.ensureCatalog(signal);
+    expect(service.status).toHaveBeenCalledOnce();
+    expect(service.models).toHaveBeenCalledOnce();
+    await invoke.status();
+    expect(() => controller.requireModel("fixture-model")).not.toThrow();
+    service.installation.mockReturnValue({ fingerprint: "updated-installation" });
+    await invoke.status();
+    expect(() => controller.requireModel("fixture-model")).toThrow(/catalog/u);
+    service.models.mockResolvedValueOnce([{ id: "replacement", displayName: "Replacement" }]);
+    await controller.ensureCatalog(signal);
+    expect(() => controller.requireModel("fixture-model")).toThrow(/catalog/u);
+    expect(() => controller.requireModel("replacement")).not.toThrow();
+    expect(service.models).toHaveBeenCalledTimes(2);
+  });
+
+  it("never restores models after sign-out and retries an interrupted catalog load", async () => {
+    const { controller, invoke } = fixture();
+    await invoke.status();
+    await invoke.models();
+    service.status.mockResolvedValue({ available: true, hasCredential: false, sdkVersion: CURSOR_SDK_VERSION });
+    await invoke.status();
+    expect(() => controller.requireModel("fixture-model")).toThrow();
+    const signal = new AbortController().signal;
+    await expect(controller.ensureCatalog(signal)).rejects.toThrow();
+    expect(service.models).toHaveBeenCalledOnce();
+    service.status.mockResolvedValue({ available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION });
+    service.models.mockRejectedValueOnce(new Error("Cannot reach the catalog"));
+    await expect(controller.ensureCatalog(signal)).rejects.toThrow();
+    await controller.ensureCatalog(signal);
+    expect(() => controller.requireModel("fixture-model")).not.toThrow();
+  });
+
+  it("checks vault changes before reusing a catalog without launching an account worker on every check", async () => {
+    let generation: string | null = "first";
+    const controller = new CursorSdkController({ stateRoot: "/fixture", credentials: {
+      resolve: async () => null,
+      status: async () => ({ hasSecret: generation !== null, credentialGeneration: generation }),
+    } }, () => ({}));
+    const signal = new AbortController().signal;
+    await controller.ensureCatalog(signal);
+    await controller.ensureCatalog(signal);
+    expect(service.models).toHaveBeenCalledOnce();
+    generation = "next";
+    service.models.mockResolvedValueOnce([{ id: "new-model", displayName: "New model" }]);
+    await controller.ensureCatalog(signal);
+    expect(controller.hasModel("fixture-model")).toBe(false);
+    expect(controller.hasModel("new-model")).toBe(true);
+    generation = null;
+    await expect(controller.ensureCatalog(signal)).rejects.toThrow();
+    expect(controller.hasModel("new-model")).toBe(false);
+    expect(service.models).toHaveBeenCalledTimes(2);
+  });
+
   it.each(["status", "models", "login"] as const)("invalidates launch evidence and all account admission after %s cleanup uncertainty", async (kind) => {
     const { controller, invoke } = fixture();
     await invoke.status();
@@ -42,6 +99,7 @@ describe("Cursor SDK account cleanup quarantine", () => {
     await expect(invoke.status()).rejects.toMatchObject({ code: "process-tree-termination-unconfirmed" });
     await expect(invoke.models()).rejects.toMatchObject({ code: "process-tree-termination-unconfirmed" });
     await expect(invoke.login()).rejects.toMatchObject({ code: "process-tree-termination-unconfirmed" });
+    await expect(controller.ensureCatalog(new AbortController().signal)).rejects.toMatchObject({ code: "process-tree-termination-unconfirmed" });
     expect([service.status, service.models, service.login].map((mock) => mock.mock.calls.length)).toEqual(counts);
     expect(() => controller.requireModel("fixture-model")).toThrow("Refresh Cursor SDK discovery");
   });

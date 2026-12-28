@@ -1090,6 +1090,96 @@ describe("watcher wake runner", () => {
     }
   });
 
+  it.each(["pause", "manual", "active", "detach", "resolved"])("rechecks an unread Claude watcher note before redelivery (%s)", async (change) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("claude") });
+    try {
+      const steer = vi.spyOn(f.provider, "steer");
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery?.state).toBe("sent"));
+      const run = f.provider.runs.get(f.watched.id)!;
+      const finish = run.resolve;
+      const steerId = steer.mock.calls[0]![1].steerId!;
+      run.resolve = (result) => finish({ ...result, unreadFollowUps: [steerId] });
+      if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
+      if (change === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
+      if (change === "detach") await f.command("watcher.detach", { linkId: link.id });
+      if (change === "resolved") {
+        await wakeOnce(f, link.id);
+        await f.finishTurn(watcherId, "SILENT\nResolved: check 1");
+      }
+      await f.finishTurn(f.watched.id, "Done.");
+      if (change === "active") {
+        await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+        expect(f.provider.input(f.watched.id).prompt).toContain("Check the empty line case.");
+      } else {
+        expect(f.provider.inputs.filter(({ conversationId }) => conversationId === f.watched.id)).toHaveLength(1);
+      }
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["pause", "manual"])("withdraws a queued automatic finding when delivery stops (%s)", async (change) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+      if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
+      else await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
+      await f.finishTurn(f.watched.id, "Done.");
+      expect(f.provider.runs.has(f.watched.id)).toBe(false);
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe("failed");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("preserves a manually queued note ahead of later automatic feedback", async () => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach();
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Review the first token.");
+      await f.watchers.delivery.deliver(link.id, feed(f, link.id)[0]!.wakeId, "queue", randomUUID());
+      await f.command("watcher.update", { linkId: link.id, delivery: "live" });
+      await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Review the last token.");
+      expect(f.store.queuedMessages.list(f.watched.id)).toMatchObject([{ content: "Review the first token." }]);
+      await f.finishTurn(f.watched.id, "Done.");
+      await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+      expect(f.provider.input(f.watched.id).prompt).toContain("Review the first token.");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("does not resend a live finding after switching to after-turn delivery", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery?.state).toBe("sent"));
+      await f.command("watcher.update", { linkId: link.id, delivery: "auto" });
+      await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      expect(f.provider.steerCalls).toHaveLength(1);
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("queues an automatic watcher's finding behind the running turn without steering", async () => {
     const f = await createWatcherFixture();
     try {

@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Ellipsis } from "lucide-react";
 
 import { watcherAccessLabel } from "@shared/access-labels";
-import { supportsActiveParentFollowUp } from "@shared/follow-up-steer";
 import type { ConversationShell } from "@shared/contracts";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { WatcherLinkView } from "@shared/watcher";
@@ -18,7 +17,7 @@ import {
   watcherPhaseAttention,
   watcherPhaseText,
 } from "../../utils/watcherCopy";
-import { watcherEventsText, watcherPresetName } from "../../utils/watcherLinks";
+import { watcherEventsText, watcherPresetName, watcherSupportsLiveFeedback } from "../../utils/watcherLinks";
 import type { WatcherActions } from "../../hooks/useWatcherActions";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
 import { TooltipButton } from "../TooltipButton";
@@ -80,8 +79,7 @@ function stateText(link: WatcherLinkView, live: string | null, watched: Conversa
   if (link.status === "waking") return live ?? "Checking…";
   if (link.status === "paused") return "Paused";
   if (link.delivery === "live") {
-    const harness = watched?.status === "running" ? watched.latestTurn?.harnessId : watched?.modelSelection.harnessId;
-    return harness && !supportsActiveParentFollowUp(harness) ? "Live checks · sends after turn" : "Live feedback";
+    return watched && !watcherSupportsLiveFeedback(watched) ? "Live checks · sends after turn" : "Live feedback";
   }
   return link.delivery === "auto" ? "Sends after turn" : "Watching";
 }

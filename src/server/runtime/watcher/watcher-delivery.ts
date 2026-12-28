@@ -117,11 +117,13 @@ function watcherNoteStaleReason(
   conversationId: string,
   attribution: WatcherNoteAttribution,
   requestedAt: string,
+  unreadMessageId: string | null = null,
 ): string | null {
   const link = store.watcherLinks.get(attribution.linkId);
   if (!link || link.status === "detached" || link.watchedConversationId !== conversationId) {
     return "the watcher is no longer watching this chat";
   }
+  if (attribution.automatic && !watcherCanAutoDeliver(link)) return "the watcher stopped automatic delivery";
   const wake = store.watcherLinks.getWake(attribution.wakeId);
   if (!wake || wake.linkId !== attribution.linkId) {
     return "the finding no longer exists";
@@ -129,7 +131,7 @@ function watcherNoteStaleReason(
   if (wake.delivery?.state === "dismissed") {
     return "the finding was dismissed";
   }
-  if (wake.delivery?.state === "sent") {
+  if (wake.delivery?.state === "sent" && (!unreadMessageId || wake.deliveredMessageId !== unreadMessageId)) {
     return "the finding was already sent";
   }
   if (attribution.automatic && wake.resolvedBySequence !== null) {
@@ -141,7 +143,7 @@ function watcherNoteStaleReason(
   if (attribution.automatic && wake.watchedTurnId !== null) {
     const turn = store.watcherLinks.digest.turn(conversationId, wake.watchedTurnId);
     if (watcherTargetStopped(store, turn)) return "the reviewed turn stopped";
-    if (attribution.delivery === "steer" && turn?.status !== "running") return "the reviewed turn is no longer running";
+    if (!unreadMessageId && attribution.delivery === "steer" && turn?.status !== "running") return "the reviewed turn is no longer running";
   }
   if (attribution.delivery === "queue" && store.watcherLinks.hasNewerDelivery(link.id, wake.sequence, requestedAt)) {
     return WATCHER_DELIVERY_DETAIL.superseded;
@@ -156,17 +158,20 @@ export function cancelStaleWatcherNote(
   onUndelivered?: (attribution: WatcherNoteAttribution, reason: string) => void,
 ): boolean {
   const item = store.orchestration.queue.getItem(itemId);
-  if (
-    !item
-    || item.threadId !== conversationId
-    || item.kind !== "watcher-note"
-    || (item.state !== "waiting" && item.state !== "blocked")
-    || !item.attribution
-    || !("watcherNote" in item.attribution)
-  ) {
-    return false;
+  if (!item || item.threadId !== conversationId || (item.state !== "waiting" && item.state !== "blocked")) return false;
+  let note: WatcherNoteAttribution | undefined;
+  if (item.kind === "watcher-note" && item.attribution && "watcherNote" in item.attribution) {
+    note = item.attribution.watcherNote;
+  } else if (item.kind === "message" && item.userMessageId && item.createdBy === "system") {
+    try {
+      const message = store.message(item.userMessageId);
+      if (message.conversationId === conversationId && message.role === "user") note = message.watcherNote;
+    } catch {
+      return false;
+    }
   }
-  const reason = watcherNoteStaleReason(store, conversationId, item.attribution.watcherNote, item.requestedAt);
+  if (!note) return false;
+  const reason = watcherNoteStaleReason(store, conversationId, note, item.requestedAt, item.userMessageId);
   if (reason === null) return false;
   store.orchestration.queue.cancel({
     conversationId,
@@ -174,7 +179,7 @@ export function cancelStaleWatcherNote(
     reason: "stale",
     detail: reason,
   });
-  onUndelivered?.(item.attribution.watcherNote, reason);
+  onUndelivered?.(note, reason);
   return true;
 }
 
@@ -410,10 +415,10 @@ export class WatcherDeliveryService {
       ...(automatic ? { automatic: true } : {}),
     });
 
+    if (automatic && this.#deps.store.watcherLinks.hasMatchingDelivery(wake, this.#inFlight.keys())) {
+      throw new RuntimeRequestError("The watcher already reported this finding for this turn.");
+    }
     if (mode === "steer") {
-      if (automatic && this.#deps.store.watcherLinks.hasMatchingDelivery(wake, this.#inFlight.keys())) {
-        throw new RuntimeRequestError("The watcher already reported this finding for this turn.");
-      }
       const latest = this.#deps.store.latestAgentTurnForConversation(watchedId);
       const running = this.#deps.turns.isActive(watchedId);
       const activeHarnessId = latest?.harnessId ?? watched.modelSelection.harnessId ?? null;
@@ -540,6 +545,12 @@ export class WatcherDeliveryService {
         && "watcherNote" in item.attribution
         && item.attribution.watcherNote.linkId === linkId,
     );
+    if (attribution.automatic && priorWaiting?.attribution && "watcherNote" in priorWaiting.attribution
+      && !priorWaiting.attribution.watcherNote.automatic) {
+      return this.#record(linkId, wakeId, {
+        mode: "queue", state: "failed", detail: "a note you chose to send is already queued", deliveryId, automatic: true,
+      });
+    }
     const activeWatcherCount = v2Active.filter(
       (item) => item.kind === "watcher-note" && item.id !== priorWaiting?.id,
     ).length;

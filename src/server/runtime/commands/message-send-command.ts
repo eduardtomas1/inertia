@@ -678,15 +678,16 @@ async function startNewTurn(input: NewTurnInput): Promise<void> {
   if (dependencies.enableProviders) {
     try {
       await awaitMessageSendPreparation(
-        dependencies.verifyProviderInstallation?.(effectiveProviderId)
-          ?? Promise.resolve(),
+        effectiveSelection.harnessId === "cursor-sdk"
+          ? dependencies.backendProfileController.prepareCursorSdk()
+          : dependencies.verifyProviderInstallation?.(effectiveProviderId) ?? Promise.resolve(),
         preparationDeadlineAt,
       );
     } catch (error) {
       await relinquishAttachments();
       throw classifiedMessageSendError(error, "backend-readiness");
     }
-    const selectedProvider = dependencies.providerInfo().find(
+    const selectedProvider = effectiveSelection.harnessId === "cursor-sdk" ? undefined : dependencies.providerInfo().find(
       ({ id }) => id === effectiveProviderId,
     );
     try {

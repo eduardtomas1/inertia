@@ -6,7 +6,7 @@ import type { TurnProviderRuntime } from "../turns/turn-controller-types";
 import { routeUsesTrustedHostBridge } from "../turns/turn-provider-host-tools";
 
 interface WatcherRouteDependencies {
-  backendProfiles: Pick<BackendProfileController, "validateSelection" | "readiness">;
+  backendProfiles: Pick<BackendProfileController, "validateSelection" | "readiness" | "prepareCursorSdk">;
   providers: Pick<TurnProviderRuntime, "resolveModelRoute">;
   providerInfo(): readonly ProviderInfo[];
 }
@@ -31,6 +31,7 @@ export async function watcherRouteReadiness(
   let selection: ModelSelection;
   let route: ReturnType<TurnProviderRuntime["resolveModelRoute"]>;
   try {
+    if (input.harnessId === "cursor-sdk") await dependencies.backendProfiles.prepareCursorSdk();
     selection = dependencies.backendProfiles.validateSelection(input);
     route = dependencies.providers.resolveModelRoute(selection);
   } catch (error) {

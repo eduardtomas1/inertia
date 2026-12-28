@@ -1,7 +1,15 @@
+import type { ConversationShell } from "@shared/contracts";
+import { supportsActiveParentFollowUp } from "@shared/follow-up-steer";
 import type { WatcherLinkView, WatcherPreset } from "@shared/watcher";
 import { INTERFACE_LOCALE } from "../lib/locale";
 
 export const MAX_ACTIVE_WATCHERS = 8;
+
+export function watcherSupportsLiveFeedback(watched: Pick<ConversationShell, "status" | "latestTurn" | "modelSelection">): boolean {
+  const active = watched.status === "running" || watched.status === "needs-input";
+  const harness = active ? watched.latestTurn?.harnessId : null;
+  return supportsActiveParentFollowUp(harness ?? watched.modelSelection.harnessId);
+}
 
 export interface WatcherLinkIndex {
   byWatched: ReadonlyMap<string, WatcherLinkView>;

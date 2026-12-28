@@ -171,11 +171,13 @@ export default async function inertiaPiBridge(pi) {
     })();
     await loading;
   };
-  pi.registerTool(createBashToolDefinition(process.cwd(), { exposeSessionEnvironment: true,
-    spawnHook: (context) => ({ ...context, env: { ...toolEnvironment } }) }));
-  if (process.platform === "win32") pi.registerTool(createPowerShellToolDefinition(process.cwd(), {
-    exposeSessionEnvironment: true, spawnHook: (context) => ({ ...context, env: { ...toolEnvironment } }),
-  }));
+  if (nativeTools && mode !== "read-only") {
+    pi.registerTool(createBashToolDefinition(process.cwd(), { exposeSessionEnvironment: true,
+      spawnHook: (context) => ({ ...context, env: { ...toolEnvironment } }) }));
+    if (process.platform === "win32") pi.registerTool(createPowerShellToolDefinition(process.cwd(), {
+      exposeSessionEnvironment: true, spawnHook: (context) => ({ ...context, env: { ...toolEnvironment } }),
+    }));
+  }
   pi.on("tool_call", async (event, ctx) => {
     if (hostNames.has(event.toolName) && ownedTool(event.toolName)) return;
     if (toolSearchActive && event.toolName === "tool_search" && builtin("tool_search")) return;
@@ -193,7 +195,9 @@ export default async function inertiaPiBridge(pi) {
   });
   const reconcile = () => {
     const keepToolSearch = toolSearchActive && builtin("tool_search");
-    const allowed = pi.getActiveTools().filter((name) => nativeTools || hostNames.has(name) && ownedTool(name) || keepToolSearch && name === "tool_search");
+    const allowed = pi.getActiveTools().filter((name) => hostNames.has(name) && ownedTool(name)
+      || keepToolSearch && name === "tool_search"
+      || nativeTools && (mode !== "read-only" || readOnly.has(name) && builtin(name)));
     for (const name of directHostNames) if (ownedTool(name) && !allowed.includes(name)) allowed.push(name);
     if (keepToolSearch && !allowed.includes("tool_search")) allowed.push("tool_search");
     pi.setActiveTools(allowed);

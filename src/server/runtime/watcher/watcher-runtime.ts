@@ -55,7 +55,7 @@ interface WatcherRuntimeDependencies {
   store: RuntimeStore;
   turns: WatcherRuntimeTurns;
   providers: Pick<TurnProviderRuntime, "resolveModelRoute">;
-  backendProfileController: Pick<BackendProfileController, "validateSelection" | "readiness">;
+  backendProfileController: Pick<BackendProfileController, "validateSelection" | "readiness" | "prepareCursorSdk">;
   providerInfo(): readonly ProviderInfo[];
   policy: WatcherTurnPolicy;
   interaction?: TurnInteractionCommandDependencies;

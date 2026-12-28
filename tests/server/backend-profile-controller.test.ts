@@ -19,7 +19,6 @@ import {
 import type { ProviderId, ProviderInfo } from "../../src/shared/contracts";
 import { RuntimeStore } from "../../src/server/database";
 import { ProviderManager } from "../../src/server/providers";
-import { resolveNativeModelRoute } from "./model-route-fixture";
 import {
   BackendProfileController,
   type BackendCredentialBroker,
@@ -406,10 +405,7 @@ describe("model backend profile controller", () => {
     try {
       controller.attachProviderManager(providers);
       expect(() => controller.validateSelection(selection)).toThrow(/Cursor SDK/u);
-      const resolve = vi.spyOn(providers, "resolveModelRoute").mockImplementation((input) => {
-        if (input.modelId !== selection.modelId) throw new Error("Missing model");
-        return resolveNativeModelRoute(input);
-      });
+      const catalog = vi.spyOn(providers, "hasCursorSdkModel").mockImplementation((id) => id === selection.modelId);
       expect(controller.validateSelection({ ...selection, alias: "Untrusted", contextWindowOverride: 250_000 })).toEqual(selection);
       expect(await controller.readiness(selection, undefined)).toMatchObject({ ready: true });
       for (const invalid of [
@@ -419,7 +415,7 @@ describe("model backend profile controller", () => {
       ]) {
         expect(() => controller.validateSelection({ ...selection, ...invalid })).toThrow();
       }
-      resolve.mockRestore();
+      catalog.mockRestore();
       expect(await controller.readiness(selection, undefined)).toMatchObject({ ready: false });
       expect(() => controller.validateSelection(selection)).toThrow(/Cursor SDK/u);
     } finally {

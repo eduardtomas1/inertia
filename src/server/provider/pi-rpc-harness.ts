@@ -192,8 +192,14 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
           }
         }
       }
-      if (options.hostTools) {
-        host = new ProviderHostToolRuntime({ bridge: options.hostTools, conversationId: input.conversationId, turnId: input.turnId,
+      const watcher = input.readOnlyProfile === "watcher";
+      const offered = options.hostTools;
+      const bridge = watcher && offered ? {
+        definitions: offered.definitions.filter(({ name, readOnly }) => name === "inertia_request_context" && readOnly === true),
+        invoke: offered.invoke.bind(offered),
+      } : offered;
+      if (bridge?.definitions.length) {
+        host = new ProviderHostToolRuntime({ bridge, conversationId: input.conversationId, turnId: input.turnId,
           cwd: input.cwd, onApproval: (request) => emit.rich({ type: "approval", request }),
           onApprovalResolved: (requestId, decision) => emit.rich({ type: "approval-resolved", requestId, decision }) });
         mcp = createProviderHostToolMcpSession(host);
@@ -219,7 +225,7 @@ function startPiRun(options: AgentHarnessStartOptions, dependencies: PiRpcHarnes
       };
       connection = openPiRpcConnection({ executable: config.executable, args: piRpcArguments(config, {
         sessionFile, newSessionId: continuation?.nativeConversationId, extensionFile: resources.file,
-        tools: options.providerNativeToolsAvailable ? piNativeTools() : [],
+        tools: options.providerNativeToolsAvailable ? piNativeTools(process.platform, watcher) : [],
       }), environment: resources.environment, cwd: input.cwd, onEvent,
       spawnProcess: dependencies.spawnProcess, terminateProcessTree: dependencies.terminateProcessTree });
       dialogs = new PiDialogs(emit, redact, (record) => connection!.send(record), `Inertia tool approval:${resources.nonce}`);

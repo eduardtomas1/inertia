@@ -34,6 +34,7 @@ import {
   type ProviderSteerInput,
 } from "../../src/server/provider/contracts";
 import { AGENT_CONTEXT_TOOL_DEFINITION } from "../../src/server/runtime/agent-context-tool";
+import type { BackendProfileController } from "../../src/server/runtime/backends/backend-profile-controller";
 import { FULL_HARNESS_CAPABILITY_OFFER } from "../../src/server/runtime/harness-capabilities";
 import type { TurnInteractionCommandDependencies } from "../../src/server/runtime/commands/turn-interaction-commands";
 import { createQueuedMessageRuntime } from "../../src/server/runtime/queued-message-runtime";
@@ -188,6 +189,7 @@ export function watcherTestSelection(providerId: ProviderInfo["id"] = "codex"): 
 const directories: string[] = [];
 
 export interface WatcherFixtureOptions {
+  backendProfiles?: (store: RuntimeStore) => BackendProfileController;
   watchedSelection?: ModelSelection;
   captureFingerprint?: (path: string, options: CheckoutFingerprintOptions) => Promise<CheckoutFingerprint>;
   providerInfo?: () => ProviderInfo[];
@@ -266,7 +268,8 @@ export async function createWatcherFixture(options: WatcherFixtureOptions = {}) 
   const attachments = await ConversationAttachmentStore.open(directory);
   const abort = new AbortController();
   const tasks = new Set<Promise<unknown>>();
-  const backendProfileController = {
+  const backendProfileController = options.backendProfiles?.(store) ?? {
+    prepareCursorSdk: async () => undefined,
     validateSelection: (selection: ModelSelection) => selection,
     isExternalSelection: () => false,
     readiness: options.readiness ?? (async () => null),

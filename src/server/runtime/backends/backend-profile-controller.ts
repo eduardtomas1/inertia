@@ -53,6 +53,7 @@ import {
 } from "../../database";
 import type { ProviderManagerOptions } from "../../provider/contracts";
 import { ProviderManager } from "../../providers";
+import { isProcessTreeTerminationUnconfirmed } from "../../process-lifecycle";
 import { probeBackendCompatibility } from "./backend-compatibility-probe";
 import { PROVIDER_MAINTENANCE_RECOVERY_MESSAGE } from "../../../shared/provider-maintenance";
 import { BackendProbeError, DEFAULT_TIMEOUT_MS, type HttpBackendProtocol } from "./backend-compatibility-probe/core";
@@ -161,6 +162,17 @@ export class BackendProfileController {
 
   attachProviderManager(providers: ProviderManager): void {
     this.runtime.attachProviderManager(providers);
+  }
+
+  async prepareCursorSdk(): Promise<void> {
+    try {
+      await this.runtime.prepareCursorSdk();
+    } catch (error) {
+      if (isProcessTreeTerminationUnconfirmed(error)) {
+        throw new BackendProfileControllerError("Restart Inertia. Cursor SDK worker cleanup could not be confirmed.");
+      }
+      throw new BackendProfileControllerError("Check Cursor SDK sign-in and refresh its model list.");
+    }
   }
 
   attachProviderMutationGuard(
@@ -753,7 +765,7 @@ export class BackendProfileController {
         || submitted.backendConfigurationRevision !== selection.backendConfigurationRevision
         || !submitted.modelId.trim() || ["default", "provider-default"].includes(submitted.modelId)
         || submitted.reasoningEffort !== null || Object.keys(submitted.providerOptions).length !== 0
-        || !this.runtime.cursorSdkModelAvailable(selection)
+        || !this.runtime.hasCursorSdkModel(selection.modelId)
       ) {
         throw new BackendProfileControllerError("Load Cursor SDK models and select an available model.");
       }

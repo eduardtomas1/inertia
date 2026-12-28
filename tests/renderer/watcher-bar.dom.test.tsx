@@ -185,6 +185,15 @@ describe("watcher bar", () => {
     expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live checks · sends after turn");
   });
 
+  it("describes the active agent while it waits for input after a model switch", () => {
+    const running = runningWatcher();
+    const watched = shell(WATCHED_ID, "Refactor parser", {
+      status: "needs-input", latestTurn: { ...running.latestTurn!, harnessId: "grok-acp" },
+    });
+    render(bar(link({ delivery: "live" }), undefined, undefined, { watched }));
+    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live checks · sends after turn");
+  });
+
   it.each([
     ["auto", "Send after turn", "Sends after turn"],
     ["live", "Send live feedback", "Live feedback"],

@@ -377,6 +377,14 @@ export class ProviderManager {
 
   cursorSdkModels(signal: AbortSignal) { return this.cursorSdkController.discoverModels(signal); }
 
+  hasCursorSdkModel(id: string): boolean { return this.cursorSdkController.hasModel(id); }
+
+  ensureCursorSdkCatalog(): Promise<void> {
+    return this.trackAuxiliary(() => this.cursorSdkController.ensureCatalog(
+      AbortSignal.any([this.lifetimeSignal, AbortSignal.timeout(35_000)]),
+    ));
+  }
+
   loginCursorSdk(onUrl: (url: string) => void, signal: AbortSignal): Promise<{ expiresAt: number }> {
     this.assertProviderConfigurationMutable("cursor");
     return this.cursorSdkController.login(onUrl, signal);

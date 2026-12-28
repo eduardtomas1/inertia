@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFi
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AgentHarnessEvent } from "../../src/server/provider/agent-harness";
+import type { AgentHarnessEvent, AgentHarnessStartOptions } from "../../src/server/provider/agent-harness";
 import { createPiRpcHarness } from "../../src/server/provider/pi-rpc-harness";
 import { piLaunchConfiguration, piNativeTools, piRpcArguments } from "../../src/server/provider/pi-launch";
 import { piModels, piUsage } from "../../src/server/provider/pi-models";
@@ -95,7 +95,8 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 });
 `);
   const events: AgentHarnessEvent[] = [];
-  const start = (extra: Parameters<ReturnType<typeof createPiRpcHarness>["start"]>[0]["input"] | undefined = undefined) => createPiRpcHarness({ startupTimeoutMs: 2000, runTimeoutMs: 10_000 }).start({
+  const start = (extra?: AgentHarnessStartOptions["input"], hostTools?: AgentHarnessStartOptions["hostTools"]) => createPiRpcHarness({ startupTimeoutMs: 2000, runTimeoutMs: 10_000 }).start({
+    hostTools,
     executable, environment: { ...process.env, PI_CODING_AGENT_DIR: home, TEST_API_KEY: "secret-for-pi-tests" },
     input: extra ?? nativeProviderRunInput({providerId:"pi",cwd:root,conversationId:"pi-chat",prompt:"Hello",access:"supervised",interactionMode:"build"}),
     providerNativeToolsAvailable: true, callbacks: { onEvent: (event) => events.push(event) },
@@ -117,6 +118,28 @@ const resumeInput = (test: ReturnType<typeof fixture>, sessionId: string) => nat
   conversationId: "pi-chat", prompt: "Hello", access: "supervised", interactionMode: "build", sessionId });
 
 describe("Pi RPC production harness", () => {
+  it("only advertises file reads to a watcher and drops unrelated host tools and plan instructions", async () => {
+    const test = fixture(handled);
+    const stage = vi.spyOn(piResources, "stagePiBridge");
+    try {
+      const input = nativeProviderRunInput({ providerId: "pi", cwd: test.root, conversationId: "pi-chat",
+        prompt: "Review this change", access: "supervised", interactionMode: "plan" });
+      const result = await test.start({ ...input, readOnlyProfile: "watcher" }, {
+        definitions: [{ name: "test", description: "Test", inputSchema: { type: "object" }, readOnly: false }],
+        invoke: vi.fn(),
+      }).result;
+      expect(result).toMatchObject({ status: "completed", cleanupConfirmed: true });
+      const args = test.spawns()[0]!.args;
+      expect(args[args.indexOf("--tools") + 1]).toBe("read,grep,find,ls");
+      const { environment } = await stage.mock.results[0]!.value;
+      expect(environment.INERTIA_PI_ACCESS).toBe("read-only");
+      expect(environment.INERTIA_PI_INSTRUCTIONS).not.toContain("Prepare a plan");
+      expect(environment.INERTIA_PI_MCP_URL).toBeUndefined();
+    } finally {
+      stage.mockRestore();
+    }
+  });
+
   it.each(["darwin", "linux", "win32"] as const)("selects the supported native shell tools on %s", (platform) => {
     const args = piRpcArguments(piLaunchConfiguration({}), { tools: piNativeTools(platform) });
     const tools = args[args.indexOf("--tools") + 1]!.split(",");

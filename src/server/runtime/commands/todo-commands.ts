@@ -75,7 +75,7 @@ async function assertRouteReady(
 ): Promise<void> {
   if (!dependencies.enableProviders) return;
   const { providerId, selection } = dependencies.creation.canonicalSelection(payload);
-  await dependencies.verifyProviderInstallation?.(providerId);
+  if (selection.harnessId !== "cursor-sdk") await dependencies.verifyProviderInstallation?.(providerId);
   const provider = dependencies.providerInfo().find(({ id }) => id === providerId);
   const readiness = await dependencies.backendProfileController.readiness(selection, provider);
   if (readiness && !readiness.ready) {

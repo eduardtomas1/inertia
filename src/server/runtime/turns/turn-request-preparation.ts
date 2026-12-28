@@ -473,7 +473,7 @@ export function resolveTurnRequest(
     : conversation.modelSelection;
   const effectiveProviderId = providerIdForHarness(effectiveSelection.harnessId)
     ?? conversation.providerId;
-  const selectedProvider = providerInfo.find(
+  const selectedProvider = effectiveSelection.harnessId === "cursor-sdk" ? undefined : providerInfo.find(
     ({ id }) => id === effectiveProviderId,
   );
   const runId = dependencies.id();
@@ -519,7 +519,7 @@ export function resolveTurnRequest(
     dependencies.store.assertConversationProvider(conversation.id, route.providerId);
   }
   const exactProvider = providerInfo.find(({ id }) => id === route.providerId);
-  if (hasSelectionOverride && providerInfo.length > 0 && (!exactProvider || exactProvider.canRun === false)) {
+  if (hasSelectionOverride && route.harnessId !== "cursor-sdk" && providerInfo.length > 0 && (!exactProvider || exactProvider.canRun === false)) {
     throw new QueuedSelectionProviderUnavailableError(
       exactProvider?.statusMessage
         ?? `${PROVIDER_INFO[route.providerId].name} is disabled or unavailable for this queued message.`,

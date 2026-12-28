@@ -152,6 +152,7 @@ export function resolveComposerRouteState(input: {
 
   const native = providerNativeBackendProfile(providerId);
   const nativeRoute = input.selection.backendProfileId === native.id;
+  const cursorSdk = nativeRoute && input.selection.harnessId === "cursor-sdk";
   if (!nativeRoute && !profile) {
     return resolved(
       providerId,
@@ -171,7 +172,7 @@ export function resolveComposerRouteState(input: {
   if (
     profile
     && (
-      profile.harnessId !== input.selection.harnessId
+      (!cursorSdk && profile.harnessId !== input.selection.harnessId)
       || profile.configurationRevision
         !== input.selection.backendConfigurationRevision
     )
@@ -213,7 +214,18 @@ export function resolveComposerRouteState(input: {
   }
 
   let model: ComposerResolvedModel | undefined;
-  if (nativeRoute) {
+  if (cursorSdk) {
+    const id = input.selection.modelId;
+    if (!id.trim() || id === "default" || id === "provider-default") {
+      return resolved(providerId, provider, profile, undefined,
+        unavailable("Unavailable", "Select a Cursor SDK model", "Load the Cursor SDK model list and choose a model.", null),
+        false, true);
+    }
+    model = {
+      id, label: id, description: "Cursor SDK", isDefault: false, inputModalities: ["text"],
+      reasoningOptions: [], defaultReasoningEffort: "", fastMode: null,
+    };
+  } else if (nativeRoute) {
     if (!provider) {
       return resolved(
         providerId,

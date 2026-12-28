@@ -36,6 +36,7 @@ export interface ChatDetailsUsage {
 
 export interface ChatDetailsCardProps {
   conversationId: string;
+  followedPullRequest?: import("../../pull-request-follow/followActions").FollowTarget;
   checkoutPath: string | undefined;
   preferredEditor: PreferredEditor | undefined;
   detectedEditors: readonly DetectedEditor[] | undefined;

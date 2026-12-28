@@ -20,6 +20,7 @@ import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "../../src/server/p
 import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-erp-build-policies";
 import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-groups";
 import { CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION } from "../../src/server/persistence/migrations/conversation-group-context";
+import { PULL_REQUEST_FOLLOWS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/pull-request-follows";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/project-profiles";
 import { removeDelegatedTasksFromFixture } from "../support/legacy-project-settings-schema";
 import { CUSTOM_AGENTS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/custom-agents";
@@ -105,6 +106,12 @@ const queueItemColumns = [
 ];
 
 function labelSchema(database: Database.Database, version: number): void {
+  if (version < PULL_REQUEST_FOLLOWS_SCHEMA_VERSION) {
+    database.exec(`
+      DROP TRIGGER pull_request_follows_detach;
+      DROP TABLE pull_request_follows;
+    `);
+  }
   if (version < CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION) {
     database.exec(`
       DROP TRIGGER conversation_group_context_insert;
@@ -361,6 +368,10 @@ describe("database health check for settings and subagent columns", () => {
     { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "DROP TRIGGER conversation_group_context_join" },
     { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "DROP TRIGGER conversation_group_context_leave" },
     { version: CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, sql: "DROP TRIGGER conversation_group_context_delete" },
+    { version: PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, sql: "ALTER TABLE pull_request_follows DROP COLUMN status_json" },
+    { version: PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, sql: "DROP INDEX pull_request_follows_due_idx" },
+    { version: PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, sql: "DROP INDEX pull_request_follows_identity_idx" },
+    { version: PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, sql: "DROP TRIGGER pull_request_follows_detach" },
   ])("skips a schema $version backup after $sql", async ({ version, sql }) => {
     const { older, report, messages } = await backups(version, (database) => database.exec(sql));
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: older.filename, invalidBackupsSkipped: 1 });
@@ -371,6 +382,7 @@ describe("database health check for settings and subagent columns", () => {
     ORCHESTRATION_V2_RECEIPT_STATUS_SCHEMA_VERSION, QUEUE_ITEMS_SCHEMA_VERSION, SCHEDULED_TASKS_SCHEMA_VERSION,
     CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION, CONVERSATION_GROUPS_SCHEMA_VERSION, PROJECT_PROFILES_SCHEMA_VERSION,
     CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION,
+    PULL_REQUEST_FOLLOWS_SCHEMA_VERSION,
   ])("restores a complete schema %i backup and upgrades it", async (version) => {
     const { databasePath, newer, report, messages } = await backups(version, () => undefined);
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: newer.filename, invalidBackupsSkipped: 0 });

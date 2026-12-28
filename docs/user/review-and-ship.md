@@ -33,4 +33,8 @@ Choose **Insert template** to use the base branch’s pull request template. **A
 
 Use **Check revision** to compare the published commits, then **Preview** to read the outgoing Markdown. If either branch has moved, **Keep** labels the evidence with its original revisions. **Remove evidence** lets you replace it with results from the current revision.
 
+In **Confidence**, choose **Follow this PR** to link the pull request to the chat. The first check establishes a baseline. New required check failures, requested changes, unresolved review threads and merge conflicts appear in **Needs you**.
+
+Choose **View evidence** to inspect a blocker or **Draft request** to add it to the composer for editing. Nothing is sent automatically. Use the pull request menu in chat details to **Refresh** or **Stop following**. Archiving the chat removes the link.
+
 For every detail and guarantee, see [Git workflows](../GIT_WORKFLOWS.md).

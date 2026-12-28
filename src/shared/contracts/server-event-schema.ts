@@ -8,6 +8,7 @@ import { authoritativeRunState } from "./run-state-schema";
 import { conversationHistoryCursorSchema } from "../conversation-history";
 import { conversationGroupResultValidators } from "./conversation-group-results-schema";
 import { isConversationGroupMembership } from "../conversation-groups";
+import { pullRequestFollowSchema } from "../pull-request-follow";
 import { conversationSelectionResultSchema } from "../conversation-selection";
 import { isConversationAttachmentGallery } from "../conversation-attachment-gallery";
 import { usageResultValidators } from "./usage-results-schema";
@@ -197,6 +198,7 @@ function conversation(value: unknown): value is UnknownRecord {
     && ["markedUnreadAt", "pinnedAt", "snoozedUntil", "parentConversationId"].every((key) => value[key] === undefined || nullableStringField(value, key))
     && (value.relationshipToParent === undefined || value.relationshipToParent === null || value.relationshipToParent === "subagent")
     && (value.group === undefined || value.group === null || isConversationGroupMembership(value.group))
+    && (value.pullRequestFollow === undefined || (value.archivedAt === null && pullRequestFollowSchema.safeParse(value.pullRequestFollow).success))
     && optionalBooleanField(value, "hasHistory");
 }
 

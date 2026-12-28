@@ -229,8 +229,19 @@ button.chat-details-row:focus-visible,
 
 .chat-details-row-state {
   margin-left: 6px;
+}
+
+.chat-details-row-state,
+.chat-details-pr-state {
   color: var(--text-muted);
   font-weight: 400;
+}
+
+.chat-details-pr-error {
+  padding: 0 10px 6px 36px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
 }
 
 .chat-details-row-stat {

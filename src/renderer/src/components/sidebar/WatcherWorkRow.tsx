@@ -6,7 +6,7 @@ import type { WatcherLinkView } from "@shared/watcher";
 import { useWatcherDock } from "../../hooks/useWatcherDock";
 import { startChatDrag } from "../../utils/chatDrag";
 import type { PendingInteractionSource } from "../../utils/pendingInteractionStore";
-import { asksYou, needsYou, workSignal, type SidebarThreadView } from "../../utils/sidebarModel";
+import { asksYou, needsYou, pullRequestAlertText, workSignal, type SidebarThreadView } from "../../utils/sidebarModel";
 import { useWaitingText } from "../../utils/waitingRequests";
 import { watcherRowName, watcherUnseenText } from "../../utils/watcherLinks";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
@@ -54,7 +54,8 @@ export const WatcherWorkRow = memo(function WatcherWorkRow({
   const name = link ? watcherRowName(link.preset) : conversation.title;
   const calls = model !== undefined && needsYou(model);
   const asks = model !== undefined && asksYou(model);
-  const waitingOn = useWaitingText(waiting, [conversation.id, ...delegated], asks);
+  const alert = asks ? null : pullRequestAlertText(conversation);
+  const waitingOn = useWaitingText(waiting, [conversation.id, ...delegated], asks) ?? alert;
   const state = asks ? null : watcherRowState(link);
   const statusLabel = calls || !state ? statusLabels[model?.status ?? "idle"] : null;
   const dock = useWatcherDock(link?.watchedConversationId ?? null);
@@ -65,7 +66,7 @@ export const WatcherWorkRow = memo(function WatcherWorkRow({
   };
   return (
     <div
-      className={clsx("activity-thread is-watcher", asks && "is-asking", active && "is-active", menuOpen && "has-open-menu")}
+      className={clsx("activity-thread is-watcher", (asks || alert) && "is-asking", active && "is-active", menuOpen && "has-open-menu")}
       role="listitem"
       aria-posinset={position}
       aria-setsize={setSize}
@@ -116,7 +117,7 @@ export const WatcherWorkRow = memo(function WatcherWorkRow({
             {unseen && <span className="watcher-work-row-new">{unseen}</span>}
             {state && <span className="watcher-work-row-state">{state}</span>}
           </span>
-          {asks && (
+          {(asks || alert) && (
             <span className="activity-thread-context">
               <span className="activity-thread-context-text" data-waiting-on="">{waitingOn ?? statusLabel}</span>
             </span>

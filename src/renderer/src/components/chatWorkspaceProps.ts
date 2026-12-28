@@ -113,6 +113,7 @@ export type ChatWorkspaceProps = {
   delegation?: DelegationSurface["delegation"];
   conversations?: DelegationSurface["conversations"];
   onDelegationCommand?: DelegationCommandRunner;
+  followedPullRequest?: import("./pull-request-follow/followActions").FollowTarget;
   onOpenConversation?: (conversationId: string) => boolean;
   onConversationContextCommand?: ConversationContextCommandRunner;
   onSecretRequestCommand?: SecretRequestCommandRunner;

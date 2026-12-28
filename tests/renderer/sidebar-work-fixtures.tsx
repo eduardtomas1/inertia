@@ -205,6 +205,7 @@ export function renderSidebar(
     onUnarchiveConversation: vi.fn(),
     onDeleteConversation: vi.fn(),
     onAcknowledgeRun: vi.fn(),
+    onDismissPullRequestAlert: vi.fn(),
     onDismissRun: vi.fn(),
     onOpenProject: vi.fn(),
     onRenameProject: vi.fn(),

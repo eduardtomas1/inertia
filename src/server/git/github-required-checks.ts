@@ -302,6 +302,7 @@ function parseRequiredChecks(
   expected: ExpectedChecks,
   branchTip: string,
   response: unknown,
+  onPending?: () => void,
 ): ReadResult {
   if (!plainObject(response) || (response.errors !== undefined
     && (!Array.isArray(response.errors) || response.errors.length > 0))
@@ -343,12 +344,15 @@ function parseRequiredChecks(
   if (identity.checks && !sameCheckResults(identity.checks, reported)) {
     return unknownRequiredChecks("Check results changed during the refresh. Refresh to check the latest results.");
   }
-  return summarize(expected, latestRuns(reports), `${repositoryBaseUrl}/pull/${identity.number}/checks`);
+  const current = latestRuns(reports);
+  if (current.some(({ state }) => state === "pending" || state === "approval")) onPending?.();
+  return summarize(expected, current, `${repositoryBaseUrl}/pull/${identity.number}/checks`);
 }
 
 export async function readGitHubRequiredChecks(
   identity: PullRequestIdentity,
   run: ReadGitHub,
+  onPending?: () => void,
 ): Promise<ReadResult> {
   const { repository, number, baseBranch, headRepository, head, headBranch } = identity;
   if (!REPOSITORY.test(repository) || !REPOSITORY.test(headRepository)
@@ -366,5 +370,5 @@ export async function readGitHubRequiredChecks(
   const response = await run(["api", "graphql", "--input", "-"], JSON.stringify({
     query: QUERY, variables: { owner, name, number },
   }));
-  return parseRequiredChecks(identity, expected, branch.commit.sha, json(response));
+  return parseRequiredChecks(identity, expected, branch.commit.sha, json(response), onPending);
 }

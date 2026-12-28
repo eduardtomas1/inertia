@@ -35,6 +35,7 @@ export function useConversationRowActions({
     | "onAcknowledgeRun"
     | "onCloseConversationSplit"
     | "onDeleteConversation"
+    | "onDismissPullRequestAlert"
     | "onDismissRun"
     | "onMarkConversationUnread"
     | "onOpenConversationInSplit"
@@ -162,6 +163,7 @@ export function useConversationRowActions({
           onCloseConversationSplit={handlers.onCloseConversationSplit}
           onDeleteConversation={handlers.onDeleteConversation}
           onDismiss={dismissMenu}
+          onDismissPullRequestAlert={handlers.onDismissPullRequestAlert}
           onDismissRun={handlers.onDismissRun}
           onOpenConversationInSplit={handlers.onOpenConversationInSplit}
           onOpenConversationInWindow={handlers.onOpenConversationInWindow}

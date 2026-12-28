@@ -73,6 +73,7 @@ import { lazySurface } from "./lazySurface";
 import { failedNotice, failedQuietly } from "./surfaceFailure";
 
 const SubagentNowLines = lazySurface(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }), failedQuietly);
+const PullRequestNotice = lazySurface(() => import("./pull-request-follow/PullRequestNotice"), failedNotice("Pull request status"));
 const ProviderMaintenanceNotice = lazySurface(async () => ({ default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice }), failedNotice("The provider update notice"));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
@@ -143,6 +144,7 @@ export function ChatWorkspace({
   delegation,
   conversations,
   onDelegationCommand,
+  followedPullRequest,
   onOpenConversation,
   onConversationContextCommand,
   onSecretRequestCommand,
@@ -964,6 +966,9 @@ export function ChatWorkspace({
           />
         )}
         <RuntimeConnectionStatus />
+        {followedPullRequest && <Suspense fallback={null}>
+          <PullRequestNotice key={followedPullRequest.follow.linkId} {...followedPullRequest} />
+        </Suspense>}
         {statusItems}
         {(approvals.length > 0 || surfaceQuestions.length > 0 || pendingSecret !== null) && (
           <PendingRequestStatuses

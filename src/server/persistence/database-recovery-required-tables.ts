@@ -17,6 +17,7 @@ import { CONVERSATION_SUBAGENT_LINEAGE_SCHEMA_VERSION } from "./migrations/conve
 import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "./migrations/conversation-erp-build-policies";
 import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "./migrations/conversation-groups";
 import { CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION } from "./migrations/conversation-group-context";
+import { PULL_REQUEST_FOLLOWS_SCHEMA_VERSION } from "./migrations/pull-request-follows";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "./migrations/project-profiles";
 
 export type DatabaseRequiredTables = readonly (
@@ -342,6 +343,15 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
     "branch",
     "pull_request_url",
   ]],
+  [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, "pull_request_follows", [
+    "conversation_id",
+    "link_id",
+    "host",
+    "repository",
+    "number",
+    "next_poll_at",
+    "status_json",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
@@ -398,6 +408,7 @@ export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
   [CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION, ["conversation_erp_build_policies"]],
   [PROJECT_PROFILES_SCHEMA_VERSION, ["project_profiles", "project_profile_projects"]],
   [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, ["conversation_group_contexts", "conversation_group_assignments"]],
+  [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, ["pull_request_follows"]],
 ];
 
 export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
@@ -453,6 +464,8 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [PROJECT_PROFILES_SCHEMA_VERSION, "project_profiles_position_idx"],
     [PROJECT_PROFILES_SCHEMA_VERSION, "project_profile_projects_project_idx"],
     [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_assignments_group_idx"],
+    [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, "pull_request_follows_due_idx"],
+    [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, "pull_request_follows_identity_idx"],
   ],
   triggers: [
     [99, "watcher_links_active_limit", [
@@ -531,6 +544,11 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
       "after delete on conversations",
       "delete from conversation_group_contexts where group_id = old.group_id",
       "update conversation_group_contexts set revision",
+    ]],
+    [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, "pull_request_follows_detach", [
+      "after update of archived_at, project_id, worktree_path on conversations",
+      "new.archived_at is not null or new.project_id is not old.project_id or new.worktree_path is not old.worktree_path",
+      "delete from pull_request_follows where conversation_id = old.id",
     ]],
   ],
 };

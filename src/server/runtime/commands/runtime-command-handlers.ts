@@ -55,6 +55,7 @@ type ReadDependencies = Parameters<typeof createReadCommandHandlers>[0];
 type CursorSdkLoginDependencies = Parameters<typeof createCursorSdkLoginCommandHandler>[0];
 
 interface RuntimeCommandHandlerServices {
+  pullRequestFollows: import("../pull-request-follows").PullRequestFollows;
   store: RuntimeStore;
   providers: ProviderManager;
   turns: TurnController;
@@ -222,6 +223,7 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
     services.queuedMessages.turnInteractionHandler,
     createConversationCompactionCommandHandler(services.compactionDependencies),
     createSourceControlCommandHandler({
+      pullRequestFollows: services.pullRequestFollows,
       store,
       workspaceRuns,
       turnGitArtifacts: services.turnGitArtifacts,

@@ -881,9 +881,9 @@ which blocks an unknown version and `0.0.0` builds.
 
 Each integration records the provider release it was last read against. The
 weekly drift canary (`.github/workflows/provider-contract-drift.yml`) compares
-the same surfaces with whatever is newest, without credentials. The review of
-2026-12-26 is in
-[dependency-reviews/2026-12-26-providers.md](dependency-reviews/2026-12-26-providers.md).
+the same surfaces with whatever is newest, without credentials. The
+[December 26 provider review](dependency-reviews/2026-12-26-providers.md) and
+[December 28 SDK update](dependency-reviews/2026-12-28.md) cover the releases below.
 
 | Integration | Reviewed release | Where it is held |
 | --- | --- | --- |

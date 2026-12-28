@@ -128,6 +128,20 @@ describe("CI workflow security and supply-chain policies", () => {
     }
   });
 
+  it("builds on the declared Node minimum and exercises the result on Node 22.13", () => {
+    const { engines } = JSON.parse(source("package.json")) as { engines: { node: string } };
+    const steps = ciWorkflow.jobs["node-22-minimum"]!.steps!;
+    const sequence = steps.map((step) => step.with?.["node-version"] ?? step.run).filter(Boolean);
+    expect(engines.node).toBe(`>=${sequence[0]} <23`);
+    expect(sequence).toEqual([
+      expect.stringMatching(/^22\.\d+\.\d+$/u),
+      "npm ci --engine-strict",
+      "npm run check:node-runtime",
+      "22.13.0",
+      "node scripts/check-node-runtime-compatibility.mjs",
+    ]);
+  });
+
   it("installs Linux packages only after a signed index refresh and hash-verifies reused archives", () => {
     const text = source(".github/actions/install-linux-packages/action.yml");
     expect(text).not.toContain("/var/lib/apt/lists");

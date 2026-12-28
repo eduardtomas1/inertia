@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -22,6 +23,7 @@ import { createWorktreeWithOwnershipReceipt } from "../../src/server/git";
 import { GitError } from "../../src/server/git/types";
 import { removeRegisteredWorktree } from "../../src/server/git/worktree-inventory";
 import { inspectProjectIdentity } from "../../src/server/project-identity";
+import { deleteConversationTree } from "../../src/server/runtime/commands/conversation-deletion";
 import {
   createWorktreeCommandHandler,
   type WorktreeCommandDependencies,
@@ -50,7 +52,7 @@ interface Fixture {
   run(command: CommandInput): Promise<ServerEvent>;
   list(): Promise<WorktreeList>;
   remove(path: string): Promise<WorktreeActionOutcome>;
-  owned(title: string): Promise<{ conversationId: string; path: string; branch: string }>;
+  owned(title: string, setupDigest?: string): Promise<{ conversationId: string; path: string; branch: string }>;
   ownershipRow(conversationId: string): unknown;
 }
 
@@ -135,7 +137,7 @@ async function fixture(
       if (value.kind !== "worktree.action") throw new Error("Expected a worktree action.");
       return value.outcome;
     },
-    owned: async (title) => {
+    owned: async (title, setupDigest) => {
       const conversation = store.createConversation(project.id, title);
       const branch = `inertia/${conversation.id.slice(0, 8)}`;
       const target = join(data, "worktrees", conversation.id);
@@ -145,7 +147,7 @@ async function fixture(
         target,
         { branch, createBranch: true, startPoint: "main" },
         {
-          beforeAdd: (token) => store.conversationWorktrees.beginCreation(conversation.id, target, branch, token),
+          beforeAdd: (token) => store.conversationWorktrees.beginCreation(conversation.id, target, branch, token, setupDigest),
           notAdded: () => store.conversationWorktrees.rejectCreation(conversation.id),
           added: (identity) => store.conversationWorktrees.recordCreation(conversation.id, target, branch, identity),
         },
@@ -172,6 +174,43 @@ function branches(workspace: string): string[] {
 }
 
 describe("worktree commands", () => {
+  it("keeps the chat and ownership receipt until setup stops and cleanup is confirmed", async () => {
+    const test = await fixture();
+    const digest = "a".repeat(64);
+    const { conversationId, path } = await test.owned("Preparing", digest);
+    const { store, projectId } = test;
+    const { setup } = store.conversationWorktrees;
+    const receipt = store.conversationWorktrees.get(conversationId);
+    if (receipt?.creationState !== "created") throw new Error("Missing worktree receipt.");
+    const token = receipt.ownershipToken;
+    const ticket = { projectId, conversationId, digest, attempt: 0 };
+    const assertKept = async () => {
+      expect(setup.blocksRemoval(conversationId)).toBe(true);
+      await expect(test.remove(path)).rejects.toThrow(/worktree setup/);
+      await expect(deleteConversationTree({ store } as never, conversationId, randomUUID())).rejects.toThrow(/worktree setup/);
+      expect(() => store.deleteConversation(conversationId)).toThrow(/worktree setup/);
+      expect(() => store.conversationWorktrees.releaseRemovedWorktree(conversationId, token)).toThrow(/receipt/);
+      expect(store.conversationWorktrees.get(conversationId)).toEqual(receipt);
+      expect(existsSync(path)).toBe(true);
+    };
+    await assertKept();
+    expect(setup.transition(ticket, token, "pending", "running")).toBe(true);
+    ticket.attempt += 1;
+    await assertKept();
+    expect(setup.transition(ticket, token, "running", "failed", "cleanup")).toBe(true);
+    await assertKept();
+    const admin = adminDirectory(path);
+    renameSync(path, join(test.root, "temporarily-unavailable"));
+    const prune = () => test.run({ type: "worktree.prune", payload: { projectId } });
+    await prune();
+    expect(existsSync(admin)).toBe(true);
+    expect(store.conversationWorktrees.get(conversationId)).toEqual(receipt);
+    expect(setup.transition(ticket, token, "failed", "skipped")).toBe(true);
+    await prune();
+    expect(existsSync(admin)).toBe(false);
+    expect(store.conversationWorktrees.get(conversationId)?.ownsWorktree).toBe(false);
+  });
+
   it("lists main, owned and foreign worktrees without leaking foreign paths", async () => {
     const test = await fixture();
     const owned = await test.owned("Owned chat");

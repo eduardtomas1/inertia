@@ -123,7 +123,7 @@ function detachedChildTurn(conversationId: string, turn: DetachedLatestTurn): De
 }
 
 function detachedChildShell(conversation: DetachedShell): DetachedShell {
-  const { pullRequestFollow: _follow, ...child } = conversation;
+  const { pullRequestFollow: _follow, worktreeSetup: _setup, ...child } = conversation;
   return {
     ...child,
     providerSessionId: null,
@@ -131,6 +131,16 @@ function detachedChildShell(conversation: DetachedShell): DetachedShell {
     worktreePath: null,
     latestTurn: conversation.latestTurn ? detachedChildTurn(conversation.id, conversation.latestTurn) : null,
   };
+}
+
+function detachedRuns(runs: AppSnapshot["runs"], conversationId: string, shell: DetachedShell | null) {
+  const owned = runs.filter((run) => run.conversationId === conversationId);
+  if (!shell?.worktreeSetup) return owned;
+  return owned.map((run) => run.kind === "source-control" && run.canStop ? { ...run, canStop: false } : run);
+}
+
+function detachedProject({ worktreeSetup: _approval, ...project }: AppSnapshot["projects"][number]) {
+  return project;
 }
 
 function delegatedChildOf(conversation: DetachedShell, parentConversationId: string): boolean {
@@ -153,7 +163,7 @@ export function projectDetachedChatSnapshot(
   const project = projectCandidate?.id === conversation?.projectId ? projectCandidate : null;
 
   return {
-    projects: project ? [project] : [],
+    projects: project ? [detachedProject(project)] : [],
     conversations: conversation
       ? [conversation, ...snapshot.conversations
         .filter((candidate) => delegatedChildOf(candidate, conversationId) && candidate.projectId === conversation.projectId)
@@ -163,9 +173,7 @@ export function projectDetachedChatSnapshot(
       archivedDelegatedChildren: snapshot.archivedDelegatedChildren.filter((child) =>
         child.delegatedFrom.parentConversationId === conversationId && child.projectId === conversation.projectId),
     } : {}),
-    runs: snapshot.runs.filter(
-      (run) => run.conversationId === conversationId,
-    ),
+    runs: detachedRuns(snapshot.runs, conversationId, conversation),
     providers: snapshot.providers.map(({ maintenance: _maintenance, ...provider }) =>
       provider),
     maintenanceOperations: [],
@@ -228,9 +236,7 @@ export function projectRuntimeFrameForAuthority(
             ...frame,
             event: {
               ...frame.event,
-              runs: frame.event.runs.filter(
-                (run) => run.conversationId === authority.conversationId,
-              ),
+              runs: detachedRuns(frame.event.runs, authority.conversationId, frame.event.conversation),
             },
           }
         : runtimeCursorFrame(frame);

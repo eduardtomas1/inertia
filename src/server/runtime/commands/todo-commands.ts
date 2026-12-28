@@ -1,7 +1,7 @@
 import type WebSocket from "ws";
 
-import type { ClientCommand, ProviderInfo, RuntimeMutationEvent, ServerEvent } from "../../../shared/contracts";
-import { todoPromptContent, type Todo } from "../../../shared/todos";
+import type { ClientCommand, Conversation, ProviderInfo, RuntimeMutationEvent, ServerEvent } from "../../../shared/contracts";
+import { todoPromptContent } from "../../../shared/todos";
 import { isAgentTurnTerminalStatus } from "../../../shared/turn-lifecycle";
 import type { RuntimeStore } from "../../database";
 import { RecordNotFoundError } from "../../persistence/errors";
@@ -26,6 +26,7 @@ import {
 } from "./command-router";
 
 const MAX_CONVERSATION_TITLE_LENGTH = 120;
+const FIRST_TURN_FAILURE_MESSAGE = "The chat was created, but its first turn could not start.";
 
 type TodoStartCommand = Extract<ClientCommand, { type: "todo.start" }>;
 type TodoCreateCommand = Extract<ClientCommand, { type: "todo.create" }>;
@@ -117,6 +118,44 @@ function createTodo(store: RuntimeStore, command: TodoCreateCommand): void {
   store.todos.create(draft);
 }
 
+type TodoStarter = { kind: "held" } | { kind: "ready" | "queue-failed"; content: string };
+
+function linkTodo(
+  { store, enableProviders }: TodoCommandDependencies,
+  command: TodoStartCommand,
+  conversation: Conversation,
+): TodoStarter {
+  const { id, replaces } = command.payload;
+  const link = () => store.todos.link(id, conversation.id, { replaces });
+  if (!enableProviders || !conversation.worktreeSetup) {
+    return { kind: "ready", content: todoPromptContent(link()) };
+  }
+  const current = store.todos.get(id);
+  if (!current) throw userError(TODO_MISSING_MESSAGE);
+  const queue = store.orchestration.queue;
+  try {
+    queue.enqueue({
+      conversationId: conversation.id,
+      itemId: command.requestId,
+      commandType: command.type,
+      kind: "message",
+      createdBy: "user",
+      creationSource: "web",
+      origin: "command",
+      content: todoPromptContent(current),
+      modelSelection: conversation.modelSelection,
+      queueHeld: true,
+      afterInsert: link,
+    });
+  } catch (error) {
+    if (error instanceof TodoRepositoryError) throw error;
+    if (queue.getItem(command.requestId)?.threadId !== conversation.id) {
+      return { kind: "queue-failed", content: todoPromptContent(link()) };
+    }
+  }
+  return { kind: "held" };
+}
+
 export function createTodoCommandHandler(
   dependencies: TodoCommandDependencies,
 ): RuntimeCommandHandler {
@@ -135,13 +174,15 @@ export function createTodoCommandHandler(
       activate: false,
     };
     await assertRouteReady(dependencies, payload);
-    const conversation = await dependencies.creation.create(payload, command.requestId);
+    const conversation = await dependencies.creation.create(
+      payload, command.requestId, undefined, { returnOnSetupFailure: true },
+    );
     try {
-      let linked: Todo;
+      let starter: TodoStarter;
       try {
         if (isHeld()) throw new RuntimeRequestError(UPDATE_HOLD_MESSAGE);
         if (replaces !== undefined) assertChatIdle(dependencies, replaces);
-        linked = dependencies.store.todos.link(todo.id, conversation.id, { replaces });
+        starter = linkTodo(dependencies, command, conversation);
       } catch (error) {
         const unlinked = new RuntimeRequestError("The chat was created, but the task could not be linked to it.");
         if (dependencies.store.conversationWorktrees.get(conversation.id)?.ownsWorktree) throw unlinked;
@@ -155,8 +196,15 @@ export function createTodoCommandHandler(
           : new RuntimeRequestError("The task could not be handed to an agent.");
       }
       dependencies.store.lockConversationTitle(conversation.id);
-      const content = todoPromptContent(linked);
-      if (dependencies.enableProviders) {
+      if (starter.kind === "held") {
+        dependencies.broadcast({
+          type: "conversation.queue.changed",
+          conversationId: conversation.id,
+          revision: dependencies.store.orchestration.queue.revision(conversation.id),
+        });
+        dependencies.broadcast({ type: "conversation.detail.invalidated", conversationId: conversation.id });
+      } else if (dependencies.enableProviders && starter.kind === "ready") {
+        const { content } = starter;
         let queued: ReturnType<TodoCommandDependencies["turns"]["queue"]>;
         try {
           queued = dependencies.turns.queue({
@@ -173,16 +221,19 @@ export function createTodoCommandHandler(
               activateConversation: false,
             });
           }
-          throw new RuntimeRequestError("The chat was created, but its first turn could not start.");
+          throw new RuntimeRequestError(FIRST_TURN_FAILURE_MESSAGE);
         }
         if (!dependencies.turns.start(queued.turn.id)) {
           dependencies.turns.failBeforeStart(conversation.id, "The task's chat could not start.");
-          throw new RuntimeRequestError("The chat was created, but its first turn could not start.");
+          throw new RuntimeRequestError(FIRST_TURN_FAILURE_MESSAGE);
         }
       } else {
-        dependencies.store.createMessage(conversation.id, content, "user", [], null, undefined, {
+        dependencies.store.createMessage(conversation.id, starter.content, "user", [], null, undefined, {
           activateConversation: false,
         });
+        if (starter.kind === "queue-failed") {
+          throw new RuntimeRequestError(FIRST_TURN_FAILURE_MESSAGE);
+        }
       }
     } finally {
       dependencies.broadcastSnapshot();

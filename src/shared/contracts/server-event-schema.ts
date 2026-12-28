@@ -32,6 +32,7 @@ import { validatePreMergeConfidence } from "./pre-merge-confidence-schema";
 import { reviewTeamResultValidators } from "./review-team-results-schema";
 import { COLOR_THEME_IDS } from "./app";
 import { projectPreferencesSchema } from "../project-preferences";
+import { worktreeSetupApprovalSchema, worktreeSetupStatusSchema } from "../worktree-setup";
 import { chatMessageSchema as chatMessage, optionalTerminalAssistantMessageSchema as optionalTerminalAssistantMessage } from "./chat-message-schema";
 import { MAX_CONVERSATION_CONTEXT_ATTACHMENTS_PER_MESSAGE, MAX_CONVERSATION_CONTEXT_EXCERPT_BYTES, MAX_CONVERSATION_CONTEXT_MESSAGES, MAX_CONVERSATION_CONTEXT_NOTE_BYTES, MAX_CONVERSATION_CONTEXT_SOURCE_MESSAGES, MAX_CONVERSATION_CONTEXT_TOTAL_BYTES } from "../conversation-context";
 import { appKeybindings } from "./app-keybindings-schema"; import { isWorkingIndicatorSettings } from "../working-indicator"; import { isCompletionSoundSettings } from "../completion-sound";
@@ -133,6 +134,7 @@ function project(value: unknown): boolean {
     && (value.groupingMode === null
       || oneOf(value, "groupingMode", PROJECT_GROUPING))
     && integerFieldAtLeast(value, "gitRepositoryLimit", 1)
+    && (value.worktreeSetup === undefined || worktreeSetupApprovalSchema.safeParse(value.worktreeSetup).success)
     && (value.preferences === undefined || projectPreferencesSchema.safeParse(value.preferences).success);
 }
 
@@ -191,6 +193,7 @@ function conversation(value: unknown): value is UnknownRecord {
     && (value.attentionKind === null || oneOf(value, "attentionKind", ["approval", "input"]))
     && nullableStringField(value, "branch")
     && nullableStringField(value, "worktreePath")
+    && (value.worktreeSetup === undefined || worktreeSetupStatusSchema.safeParse(value.worktreeSetup).success)
     && nullableStringField(value, "providerSessionId")
     && nullableStringField(value, "archivedAt")
     && nullableStringField(value, "settledAt")
@@ -1089,7 +1092,8 @@ const REQUEST_RESULT_VALIDATORS = {
   "conversation.background-tasks": (value) => backgroundTasksResult(value, workspaceRun),
   "conversation.archived": archivedConversationsPage,
   "activity.detail": activityDetailReadResult,
-  "conversation.created": (value) => stringField(value, "conversationId"),
+  "conversation.created": (value) => stringField(value, "conversationId")
+    && (value.worktreeSetupFailed === undefined || value.worktreeSetupFailed === true),
   ...conversationGroupResultValidators,
   "conversation.selection.changed": (value) => conversationSelectionResultSchema.safeParse(value).success,
   "conversation.fork.history": (value) => forkHistoryResultSchema.safeParse(value).success,

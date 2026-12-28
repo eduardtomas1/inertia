@@ -108,6 +108,7 @@ function conversationDependencies(
         hasDraftForTargetWithoutMessages: vi.fn(() => false),
       },
       ...store,
+      conversationWorktrees: { setup: { blocksRemoval: () => false }, ...store.conversationWorktrees },
     } as RuntimeStore,
     conversationAttachments: {
       release: vi.fn(async () => undefined),

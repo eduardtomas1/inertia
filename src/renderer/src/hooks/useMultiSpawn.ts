@@ -56,6 +56,19 @@ type DuoStatusResult = Extract<
   Extract<ServerEvent, { type: "request.result" }>["result"],
   { kind: "duo.status" }
 >;
+type DuoPreparePayload = Extract<CommandWithoutId, { type: "duo.prepare" }>["payload"];
+interface PausedSetup {
+  payload: DuoPreparePayload;
+  preset: MultiSpawnDraft | null;
+  conversationIds: [string, string];
+}
+
+export interface DuoSetupRecovery {
+  openChat: (ordinal: 0 | 1) => void;
+  cancel: () => Promise<void>;
+  resume: (() => Promise<void>) | null;
+}
+
 const DUO_PROJECTS_UNAVAILABLE = "Duo projects unavailable.";
 
 export interface MultiSpawnController {
@@ -66,6 +79,7 @@ export interface MultiSpawnController {
   error: string | null;
   recoveryGuidance: IdentifiedDuoRecoveryGuidance[];
   recoveryStatus: DuoStatusResult | null;
+  setupRecovery: DuoSetupRecovery | null;
   recheckingRecovery: boolean;
   acknowledgingRecovery: boolean;
   retryingComparison: boolean;
@@ -91,6 +105,15 @@ function reconciliationMessage(detail: string): string {
     + `automatically. Refresh to reconcile both chats. ${detail}`;
 }
 
+function assertLaunchStatus(
+  result: Extract<ServerEvent, { type: "request.result" }>["result"],
+  launchId: string,
+): asserts result is DuoStatusResult {
+  if (result.kind !== "duo.status" || result.launchId !== launchId) {
+    throw new Error(INVALID_DUO_RESPONSE);
+  }
+}
+
 function identifiedRecoveryGuidance(
   status: DuoStatusResult,
 ): IdentifiedDuoRecoveryGuidance[] {
@@ -98,6 +121,43 @@ function identifiedRecoveryGuidance(
     ...guidance,
     launchId: status.launchId,
   }));
+}
+
+function setupConversationIds(
+  status: DuoStatusResult,
+  previous?: PausedSetup,
+): [string, string] | null {
+  const [a, b] = status.sides;
+  if (
+    status.state !== "failed" || !status.setupRecovery || status.cancelRequested
+    || !a.conversationId || !b.conversationId || a.conversationId === b.conversationId
+    || a.turnId !== null || b.turnId !== null || status.comparison?.turnId
+    || (previous && (previous.payload.launchId !== status.launchId
+      || previous.conversationIds[0] !== a.conversationId
+      || previous.conversationIds[1] !== b.conversationId))
+  ) return null;
+  return [a.conversationId, b.conversationId];
+}
+
+function preparePayload(
+  launchId: string,
+  draft: MultiSpawnDraft,
+  settings: AppSettings,
+): DuoPreparePayload {
+  return {
+    launchId,
+    prompt: draft.prompt.trim(),
+    sides: [
+      { ...multiSpawnConversationPayload(draft.sides[0], settings), activate: false },
+      { ...multiSpawnConversationPayload(draft.sides[1], settings), activate: false },
+    ],
+    ...(draft.comparison.enabled ? {
+      comparison: {
+        ...multiSpawnComparisonPayload(draft.comparison.side, settings),
+        activate: false as const,
+      },
+    } : {}),
+  };
 }
 
 function orderedPreparedSides(result: DuoPreparedResult): DuoPreparedResult["sides"] {
@@ -168,6 +228,7 @@ export function useMultiSpawn({
   >([]);
   const [recoveryStatus, setRecoveryStatusState] =
     useState<DuoStatusResult | null>(null);
+  const [pausedSetup, setPausedSetup] = useState<PausedSetup | null>(null);
   const [recheckingRecovery, setRecheckingRecovery] = useState(false);
   const [acknowledgingRecovery, setAcknowledgingRecovery] = useState(false);
   const [retryingComparison, setRetryingComparison] = useState(false);
@@ -247,12 +308,17 @@ export function useMultiSpawn({
     }
   }, [presentRecoveryStatus, setActionError]);
 
-  const openJudge = useCallback((conversationId: string): void => {
+  const openDuoChat = useCallback((conversationId: string, target: "judge" | "setup"): void => {
+    const generation = operationGenerationRef.current;
     splitSelectionTransitionsRef.current += 1;
-    void selectConversation("multi-spawn:judge:open", conversationId)
+    void selectConversation(`multi-spawn:${target}:open`, conversationId)
       .then(() => {
         const split = splitConversationIdRef.current;
-        if (split && Object.values(watchedStatusesRef.current).some((status) =>
+        if (target === "setup") {
+          if (operationGenerationRef.current !== generation) return;
+          discardDraftConversation();
+          if (split === conversationId) updateSplitConversationId(null);
+        } else if (split && Object.values(watchedStatusesRef.current).some((status) =>
           status.comparison?.conversationId === conversationId
           && status.sides.some((side) => side.conversationId === split))) {
           updateSplitConversationId(null);
@@ -262,7 +328,8 @@ export function useMultiSpawn({
         focusWorkspace();
       })
       .catch((caught: unknown) => {
-        setActionError(`The judge chat could not be opened. ${errorMessage(caught)}`);
+        const label = target === "judge" ? "judge chat" : "Duo chat";
+        setActionError(`The ${label} could not be opened. ${errorMessage(caught)}`);
       })
       .finally(() => {
         splitSelectionTransitionsRef.current = Math.max(
@@ -272,6 +339,7 @@ export function useMultiSpawn({
       });
   }, [
     closeSidebar,
+    discardDraftConversation,
     focusWorkspace,
     selectConversation,
     setActionError,
@@ -279,6 +347,9 @@ export function useMultiSpawn({
     splitSelectionTransitionsRef,
     updateSplitConversationId,
   ]);
+  const openJudge = useCallback((conversationId: string): void => {
+    openDuoChat(conversationId, "judge");
+  }, [openDuoChat]);
 
   const launchWatch = useDuoLaunchWatch({
     snapshot,
@@ -339,9 +410,7 @@ export function useMultiSpawn({
       type: "duo.status",
       payload: { launchId },
     }));
-    if (event.result.kind !== "duo.status") {
-      throw new Error(INVALID_DUO_RESPONSE);
-    }
+    assertLaunchStatus(event.result, launchId);
     return event.result;
   }, [run]);
 
@@ -360,9 +429,7 @@ export function useMultiSpawn({
         payload: { launchId },
       }));
       if (!isCurrent()) return null;
-      if (cancellation.result.kind !== "duo.status") {
-        throw new Error(INVALID_DUO_RESPONSE);
-      }
+      assertLaunchStatus(cancellation.result, launchId);
       status = cancellation.result;
     }
     return status;
@@ -460,6 +527,34 @@ export function useMultiSpawn({
     trackLaunch,
   ]);
 
+  const refreshSetup = useCallback(async (setup: PausedSetup, generation: number) => {
+    setRecheckingRecovery(true);
+    setReconciliationState("checking");
+    setError(null);
+    try {
+      const isCurrent = () => operationGenerationRef.current === generation;
+      const status = await reconcilePendingLaunch(setup.payload.launchId, isCurrent);
+      if (!status || !isCurrent()) return;
+      const recoverable = setupConversationIds(status, setup);
+      if (!recoverable) setPausedSetup(null);
+      if (!launchRetainsRecoveryIdentity(status) && readPendingMultiSpawnLaunchId(window.localStorage) === status.launchId) {
+        clearPendingMultiSpawnLaunchId(window.localStorage);
+      }
+      setRecoveryGuidance(identifiedRecoveryGuidance(status));
+      setRecoveryStatus(status);
+      setError(!recoverable && status.state === "failed"
+        ? "This Duo can no longer resume. Review the saved chats before starting again."
+        : launchStatusMessage(status));
+      setReconciliationState("clear");
+    } catch (caught) {
+      if (operationGenerationRef.current !== generation) return;
+      setReconciliationState("blocked");
+      setError(`Could not check worktree setup. ${errorMessage(caught)}`);
+    } finally {
+      if (operationGenerationRef.current === generation) setRecheckingRecovery(false);
+    }
+  }, [reconcilePendingLaunch, setRecoveryStatus]);
+
   const openDialog = useCallback(() => {
     if (
       !snapshot?.activeProjectId
@@ -468,6 +563,11 @@ export function useMultiSpawn({
     ) return;
     const generation = operationGenerationRef.current + 1;
     operationGenerationRef.current = generation;
+    setOpen(true);
+    if (pausedSetup) {
+      void refreshSetup(pausedSetup, generation);
+      return;
+    }
     setError("Checking for an unfinished duo…");
     setRecoveryGuidance([]);
     setRecoveryStatus(null);
@@ -475,16 +575,15 @@ export function useMultiSpawn({
     setAcknowledgingRecovery(false);
     setRetryingComparison(false);
     setCancellingComparison(false);
-    setOpen(true);
     void reconcileProjectLaunches([snapshot.activeProjectId], generation);
-  }, [reconcileProjectLaunches, setRecoveryStatus, snapshot?.activeProjectId]);
+  }, [pausedSetup, reconcileProjectLaunches, refreshSetup, setRecoveryStatus, snapshot?.activeProjectId]);
 
   const cancelActiveLaunch = useCallback(async (): Promise<void> => {
     if (cancellingRef.current) return;
     const generation = operationGenerationRef.current + 1;
     operationGenerationRef.current = generation;
     cancelRequestedRef.current = true;
-    const launchId = activeLaunchIdRef.current;
+    const launchId = activeLaunchIdRef.current ?? pausedSetup?.payload.launchId;
     if (!launchId) {
       if (submittingRef.current) {
         submittingRef.current = false;
@@ -508,16 +607,17 @@ export function useMultiSpawn({
         payload: { launchId },
       }));
       if (operationGenerationRef.current !== generation) return;
-      if (event.result.kind !== "duo.status") {
-        throw new Error(INVALID_DUO_RESPONSE);
-      }
-        setRecoveryGuidance(identifiedRecoveryGuidance(event.result));
+      assertLaunchStatus(event.result, launchId);
+      if (!pausedSetup || !setupConversationIds(event.result, pausedSetup)) setPausedSetup(null);
+      setRecoveryGuidance(identifiedRecoveryGuidance(event.result));
       setRecoveryStatus(event.result);
       if (!launchRetainsRecoveryIdentity(event.result)) {
         clearPendingMultiSpawnLaunchId(window.localStorage);
       }
       setOpen(false);
-      setActionError(launchStatusMessage(event.result));
+      setActionError(pausedSetup && event.result.state === "failed"
+        ? null
+        : launchStatusMessage(event.result));
       focusWorkspace();
     } catch (caught) {
       if (operationGenerationRef.current !== generation) return;
@@ -533,7 +633,7 @@ export function useMultiSpawn({
         setCancelling(false);
       }
     }
-  }, [focusWorkspace, run, setActionError, setRecoveryStatus]);
+  }, [focusWorkspace, pausedSetup, run, setActionError, setRecoveryStatus]);
 
   const closeDialog = useCallback(() => {
     if (cancellingRef.current) return;
@@ -545,7 +645,7 @@ export function useMultiSpawn({
     setReconciliationState("idle");
     setError(null);
     setRecoveryGuidance([]);
-    setRecoveryStatus(null);
+    if (!pausedSetup) setRecoveryStatus(null);
     setRecheckingRecovery(false);
     setAcknowledgingRecovery(false);
     /*
@@ -557,79 +657,72 @@ export function useMultiSpawn({
     setRetryingComparison(false);
     setCancellingComparison(false);
     setOpen(false);
-  }, [cancelActiveLaunch, setRecoveryStatus]);
+  }, [cancelActiveLaunch, pausedSetup, setRecoveryStatus]);
 
-  const submit = useCallback(async (draft: MultiSpawnDraft): Promise<void> => {
+  const canResume = open && pausedSetup !== null
+    && recoveryStatus?.setupRecovery === "ready"
+    && recoveryStatus.launchId === pausedSetup.payload.launchId
+    && reconciliationState === "clear"
+    && !recheckingRecovery;
+  const launch = useCallback(async (input: MultiSpawnDraft | PausedSetup): Promise<void> => {
     if (submittingRef.current || cancellingRef.current || !snapshot) return;
-    const validationError = validateMultiSpawnDraft(draft);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
+    const fresh = "prompt" in input;
+    if (fresh) {
+      if (pausedSetup) return;
+      const validationError = validateMultiSpawnDraft(input);
+      if (validationError) {
+        setError(validationError);
+        return;
+      }
+    } else if (input !== pausedSetup || !canResume) return;
     submittingRef.current = true;
     const generation = operationGenerationRef.current + 1;
     operationGenerationRef.current = generation;
     const isCurrent = () => operationGenerationRef.current === generation;
     cancelRequestedRef.current = false;
     setSubmitting(true);
-    setError("Checking for an unfinished duo…");
-    const reconciliation = await reconcileProjectLaunches(
-      [
-        ...draft.sides.map(({ projectId }) => projectId),
-        ...(draft.comparison.enabled
-          ? [draft.comparison.side.projectId]
-          : []),
-      ],
-      generation,
-    );
-    if (!isCurrent() || reconciliation === "stale") return;
-    if (reconciliation === "blocked") {
-      submittingRef.current = false;
-      setSubmitting(false);
-      return;
+    if (fresh) {
+      setError("Checking for an unfinished duo…");
+      const reconciliation = await reconcileProjectLaunches(
+        [
+          ...input.sides.map(({ projectId }) => projectId),
+          ...(input.comparison.enabled ? [input.comparison.side.projectId] : []),
+        ],
+        generation,
+      );
+      if (!isCurrent() || reconciliation === "stale") return;
+      if (reconciliation === "blocked") {
+        submittingRef.current = false;
+        setSubmitting(false);
+        return;
+      }
     }
-    const launchId = crypto.randomUUID();
+    const launchId = fresh ? crypto.randomUUID() : input.payload.launchId;
+    const preset = fresh ? (input.rememberPreset ? input : null) : input.preset;
     activeLaunchIdRef.current = launchId;
     setError(null);
     setActionError(null);
     writePendingMultiSpawnLaunchId(window.localStorage, launchId);
 
+    let payload: DuoPreparePayload | undefined;
+    let nextSetup: PausedSetup | null = fresh ? null : input;
     let prepared = false;
     try {
+      payload = fresh ? preparePayload(launchId, input, settings) : input.payload;
       const prepareEvent = resultEvent(await run("multi-spawn:prepare", {
         type: "duo.prepare",
-        payload: {
-          launchId,
-          prompt: draft.prompt.trim(),
-          sides: [
-            {
-              ...multiSpawnConversationPayload(draft.sides[0], settings),
-              activate: false,
-            },
-            {
-              ...multiSpawnConversationPayload(draft.sides[1], settings),
-              activate: false,
-            },
-          ],
-          ...(draft.comparison.enabled
-            ? {
-                comparison: {
-                  ...multiSpawnComparisonPayload(
-                    draft.comparison.side,
-                    settings,
-                  ),
-                  activate: false as const,
-                },
-              }
-            : {}),
-        },
+        payload,
       }));
       if (!isCurrent()) return;
-      if (prepareEvent.result.kind !== "duo.prepared") {
+      if (prepareEvent.result.kind !== "duo.prepared" || prepareEvent.result.launchId !== launchId) {
         throw new Error(INVALID_DUO_RESPONSE);
       }
       prepared = true;
+      nextSetup = null;
       const sides = orderedPreparedSides(prepareEvent.result);
+      if (!fresh && sides.some((side) => side.conversationId !== input.conversationIds[side.ordinal])) {
+        throw new Error(INVALID_DUO_RESPONSE);
+      }
       if (cancelRequestedRef.current) return;
 
       // The prepare receipt proves both conversation shells and queued turns
@@ -644,12 +737,12 @@ export function useMultiSpawn({
       setOpen(false);
       focusWorkspace();
 
-      const presetStored = draft.rememberPreset
-        ? writeMultiSpawnPreset(window.localStorage, draft)
+      const presetStored = preset
+        ? writeMultiSpawnPreset(window.localStorage, preset)
         : clearMultiSpawnPreset(window.localStorage);
       if (!presetStored) {
         setActionError(
-          draft.rememberPreset
+          preset
             ? "The duo started, but its setup could not be saved locally."
             : "The duo started, but the saved setup could not be cleared locally.",
         );
@@ -661,9 +754,7 @@ export function useMultiSpawn({
         payload: { launchId },
       }));
       if (!isCurrent()) return;
-      if (dispatchEvent.result.kind !== "duo.status") {
-        throw new Error(INVALID_DUO_RESPONSE);
-      }
+      assertLaunchStatus(dispatchEvent.result, launchId);
       const launchMessage = launchStatusMessage(dispatchEvent.result);
       setRecoveryGuidance(identifiedRecoveryGuidance(dispatchEvent.result));
       setRecoveryStatus(dispatchEvent.result);
@@ -689,15 +780,19 @@ export function useMultiSpawn({
           let status = await queryLaunchStatus(launchId);
           if (!isCurrent()) return;
           durableStatusReceived = true;
+          nextSetup = null;
+          const conversationIds = setupConversationIds(status, fresh ? undefined : input);
+          if (payload && conversationIds) {
+            nextSetup = { payload, preset: preset && { ...preset, prompt: "" }, conversationIds };
+            setOpen(true);
+          }
           if (status.state === "recovery-required") {
             const recovery = resultEvent(await run("multi-spawn:cancel", {
               type: "duo.cancel",
               payload: { launchId },
             }));
             if (!isCurrent()) return;
-            if (recovery.result.kind !== "duo.status") {
-              throw new Error(INVALID_DUO_RESPONSE);
-            }
+            assertLaunchStatus(recovery.result, launchId);
             status = recovery.result;
           }
           const message = launchStatusMessage(status);
@@ -706,9 +801,12 @@ export function useMultiSpawn({
           if (!launchRetainsRecoveryIdentity(status)) {
             clearPendingMultiSpawnLaunchId(window.localStorage);
           }
-          setError(message ?? errorMessage(caught));
+          setError(!fresh && status.state === "failed"
+            ? errorMessage(caught)
+            : message ?? errorMessage(caught));
         } catch (statusError) {
           if (!isCurrent()) return;
+          if (!fresh && !durableStatusReceived) setReconciliationState("blocked");
           if (
             !durableStatusReceived
             && runtimeCommandDelivery(statusError) === "rejected"
@@ -735,14 +833,17 @@ export function useMultiSpawn({
         activeLaunchIdRef.current = null;
       }
       if (isCurrent()) {
+        setPausedSetup(nextSetup);
         submittingRef.current = false;
         setSubmitting(false);
       }
     }
   }, [
     activatePreparedConversations,
+    canResume,
     discardDraftConversation,
     focusWorkspace,
+    pausedSetup,
     run,
     reconcileProjectLaunches,
     queryLaunchStatus,
@@ -753,8 +854,10 @@ export function useMultiSpawn({
   ]);
 
   const recheckRecovery = useCallback(async (): Promise<void> => {
-    if (!recoveryStatus || recheckingRecovery || acknowledgingRecovery) return;
+    if (!recoveryStatus || recheckingRecovery || acknowledgingRecovery
+      || submittingRef.current || cancellingRef.current) return;
     const generation = operationGenerationRef.current;
+    if (pausedSetup) return refreshSetup(pausedSetup, generation);
     const launchId = recoveryStatus.launchId;
     const projectIds = [...recoveryProjectIdsRef.current];
     const isCurrent = () =>
@@ -782,9 +885,11 @@ export function useMultiSpawn({
     }
   }, [
     acknowledgingRecovery,
+    pausedSetup,
     reconcileProjectLaunches,
     recheckingRecovery,
     recoveryStatus,
+    refreshSetup,
   ]);
 
   const acknowledgeRecovery = useCallback(async (): Promise<void> => {
@@ -808,9 +913,7 @@ export function useMultiSpawn({
         payload: { launchId },
       }));
       if (!isCurrent()) return;
-      if (event.result.kind !== "duo.status") {
-        throw new Error(INVALID_DUO_RESPONSE);
-      }
+      assertLaunchStatus(event.result, launchId);
       endMutation(launchId);
       setRecoveryStatus(event.result);
       if (projectIds.length === 0) {
@@ -918,9 +1021,7 @@ export function useMultiSpawn({
             type: "duo.comparison.cancel",
             payload: { launchId },
           })));
-      if (event.result.kind !== "duo.status") {
-        throw new Error(INVALID_DUO_RESPONSE);
-      }
+      assertLaunchStatus(event.result, launchId);
       endMutation(launchId);
       if (operationGenerationRef.current !== generation) {
         trackLaunch(event.result);
@@ -953,10 +1054,25 @@ export function useMultiSpawn({
     run,
     trackLaunch,
   ]);
+  const setupActions = useStableActions({
+    openChat: (ordinal: 0 | 1) => {
+      if (!pausedSetup || !open || submittingRef.current || cancellingRef.current) return;
+      closeDialog();
+      openDuoChat(pausedSetup.conversationIds[ordinal], "setup");
+    },
+    cancel: cancelActiveLaunch,
+    resume: async () => {
+      if (pausedSetup) await launch(pausedSetup);
+    },
+  });
+  const setupRecovery = useMemo(() => pausedSetup ? {
+    ...setupActions,
+    resume: canResume ? setupActions.resume : null,
+  } : null, [canResume, pausedSetup, setupActions]);
   const actions = useStableActions({
     openDialog,
     closeDialog,
-    submit,
+    submit: (draft: MultiSpawnDraft) => launch(draft),
     recheckRecovery,
     acknowledgeRecovery,
     retryComparison: () => mutateComparison("retry"),
@@ -969,13 +1085,15 @@ export function useMultiSpawn({
     submitting,
     cancelling,
     launchBlocked: open && (
-      (recoveryStatus !== null && launchRetainsRecoveryIdentity(recoveryStatus))
+      pausedSetup !== null
+      || (recoveryStatus !== null && launchRetainsRecoveryIdentity(recoveryStatus))
       || reconciliationState === "checking"
       || reconciliationState === "blocked"
     ),
     error,
     recoveryGuidance,
     recoveryStatus,
+    setupRecovery,
     recheckingRecovery,
     acknowledgingRecovery,
     retryingComparison,

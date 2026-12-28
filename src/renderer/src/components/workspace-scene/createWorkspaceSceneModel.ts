@@ -28,7 +28,7 @@ import {
   visibleWorkspaceConversation,
   type ConversationWorkspaceOptions,
 } from "./conversationWorkspaceOptions";
-import { reviewTeamContext } from "./sceneConversationState";
+import { reviewTeamContext, worktreeSetupTarget } from "./sceneConversationState";
 
 import type { PlanPanel } from "../PlanPanel";
 import type { WorkspaceSceneProps } from "../WorkspaceScene";
@@ -454,10 +454,7 @@ export function createWorkspaceSceneModel({
     detailState,
     refreshDetail,
   } = projection;
-  const conversation = visibleWorkspaceConversation(
-    persistedConversation,
-    draftConversation,
-  );
+  const conversation = visibleWorkspaceConversation(persistedConversation, draftConversation);
   const chatProjection = visibleChatProjection(
     conversation,
     projection,
@@ -795,6 +792,8 @@ export function createWorkspaceSceneModel({
       delegation: chatProjection.delegation,
       conversations: connection.snapshot?.conversations,
       onDelegationCommand: actions.run,
+      worktreeSetup: worktreeSetupTarget(project, persistedConversation, draftConversation, snapshotConversations,
+        !detached && connection.status === "online" ? actions.run : undefined),
       followedPullRequest: persistedConversation?.pullRequestFollow && !draftConversation ? {
         follow: persistedConversation.pullRequestFollow, conversationId: persistedConversation.id, projectId: persistedConversation.projectId, run: actions.run,
       } : undefined,

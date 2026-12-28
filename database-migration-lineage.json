@@ -1022,6 +1022,11 @@
       "version": 142,
       "name": "PersistReviewTeams",
       "digest": "4f426c6b5d8485f188d34b9b5f4dbd2f9005ac8b8f05858fcda6b679c6244ef5"
+    },
+    {
+      "version": 143,
+      "name": "PersistWorktreeSetup",
+      "digest": "a5ec56c8c6954e3ce8566d019985862f3bfb2fccf44bbdd4e5d3ee005cc4cd83"
     }
   ]
 }

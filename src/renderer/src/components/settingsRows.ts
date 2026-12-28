@@ -146,6 +146,7 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
     "New chats": [
       ["project-model", "Model", ["default model", "project model", "override"]],
       ["project-workspace", "Where new chats run", ["worktree", "checkout", "branch", "workspace"]],
+      ["project-worktree-setup", "Set up new worktrees", ["action", "command", "setup", "prepare", "trust"]],
       ["project-default-access", "Default access", ["access", "full access", "supervised", "auto-accept edits", "permissions"]],
       ["project-browser-access", "Agent browser access", ["preview browser", "browser"]],
       ["project-cad-access", "Agent CAD tools", ["autocad", "sketchup", "cad", "drawing", "model"]],

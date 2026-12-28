@@ -7,12 +7,15 @@ import type { CommandWithoutId } from "../../src/renderer/src/lib/runtimeCommand
 import { RuntimeCommandError } from "../../src/renderer/src/utils/connectionMessages";
 import { MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY } from "../../src/renderer/src/utils/duoPendingLaunch";
 import {
+  initialMultiSpawnDraft,
+  MULTI_SPAWN_PRESET_STORAGE_KEY,
   type MultiSpawnDraft,
   writePendingMultiSpawnLaunchId,
 } from "../../src/renderer/src/utils/multiSpawn";
 import {
   type AppSnapshot,
   defaultSettings,
+  type DuoStatusResult,
   type Project,
   type ProviderInfo,
   type ServerEvent,
@@ -1146,4 +1149,307 @@ describe("Duo third-model comparison dialog", () => {
     expect(hook.result.current.recoveryStatus?.state).toBe("failed");
     expect(hook.result.current.error).toBe("Acknowledgement completed.");
   });
+});
+
+function multiSpawnDraft(): MultiSpawnDraft {
+  const draft = initialMultiSpawnDraft({
+    snapshot, settings, activeProjectId: firstProjectId, routesForSelection: () => [], preset: null,
+  });
+  draft.prompt = "Compare this change.";
+  draft.sides[1].projectId = secondProjectId;
+  return draft;
+}
+
+function pausedDuoRuntime() {
+  const status: DuoStatusResult = {
+    kind: "duo.status", launchId: "", state: "failed", setupRecovery: "waiting",
+    error: "Resolve setup in the saved chats, then resume this Duo.",
+    sides: [
+      { ordinal: 0, conversationId: firstConversationId, turnId: null, dispatchState: "pending" },
+      { ordinal: 1, conversationId: secondConversationId, turnId: null, dispatchState: "pending" },
+    ],
+  };
+  const preparations: Extract<CommandWithoutId, { type: "duo.prepare" }>["payload"][] = [];
+  const run = vi.fn(async (_key: string, command: CommandWithoutId): Promise<ServerEvent> => {
+    const requestId = crypto.randomUUID();
+    if (command.type === "duo.pending") return pendingLaunchesEvent();
+    if (command.type === "conversation.select") return { type: "request.ok", requestId };
+    if (command.type === "duo.prepare") {
+      preparations.push(command.payload);
+      if (preparations.length === 1) {
+        status.launchId = command.payload.launchId;
+        throw new RuntimeCommandError("Worktree setup failed.", "rejected");
+      }
+      return { type: "request.result", requestId, result: {
+        kind: "duo.prepared", launchId: command.payload.launchId, state: "prepared",
+        sides: [
+          { ordinal: 0, conversationId: firstConversationId, turnId: firstTurnId },
+          { ordinal: 1, conversationId: secondConversationId, turnId: secondTurnId },
+        ],
+        comparison: { conversationId: comparisonConversationId },
+      } };
+    }
+    if (command.type === "duo.status") {
+      return { type: "request.result", requestId, result: structuredClone(status) };
+    }
+    if (command.type === "duo.cancel") {
+      return { type: "request.result", requestId, result: {
+        kind: "duo.status", launchId: command.payload.launchId, state: "cancelled",
+        sides: status.sides, error: null,
+      } };
+    }
+    if (command.type === "duo.dispatch") {
+      return { type: "request.result", requestId, result: {
+        kind: "duo.status", launchId: command.payload.launchId, state: "running", error: null,
+        sides: [
+          { ordinal: 0, conversationId: firstConversationId, turnId: firstTurnId, dispatchState: "started" },
+          { ordinal: 1, conversationId: secondConversationId, turnId: secondTurnId, dispatchState: "started" },
+        ],
+      } };
+    }
+    throw new Error(`Unexpected command: ${command.type}`);
+  });
+  const options = {
+    snapshot, settings: { ...settings, newThreadMode: "worktree" as const }, run,
+    request: (command: CommandWithoutId) => run("multi-spawn:background", command),
+    splitSelectionTransitionsRef: { current: 0 },
+    updateSplitConversationId: vi.fn(), showWorkspace: vi.fn(), closeSidebar: vi.fn(),
+    focusWorkspace: vi.fn(), discardDraftConversation: vi.fn(), setActionError: vi.fn(),
+  };
+  return { status, preparations, run, options };
+}
+
+describe("Duo worktree setup recovery", () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("opens the saved chats and resumes only the original Duo after an explicit status check", async () => {
+    const { status, preparations, run, options } = pausedDuoRuntime();
+    const writes = vi.spyOn(window.localStorage, "setItem");
+    function Duo({ switched = false }: { switched?: boolean }) {
+      const current = switched ? { ...snapshot, activeProjectId: secondProjectId } : snapshot;
+      const defaults = switched ? { ...settings, newThreadMode: "local" as const } : options.settings;
+      const duo = useMultiSpawn({ ...options, snapshot: current, settings: defaults });
+      if (!duo.open) return <button type="button" onClick={duo.openDialog}>New duo</button>;
+      return <MultiSpawnDialog
+        {...duo}
+        snapshot={current}
+        settings={defaults}
+        onClose={duo.closeDialog}
+        onSubmit={duo.submit}
+        onRecheckRecovery={duo.recheckRecovery}
+        onOpenProviderSetup={vi.fn()}
+        onOpenBackendSetup={vi.fn()}
+      />;
+    }
+    const view = render(<Duo />);
+    const button = (name: string) => screen.getByRole("button", { name });
+    const brief = "Compare these worktrees privately.";
+    fireEvent.click(button("New duo"));
+    await waitFor(() => expect(button("Start duo")).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Brief for both chats"), { target: { value: `  ${brief}  ` } });
+    fireEvent.change(screen.getByLabelText("Chat B project"), { target: { value: secondProjectId } });
+    fireEvent.click(screen.getByRole("switch", { name: "Add an independent judge" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Remember this setup/u }));
+    fireEvent.click(button("Start duo"));
+
+    const recovery = await screen.findByRole("dialog", { name: "Duo worktree setup" });
+    await waitFor(() => expect(recovery).toHaveFocus());
+    expect(recovery).toHaveTextContent(status.error!);
+    expect(recovery).toHaveTextContent(/Reopen New duo/u);
+    expect(recovery.querySelector("input, textarea, select")).toBeNull();
+    expect(button("Resume duo")).toBeDisabled();
+    expect(options.discardDraftConversation).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(MULTI_SPAWN_PRESET_STORAGE_KEY)).toBeNull();
+    expect(preparations[0]).toMatchObject({
+      prompt: brief, sides: [{ useWorktree: true }, { useWorktree: true, projectId: secondProjectId }],
+      comparison: { projectId: firstProjectId },
+    });
+
+    for (const [letter, conversationId] of [["A", firstConversationId], ["B", secondConversationId]]) {
+      fireEvent.click(button(`Open chat ${letter}`));
+      await waitFor(() => expect(options.showWorkspace).toHaveBeenCalled());
+      expect(run.mock.calls.at(-1)?.[1]).toEqual({ type: "conversation.select", payload: { conversationId } });
+      options.showWorkspace.mockClear();
+      view.rerender(<Duo switched />);
+      fireEvent.click(button("New duo"));
+      await waitFor(() => expect(button("Check again")).toBeEnabled());
+      expect(button("Resume duo")).toBeDisabled();
+    }
+    status.setupRecovery = "ready";
+    fireEvent.click(button("Check again"));
+    await waitFor(() => expect(button("Resume duo")).toBeEnabled());
+    expect(preparations).toHaveLength(1);
+    expect(run.mock.calls.map(([, command]) => command.type)).toEqual([
+      "duo.pending", "duo.pending", "duo.prepare", "duo.status",
+      "conversation.select", "duo.status", "conversation.select", "duo.status", "duo.status",
+    ]);
+    fireEvent.click(button("Resume duo"));
+    await waitFor(() => expect(button("New duo")).toBeEnabled());
+    expect(preparations).toHaveLength(2);
+    expect(preparations[1]).toEqual(preparations[0]);
+    expect(run.mock.calls.slice(-3).map(([, command]) => command.type))
+      .toEqual(["duo.prepare", "conversation.select", "duo.dispatch"]);
+    for (const [, command] of run.mock.calls) {
+      if (command.type === "duo.status" || command.type === "duo.dispatch") {
+        expect(command.payload.launchId).toBe(preparations[0]!.launchId);
+      }
+    }
+    expect(options.updateSplitConversationId).toHaveBeenCalledWith(secondConversationId);
+    const saved = window.localStorage.getItem(MULTI_SPAWN_PRESET_STORAGE_KEY);
+    expect(saved).toContain("Duo verdict");
+    expect(writes).toHaveBeenCalled();
+    for (const [, value] of writes.mock.calls) expect(value).not.toContain(brief);
+    expect(window.localStorage.getItem(MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY)).toBeNull();
+  });
+
+  it("keeps dismissal reversible but forgets the setup on explicit cancellation", async () => {
+    const { options, run, preparations, status } = pausedDuoRuntime();
+    const hook = renderHook(() => useMultiSpawn(options));
+    await act(async () => hook.result.current.submit(multiSpawnDraft()));
+    expect(hook.result.current.launchBlocked).toBe(true);
+    await act(async () => hook.result.current.submit({ ...multiSpawnDraft(), prompt: "Another brief" }));
+    act(() => hook.result.current.closeDialog());
+    expect(hook.result.current.open).toBe(false);
+    status.setupRecovery = "ready";
+    await act(async () => hook.result.current.openDialog());
+    const resume = hook.result.current.setupRecovery!.resume!;
+    expect(resume).toBeTypeOf("function");
+    await act(async () => hook.result.current.setupRecovery!.cancel());
+    expect(run.mock.calls.at(-1)?.[1]).toEqual({ type: "duo.cancel", payload: { launchId: status.launchId } });
+    await act(async () => hook.result.current.openDialog());
+    expect(hook.result.current.setupRecovery).toBeNull();
+    expect(hook.result.current.launchBlocked).toBe(false);
+    await act(async () => resume());
+    expect(preparations).toHaveLength(1);
+    expect(run.mock.calls.at(-1)?.[1].type).toBe("duo.pending");
+  });
+
+  it.each(["cancel", "wrong launch", "resume", "status"] as const)(
+    "retains the original Duo until the server confirms the result of %s",
+    async (operation) => {
+      const { options, run, preparations, status } = pausedDuoRuntime();
+      const hook = renderHook(() => useMultiSpawn(options));
+      status.setupRecovery = "ready";
+      await act(async () => hook.result.current.submit(multiSpawnDraft()));
+      const resume = hook.result.current.setupRecovery!.resume!;
+      if (operation === "status") run.mockRejectedValueOnce(new RuntimeCommandError("The model is busy.", "rejected"));
+      if (operation === "wrong launch") {
+        run.mockResolvedValueOnce({ type: "request.result", requestId: crypto.randomUUID(),
+          result: { ...status, launchId: crypto.randomUUID(), state: "cancelled" } });
+      } else {
+        run.mockRejectedValueOnce(new RuntimeCommandError("Disconnected.", "ambiguous"));
+      }
+      await act(async () => operation === "cancel" || operation === "wrong launch"
+        ? hook.result.current.setupRecovery!.cancel() : resume());
+      expect(hook.result.current.setupRecovery?.resume).toBeNull();
+      await act(async () => resume());
+      expect(preparations).toHaveLength(1);
+      await act(async () => hook.result.current.openDialog());
+      expect(run.mock.calls.at(-1)?.[1]).toEqual({ type: "duo.status", payload: { launchId: status.launchId } });
+      await act(async () => hook.result.current.setupRecovery!.resume!());
+      expect(preparations).toEqual([preparations[0], preparations[0]]);
+      expect(hook.result.current.setupRecovery).toBeNull();
+    },
+  );
+
+  it.each(["prepared", "recovery-required", "wrong receipt"] as const)(
+    "reconciles an accepted resume with a lost reply on reopen (%s)",
+    async (outcome) => {
+      const { options, run, preparations, status } = pausedDuoRuntime();
+      const hook = renderHook(() => useMultiSpawn(options));
+      status.setupRecovery = "ready";
+      await act(async () => hook.result.current.submit(multiSpawnDraft()));
+      run.mockRejectedValueOnce(new RuntimeCommandError("Disconnected.", "ambiguous"));
+      await act(async () => hook.result.current.setupRecovery!.resume!());
+      expect(hook.result.current.open).toBe(false);
+      const { launchId } = status;
+      delete status.setupRecovery;
+      status.state = outcome === "wrong receipt" ? "prepared" : outcome;
+      status.sides[0].turnId = firstTurnId;
+      status.sides[1].turnId = secondTurnId;
+      if (outcome === "wrong receipt") {
+        run.mockResolvedValueOnce({ type: "request.result", requestId: crypto.randomUUID(), result: structuredClone(status) });
+        run.mockResolvedValueOnce({ type: "request.result", requestId: crypto.randomUUID(),
+          result: { ...status, launchId: crypto.randomUUID(), state: "cancelled" } });
+      }
+      await act(async () => hook.result.current.openDialog());
+      if (outcome === "wrong receipt") {
+        expect(hook.result.current.launchBlocked).toBe(true);
+        expect(hook.result.current.setupRecovery?.resume).toBeNull();
+        expect(window.localStorage.getItem(MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY)).toBe(launchId);
+        await act(async () => hook.result.current.recheckRecovery());
+      }
+      expect(run.mock.calls.slice(-2).map(([, command]) => command)).toEqual([
+        { type: "duo.status", payload: { launchId } },
+        { type: "duo.cancel", payload: { launchId } },
+      ]);
+      expect(hook.result.current.recoveryStatus).toMatchObject({ launchId, state: "cancelled" });
+      expect(hook.result.current.setupRecovery).toBeNull();
+      expect(hook.result.current.launchBlocked).toBe(false);
+      expect(window.localStorage.getItem(MULTI_SPAWN_PENDING_LAUNCH_STORAGE_KEY)).toBeNull();
+      expect(preparations).toHaveLength(1);
+      expect(run.mock.calls.some(([, command]) => command.type === "duo.dispatch")).toBe(false);
+    },
+  );
+
+  it("requires a fresh ready status after an unavailable or superseded check", async () => {
+    const { options, run, preparations, status } = pausedDuoRuntime();
+    const hook = renderHook(() => useMultiSpawn(options));
+    await act(async () => hook.result.current.submit(multiSpawnDraft()));
+    status.setupRecovery = "ready";
+    await act(async () => hook.result.current.recheckRecovery());
+    const resume = hook.result.current.setupRecovery!.resume!;
+    run.mockRejectedValueOnce(new RuntimeCommandError("Disconnected.", "ambiguous"));
+    await act(async () => hook.result.current.recheckRecovery());
+    expect(hook.result.current.error).toContain("Disconnected");
+    expect(hook.result.current.setupRecovery?.resume).toBeNull();
+    await act(async () => resume());
+
+    let settle!: (event: ServerEvent) => void;
+    run.mockImplementationOnce(() => new Promise<ServerEvent>((resolve) => { settle = resolve; }));
+    let checking!: Promise<void>;
+    act(() => { checking = hook.result.current.recheckRecovery(); });
+    act(() => hook.result.current.closeDialog());
+    status.setupRecovery = "waiting";
+    await act(async () => hook.result.current.openDialog());
+    await act(async () => {
+      settle({ type: "request.result", requestId: crypto.randomUUID(), result: { ...status, setupRecovery: "ready" } });
+      await checking;
+    });
+    expect(hook.result.current.setupRecovery?.resume).toBeNull();
+    expect(hook.result.current.recoveryStatus?.setupRecovery).toBe("waiting");
+    expect(preparations).toHaveLength(1);
+  });
+
+  it("shows a rejected resume without replacing it with the original setup instructions", async () => {
+    const { options, run, status } = pausedDuoRuntime();
+    const hook = renderHook(() => useMultiSpawn(options));
+    status.setupRecovery = "ready";
+    await act(async () => hook.result.current.submit(multiSpawnDraft()));
+    run.mockRejectedValueOnce(new RuntimeCommandError("The model is unavailable.", "rejected"));
+    await act(async () => hook.result.current.setupRecovery!.resume!());
+    expect(hook.result.current.error).toBe("The model is unavailable.");
+    expect(hook.result.current.setupRecovery?.resume).toBeTypeOf("function");
+    expect(run.mock.calls.slice(-2).map(([, command]) => command.type)).toEqual(["duo.prepare", "duo.status"]);
+    expect(options.updateSplitConversationId).not.toHaveBeenCalled();
+  });
+
+  it.each(["expired", "different chats", "started"] as const)(
+    "drops the saved request when setup recovery is invalidated (%s)",
+    async (reason) => {
+      const { options, preparations, status } = pausedDuoRuntime();
+      const hook = renderHook(() => useMultiSpawn(options));
+      await act(async () => hook.result.current.submit(multiSpawnDraft()));
+      status.setupRecovery = "ready";
+      if (reason === "expired") delete status.setupRecovery;
+      if (reason === "different chats") status.sides[1].conversationId = comparisonConversationId;
+      if (reason === "started") status.sides[1].turnId = secondTurnId;
+      await act(async () => hook.result.current.recheckRecovery());
+      expect(hook.result.current.setupRecovery).toBeNull();
+      expect(preparations).toHaveLength(1);
+      expect(options.updateSplitConversationId).not.toHaveBeenCalled();
+    },
+  );
 });

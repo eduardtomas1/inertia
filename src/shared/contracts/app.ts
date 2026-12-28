@@ -264,6 +264,7 @@ export interface Project {
   workspaceKind?: "scratch";
   /** Optional only for snapshots created before project defaults shipped. */
   preferences?: import("../project-preferences").ProjectPreferences;
+  worktreeSetup?: import("../worktree-setup").WorktreeSetupApproval;
   id: string;
   name: string;
   path: string;
@@ -298,6 +299,7 @@ export interface Conversation {
   attentionKind: ThreadAttentionKind | null;
   branch: string | null;
   worktreePath: string | null;
+  worktreeSetup?: import("../worktree-setup").WorktreeSetupStatus;
   providerSessionId: string | null;
   archivedAt: string | null;
   settledAt: string | null;

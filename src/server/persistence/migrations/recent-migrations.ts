@@ -12,6 +12,7 @@ import { conversationSubagentLineageMigration } from "./conversation-subagent-li
 import { conversationErpBuildPoliciesMigration } from "./conversation-erp-build-policies";
 import { conversationGroupsMigration } from "./conversation-groups";
 import { projectProfilesMigration } from "./project-profiles";
+import { conversationGroupContextMigration } from "./conversation-group-context";
 import { limitResetMigration } from "./limit-reset";
 import { orchestrationV2Migration } from "./orchestration-v2";
 import { nativePiProviderMigration } from "./native-pi-provider";
@@ -129,4 +130,5 @@ export const recentMigrationDefinitions: readonly DatabaseMigrationDefinition[] 
   conversationErpBuildPoliciesMigration,
   conversationGroupsMigration,
   projectProfilesMigration,
+  conversationGroupContextMigration,
 ];

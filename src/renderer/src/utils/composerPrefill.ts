@@ -1,4 +1,5 @@
 import type { AssistantCitation } from "@shared/assistant-citations";
+import type { GroupContextDraftResult } from "@shared/conversation-group-context-schemas";
 import type { AssistantCitationSourceAnchor } from "./assistantTextSelection";
 
 export const COMPOSER_PREFILL_EVENT = "inertia:composer-prefill";
@@ -16,10 +17,13 @@ interface ComposerPrefillTarget {
   /** Read at delivery time: a message box can switch chats while mounted. */
   conversationId(): string;
   receive(text: string): void;
+  receiveGroupDraft?(draft: GroupContextDraftResult): GroupDraftDelivery;
   receiveCitation?(citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor | null): boolean;
 }
 
 const targets: ComposerPrefillTarget[] = [];
+const mounting = new Set<() => void>();
+export type GroupDraftDelivery = "inserted" | "changed" | "busy" | "too-long" | "unavailable";
 
 function currentTarget(conversationId: string): ComposerPrefillTarget | undefined {
   for (let index = targets.length - 1; index >= 0; index -= 1) {
@@ -32,10 +36,35 @@ function currentTarget(conversationId: string): ComposerPrefillTarget | undefine
 /** The most recently mounted message box showing a chat receives prefilled text. */
 export function registerComposerPrefillTarget(target: ComposerPrefillTarget): () => void {
   targets.push(target);
+  for (const ready of mounting) ready();
   return () => {
     const index = targets.lastIndexOf(target);
     if (index >= 0) targets.splice(index, 1);
   };
+}
+
+export function waitForGroupComposer(conversationId: string, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const finish = (ready: boolean): void => {
+      window.clearTimeout(timeout);
+      signal.removeEventListener("abort", cancel);
+      mounting.delete(check);
+      resolve(ready);
+    };
+    const cancel = (): void => finish(false);
+    const check = (): void => {
+      if (currentTarget(conversationId)?.receiveGroupDraft) finish(true);
+    };
+    const timeout = window.setTimeout(cancel, 5_000);
+    if (signal.aborted) return cancel();
+    signal.addEventListener("abort", cancel, { once: true });
+    mounting.add(check);
+    check();
+  });
+}
+
+export function insertGroupDraft(draft: GroupContextDraftResult): GroupDraftDelivery {
+  return currentTarget(draft.target.conversationId)?.receiveGroupDraft?.(draft) ?? "unavailable";
 }
 
 /**

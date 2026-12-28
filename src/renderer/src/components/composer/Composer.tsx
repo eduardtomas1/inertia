@@ -322,12 +322,6 @@ export const Composer = memo(function Composer({
     );
   };
 
-  useComposerPrefill({
-    conversationIdRef, draftValueRef, markEditorChanged, persistDraftChange, setMessage, textareaRef,
-    skipDraftPersistenceRef: editingQueuedRef,
-    receiveCitation: (citation, sourceAnchor) => citations.receiveCitation(citation, sourceAnchor),
-  });
-
   releaseAttachmentRef.current = onReleaseAttachment;
 
   useEffect(() => {
@@ -399,6 +393,14 @@ export const Composer = memo(function Composer({
     flushDraftPersistence,
     resetCitations,
   ]);
+
+  useComposerPrefill({
+    conversation, flushDraftPersistence,
+    groupDraftBusy: disabled || submitting || sending || conversationUpdatePending || routeRepairing,
+    conversationIdRef, draftValueRef, markEditorChanged, persistDraftChange, setMessage, textareaRef,
+    skipDraftPersistenceRef: editingQueuedRef,
+    receiveCitation: (citation, sourceAnchor) => citations.receiveCitation(citation, sourceAnchor),
+  });
 
   const dismissMenuForRun = useEffectEvent(() => {
     if (menu !== "presets" && menu !== "stash") dismissMenu("context-change");

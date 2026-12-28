@@ -200,6 +200,12 @@ export function useWorkGroupHeadings({
         now={now}
         online={online}
         actions={actions}
+        onOpenBrief={() => {
+          const first = block.members[0]?.conversation;
+          if (!first) return;
+          actions.openBrief({ groupId: block.group.id, conversationId: first.id, projectId: first.projectId },
+            () => focusWorkIdentity(`group:${block.key}`));
+        }}
         onStartRename={() => {
           setDraft(block.group.name);
           setRenaming(block.key);

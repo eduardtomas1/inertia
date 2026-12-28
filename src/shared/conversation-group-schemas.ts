@@ -23,6 +23,7 @@ export const conversationGroupSchema = z.strictObject({
 
 export const conversationGroupRosterSchema = z.strictObject({
   group: conversationGroupSchema,
+  contextUndoId: z.uuid().optional(),
   members: z.array(z.strictObject({ conversationId: z.string().min(1), order: z.number().finite() }))
     .min(1)
     .max(CONVERSATION_GROUP_MEMBERS_MAX),

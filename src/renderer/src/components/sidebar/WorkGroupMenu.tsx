@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { CircleCheck, Clock, History, Pencil, Pin, RotateCcw, SquarePen, Ungroup } from "lucide-react";
+import { CircleCheck, Clock, FileText, History, Pencil, Pin, RotateCcw, SquarePen, Ungroup } from "lucide-react";
 import type { Conversation, Project, WorkspaceRun } from "@shared/contracts";
 
 import { threadSnoozePresets } from "../../../../shared/thread-organization";
@@ -34,6 +34,7 @@ export function WorkGroupMenu({
   now,
   online,
   actions,
+  onOpenBrief,
   onStartRename,
   onDismiss,
   onSetPopover,
@@ -46,6 +47,7 @@ export function WorkGroupMenu({
   now: number;
   online: boolean;
   actions: SidebarGroupActions;
+  onOpenBrief: () => void;
   onStartRename: () => void;
   onDismiss: (reason: DismissReason) => void;
   onSetPopover: (node: HTMLDivElement | null) => void;
@@ -126,6 +128,9 @@ export function WorkGroupMenu({
         ))}
       </ThreadSubmenu>
       <div role="separator" />
+      <button type="button" role="menuitem" tabIndex={-1} disabled={!online} onClick={select(onOpenBrief, false)}>
+        <FileText size={14} />Group brief…
+      </button>
       <button type="button" role="menuitem" tabIndex={-1} disabled={!online} onClick={select(onStartRename, false)}>
         <Pencil size={14} />Rename group
       </button>

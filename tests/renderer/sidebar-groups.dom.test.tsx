@@ -61,6 +61,7 @@ function groupActions(): GroupActionMocks & { emit: (event: SidebarGroupEvent) =
     start: vi.fn<SidebarGroupActions["start"]>(),
     starting: vi.fn<SidebarGroupActions["starting"]>(),
     rename: vi.fn<SidebarGroupActions["rename"]>(),
+    openBrief: vi.fn<SidebarGroupActions["openBrief"]>(),
     createChat: vi.fn<SidebarGroupActions["createChat"]>(),
     move: vi.fn<SidebarGroupActions["move"]>(),
     chats: vi.fn<SidebarGroupActions["chats"]>(() => ({ conversations: [], runs: [] })),
@@ -473,6 +474,7 @@ describe("sidebar group actions", () => {
       "Pin group",
       "Settle group",
       "Snooze group",
+      "Group brief…",
       "Rename group",
       "Ungroup chats",
     ]);

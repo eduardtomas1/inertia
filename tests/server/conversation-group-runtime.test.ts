@@ -6,6 +6,7 @@ import { afterEach, expect, it } from "vitest";
 
 import type { ClientCommand, Conversation, ServerEvent } from "../../src/shared/contracts";
 import { parseServerEvent } from "../../src/shared/contracts/server-event-schema";
+import { groupContextIdentity } from "../../src/shared/conversation-group-context";
 import { connectRuntime } from "../support/runtime-event-queue";
 import { SecureFileTestBroker } from "../support/secure-file-test-broker";
 import { startTestRuntime } from "../support/test-runtime";
@@ -73,6 +74,31 @@ async function start() {
   };
   return { request, listed, create, current };
 }
+
+it("returns a scoped brief and a selected draft over the socket without putting notes in snapshots", async () => {
+  const { request, create, current } = await start();
+  const group = { id: "spring", name: "Spring" };
+  const conversationId = await create("Private source title", group);
+  const destination = await create("Private destination title", group);
+  const chats = await current();
+  const target = groupContextIdentity(chats.find((chat) => chat.id === destination)!);
+  const anchor = { conversationId, projectId: target.projectId, groupId: group.id };
+  const loaded = await request({ type: "conversation.group.context.get", payload: anchor });
+  if (loaded.type !== "request.result" || loaded.result.kind !== "conversation.group.context") throw new Error("Missing brief");
+  const saved = await request({ type: "conversation.group.context.save", payload: {
+    ...anchor, brief: "Local brief", decisions: "Keep it local", changes: [], expectedRevision: loaded.result.revision,
+  } });
+  if (saved.type !== "request.result" || saved.result.kind !== "conversation.group.context") throw new Error("Missing save");
+  expect(parseServerEvent(saved)).toEqual(saved);
+  const inserted = await request({ type: "conversation.group.context.draft", payload: {
+    ...anchor, expectedRevision: saved.result.revision, target, confirmedDestination: true,
+    selection: { brief: false, decisions: true, members: [] },
+  } });
+  expect(parseServerEvent(inserted)).toMatchObject({ result: {
+    kind: "conversation.group.context.draft", target, text: "Group notes (for reference)\n\nDecisions\nKeep it local",
+  } });
+  expect(await current()).toEqual(chats);
+});
 
 it("creates a chat in a group under the group's stored name and leaves it awake beside snoozed members", async () => {
   const { request, listed, create } = await start();

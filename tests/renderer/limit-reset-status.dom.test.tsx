@@ -55,7 +55,7 @@ describe("usage limit status", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume at reset" }));
     await screen.findByText("Resume scheduled");
     expect(statusItem()).toHaveAttribute("data-limit-reset-state", "scheduled");
-    expect(statusAnnouncement()).toMatch(/^Resume scheduled\. Resumes /u);
+    await waitFor(() => expect(statusAnnouncement()).toMatch(/^Resume scheduled\. Resumes /u));
     expect(run.mock.calls[1]![0]).toMatchObject({ type: "conversation.limit-reset.schedule", payload: { conversationId, failedTurnId, resetsAt, id: expect.any(String) } });
     fireEvent.click(screen.getByRole("button", { name: "Cancel resume" }));
     await screen.findByRole("button", { name: "Resume at reset" });

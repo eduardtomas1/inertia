@@ -253,6 +253,7 @@ export interface TurnControllerHooks {
    */
   missedRunImageCheck?(): ((input: { attachment: ChatAttachment }) => { path: string; size: number } | null) | null;
   releaseGeneratedAttachments?(paths: readonly string[]): void | Promise<void>;
+  releaseDesktopWindow?(turn: AgentTurn): void;
   /**
    * Required orchestration. Durable owners provide recovery; the controller
    * records failure independently and never blindly replays a callback against

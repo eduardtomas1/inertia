@@ -76,7 +76,7 @@ const INERTIA_SECTION_HEADER = /^([ \t]*(?:Internal provider instructions|Struct
 
 // `[label]` lines: hidden-instruction labels (build mode, capability packs,
 // isolated review, watcher notes).
-const INERTIA_SECTION_LABEL = /^([ \t]*)\[(?=(?:build-mode|inertia-orchestration|inertia-frontend-workbench|inertia-workspace|read-only-diff-review|selected-diff-revision-scope|inertia-watcher|inertia-watcher-note)\])/gimu;
+const INERTIA_SECTION_LABEL = /^([ \t]*)\[(?=(?:build-mode|inertia-orchestration|inertia-frontend-workbench|inertia-desktop|inertia-workspace|read-only-diff-review|selected-diff-revision-scope|inertia-watcher|inertia-watcher-note)\])/gimu;
 
 // Per-task headers of a delegated-result wake (`delegation-text.ts`). The card reads each task's delivered status
 // from them, so a result body must not carry one.

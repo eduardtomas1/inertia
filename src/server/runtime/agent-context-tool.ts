@@ -126,9 +126,13 @@ export function imagesAccepted(turn: AgentTurn, providers: readonly ProviderInfo
   if (turn.modelSelection.backendProfileId !== providerNativeBackendProfile(turn.providerId).id) {
     return false;
   }
+  return modelSupportsImages(turn, providers);
+}
+
+export function modelSupportsImages(turn: AgentTurn, providers: readonly ProviderInfo[], options?: { requireKnownDefault: boolean }): boolean {
   const provider = providers.find(({ id }) => id === turn.providerId);
   const model = turn.modelSelection.modelId === "provider-default"
-    ? provider?.models.find(({ isDefault }) => isDefault) ?? provider?.models[0]
+    ? provider?.models.find(({ isDefault }) => isDefault) ?? (options?.requireKnownDefault ? undefined : provider?.models[0])
     : provider?.models.find(({ id }) => id === turn.modelSelection.modelId);
   return model?.inputModalities.includes("image") === true;
 }

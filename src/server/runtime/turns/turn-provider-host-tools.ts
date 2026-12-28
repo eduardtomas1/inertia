@@ -7,6 +7,7 @@ import type { ProviderId } from "../../../shared/contracts";
 import type { ModelBackendProfile } from "../../../shared/model-routing";
 import type { ProviderHostToolBridge } from "../../provider/contracts";
 import { AGENT_CONTEXT_TOOL_NAME } from "../agent-context-tool";
+import { DESKTOP_INSTRUCTION, DESKTOP_TOOL_NAMES } from "../desktop-host-tools";
 import {
   annotateExposure,
   claudeProfileUsesNativeToolSearch,
@@ -15,7 +16,7 @@ import {
 } from "../../provider/host-tool-exposure";
 import type { RuntimeStore } from "../../database";
 import { importedSession } from "../../cli-import/resume-cwd";
-import type { ActiveTurn, TurnControllerHooks } from "./turn-controller-types";
+import type { ActiveTurn, TurnControllerHooks, TurnProviderRuntime } from "./turn-controller-types";
 
 export function applyTurnHostToolExposure(
   bridge: ProviderHostToolBridge,
@@ -43,11 +44,39 @@ export function applyTurnHostToolExposure(
   return withDeferredProxy(bridge);
 }
 
+export function cursorSdkDesktopRoute(input: Parameters<typeof routeUsesTrustedHostBridge>[0]): boolean {
+  const profile = input.backendProfile;
+  const native = providerNativeBackendProfile("cursor");
+  return input.providerId === "cursor" && input.harnessId === "cursor-sdk"
+    && profile.source === "built-in" && profile.enabled && profile.id === native.id
+    && profile.protocol === native.protocol && profile.configurationRevision === native.configurationRevision
+    && profile.endpointIdentity === null;
+}
+
+function cursorSdkDesktopTools(bridge: ProviderHostToolBridge): ProviderHostToolBridge | undefined {
+  const instructions = bridge.instructions?.filter(({ label }) => label === DESKTOP_INSTRUCTION.label);
+  const definitions = bridge.definitions.filter(({ name }) => DESKTOP_TOOL_NAMES.has(name));
+  if (!instructions?.length || !definitions.length) return undefined;
+  return {
+    instructions, definitions,
+    invoke: async (call) => definitions.some(({ name }) => name === call.tool)
+      ? bridge.invoke({ ...call, imageInputAvailable: false })
+      : { success: false, text: "That Inertia tool is unavailable on this connection." },
+  };
+}
+
 export function resolveTurnHostTools(
   active: ActiveTurn,
   hooks: TurnControllerHooks,
   store: Pick<RuntimeStore, "cliConversationImport">,
+  providers: Pick<TurnProviderRuntime, "providerCapabilityAvailable">,
 ): ProviderHostToolBridge | undefined {
+  if (!active.capabilityOffer) return undefined;
+  if (cursorSdkDesktopRoute(active.providerInput)) {
+    if (!providers.providerCapabilityAvailable(active.providerInput, "host-tool-bridge", ["host-tool-bridge"])) return undefined;
+    const bridge = hooks.hostToolsForTurn?.({ conversation: active.conversation, turn: active.turn, offer: active.capabilityOffer });
+    return bridge && cursorSdkDesktopTools(bridge);
+  }
   const provider = hooks.providerInfo().find(
     ({ id }) => id === active.providerInput.providerId,
   );
@@ -61,7 +90,7 @@ export function resolveTurnHostTools(
       harnessId: active.providerInput.harnessId,
       backendProfile: active.providerInput.backendProfile,
     });
-  if (!hostToolsAttested || !active.capabilityOffer) return undefined;
+  if (!hostToolsAttested) return undefined;
   if (active.providerInput.providerId === "codex" && importedSession(store, active.conversation.id, active.providerInput.sessionId)) return undefined;
   const bridge = hooks.hostToolsForTurn?.({
     conversation: active.conversation,

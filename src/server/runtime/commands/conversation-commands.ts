@@ -25,6 +25,7 @@ import {
 import { updateConversation } from "./conversation-update-command";
 
 export interface ConversationCommandDependencies extends ConversationDeletionDependencies {
+  restrictDesktopAccess?(conversationId: string): void;
   providers: ProviderManager;
   backendProfileController: BackendProfileController;
   watchers?: NonNullable<ConversationDeletionDependencies["watchers"]> & {
@@ -407,6 +408,9 @@ export function createConversationCommandHandler(
       }
       case "conversation.update":
         await updateConversation(dependencies, command);
+        if (command.payload.accessMode !== undefined || command.payload.interactionMode !== undefined) {
+          dependencies.restrictDesktopAccess?.(command.payload.conversationId);
+        }
         return "mutation";
       case "conversation.archive":
         if (dependencies.providerTerminalResumes.isActive(command.payload.conversationId)) {

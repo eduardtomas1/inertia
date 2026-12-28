@@ -15,6 +15,7 @@ import {
   CAD_ACCESS_DISABLED,
   createInertiaHarnessCapabilities,
   INERTIA_CAD_PACK_ID,
+  INERTIA_DESKTOP_PACK_ID,
   INERTIA_FRONTEND_WORKBENCH_PACK_ID,
   inertiaCapabilityOfferForProject,
 } from "../../src/server/runtime/inertia-harness-capabilities";
@@ -163,16 +164,17 @@ describe("CAD and Browser offers together", () => {
 
   it("withholds each pack for its own reason", async () => {
     const offer = inertiaCapabilityOfferForProject({ browserAccess: false, cadAccess: null });
-    expect([...offer.withheldPacks.keys()].sort()).toEqual([INERTIA_CAD_PACK_ID, INERTIA_FRONTEND_WORKBENCH_PACK_ID].sort());
+    expect([...offer.withheldPacks.keys()].sort()).toEqual([INERTIA_CAD_PACK_ID, INERTIA_DESKTOP_PACK_ID, INERTIA_FRONTEND_WORKBENCH_PACK_ID].sort());
     const bridge = bridgeFor({ browserAccess: false, cadAccess: null });
     expect(errorCode(await invoke(bridge, "inertia_cad_query_objects"))).toBe("cad_disabled");
     expect(errorCode(await invoke(bridge, BROWSER_TOOLS[0]!))).toBe("browser_disabled");
   });
 
-  it("withholds only CAD by default, and nothing once both are on", () => {
-    expect([...inertiaCapabilityOfferForProject(null).withheldPacks.keys()]).toEqual([INERTIA_CAD_PACK_ID]);
-    expect([...inertiaCapabilityOfferForProject(defaultProjectPreferences()).withheldPacks.keys()]).toEqual([INERTIA_CAD_PACK_ID]);
-    expect(inertiaCapabilityOfferForProject({ browserAccess: null, cadAccess: true }).withheldPacks.size).toBe(0);
+  it("withholds CAD and computer use by default, and nothing once both are on", () => {
+    const disabled = [INERTIA_CAD_PACK_ID, INERTIA_DESKTOP_PACK_ID];
+    expect([...inertiaCapabilityOfferForProject(null).withheldPacks.keys()]).toEqual(disabled);
+    expect([...inertiaCapabilityOfferForProject(defaultProjectPreferences()).withheldPacks.keys()]).toEqual(disabled);
+    expect(inertiaCapabilityOfferForProject({ cadAccess: true, desktopAccess: true }).withheldPacks.size).toBe(0);
   });
 });
 

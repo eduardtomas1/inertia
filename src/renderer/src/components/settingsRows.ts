@@ -149,6 +149,7 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
       ["project-worktree-setup", "Set up new worktrees", ["action", "command", "setup", "prepare", "trust"]],
       ["project-default-access", "Default access", ["access", "full access", "supervised", "auto-accept edits", "permissions"]],
       ["project-browser-access", "Agent browser access", ["preview browser", "browser"]],
+      ["project-desktop-access", "Computer use", ["desktop", "window sharing", "control", "accessibility"]],
       ["project-cad-access", "Agent CAD tools", ["autocad", "sketchup", "cad", "drawing", "model"]],
       ["project-spend-limit", "Claude spend limit per turn", ["budget", "cost", "usd", "limit", "token"]],
     ],

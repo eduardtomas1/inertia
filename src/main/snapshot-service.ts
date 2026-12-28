@@ -53,7 +53,7 @@ interface SnapshotWorkerResult { png: Buffer; source: SnapshotSource }
 
 function captureRoot(): string { return join(realpathSync(app.getPath("userData")), "snapshot-capture"); }
 
-function captureFolder(): string {
+export function captureFolder(): string {
   const root = captureRoot();
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const stat = lstatSync(root);

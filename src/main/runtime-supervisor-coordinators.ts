@@ -54,6 +54,7 @@ export function createRuntimeSupervisorCoordinators(
       conversationAttachmentStoreAuthority:
         options.conversationAttachmentStoreAuthority,
       agentBrowserBroker: options.agentBrowserBroker,
+      desktopSession: options.desktopSession,
       issueEvidenceBroker: options.issueEvidenceBroker,
       accepts,
       post,

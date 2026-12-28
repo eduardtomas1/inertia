@@ -52,6 +52,7 @@ export const projectPreferencesSchema = z.strictObject({
   defaultAccessMode: recoverableFields.defaultAccessMode,
   autoPull: z.boolean(),
   browserAccess: z.boolean().nullable(),
+  desktopAccess: z.boolean().optional(),
   // Agent tools for the AutoCAD and SketchUp apps open on this computer. Off
   // unless turned on, so other projects never carry them; preferences saved
   // before this key existed omit it.

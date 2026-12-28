@@ -17,6 +17,15 @@ import {
   type ProviderHostToolResult,
 } from "./contracts";
 
+export function withRunImageCapability(bridge: ProviderHostToolBridge, available: () => boolean): ProviderHostToolBridge {
+  const wrapped: ProviderHostToolBridge = {
+    ...bridge,
+    invoke: (call) => bridge.invoke({ ...call, imageInputAvailable: available() }),
+  };
+  copyHarnessCapabilityMetadata(bridge, wrapped);
+  return wrapped;
+}
+
 export const EAGER_TOOLS: ReadonlySet<string> = new Set([
   "inertia_list_models",
   "inertia_delegate_task",

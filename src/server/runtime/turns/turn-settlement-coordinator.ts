@@ -80,6 +80,7 @@ export class TurnSettlementCoordinator {
     const noted = (text: string): string => stopUnconfirmed ? withProviderStopNote(text) : text;
     const authoritativeStatus = active.runState.settle(status);
     if (!authoritativeStatus) return false;
+    this.effects(active).run("lifecycle-cleanup", () => this.options.hooks.releaseDesktopWindow?.(active.turn));
     status = authoritativeStatus;
     if (active.timeoutTimer !== null) {
       this.options.scheduler.clearTimeout(active.timeoutTimer);

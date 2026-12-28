@@ -1,3 +1,4 @@
+import { desktopEventSchema, desktopReplySchema, type DesktopEvent, type DesktopReply } from "./desktop-protocol";
 import { parseRuntimeAgentBrowserEvent, parseRuntimeAgentBrowserResult, type RuntimeAgentBrowserEvent, type RuntimeAgentBrowserResult } from "./runtime-agent-browser-protocol";
 import { parseRuntimeAgentSecretCommand, parseRuntimeAgentSecretEvent, type RuntimeAgentSecretCommand, type RuntimeAgentSecretEvent } from "./runtime-agent-secret-protocol";
 import { parseRuntimeEditorCommand, parseRuntimeEditorEvent, type RuntimeEditorContextEvent, type RuntimeEditorContextQuery } from "./runtime-editor-protocol";
@@ -5,6 +6,7 @@ import { parseRuntimeHtmlRenderEvent, parseRuntimeHtmlRenderReadCommand, type Ru
 import { parseRuntimeIssueEvidenceRequest, parseRuntimeIssueEvidenceResult, type RuntimeIssueEvidenceRequest, type RuntimeIssueEvidenceResult } from "./runtime-issue-evidence-protocol";
 
 export type RuntimeFeatureWorkerCommand =
+  | DesktopReply
   | RuntimeAgentBrowserResult
   | RuntimeIssueEvidenceResult
   | RuntimeHtmlRenderReadCommand
@@ -12,6 +14,7 @@ export type RuntimeFeatureWorkerCommand =
   | RuntimeEditorContextQuery;
 
 export type RuntimeFeatureWorkerEvent =
+  | DesktopEvent
   | RuntimeAgentBrowserEvent
   | RuntimeIssueEvidenceRequest
   | RuntimeHtmlRenderEvent
@@ -19,6 +22,7 @@ export type RuntimeFeatureWorkerEvent =
   | RuntimeEditorContextEvent;
 
 export function parseRuntimeFeatureWorkerCommand(value: { type?: unknown }): RuntimeFeatureWorkerCommand | null {
+  if (value.type === "runtime.desktop-result" || value.type === "runtime.desktop-ended") return desktopReplySchema.safeParse(value).data ?? null;
   const browserResult = parseRuntimeAgentBrowserResult(value);
   if (browserResult) return browserResult;
   if (value.type === "runtime.issue-evidence-result") return parseRuntimeIssueEvidenceResult(value);
@@ -29,6 +33,7 @@ export function parseRuntimeFeatureWorkerCommand(value: { type?: unknown }): Run
 }
 
 export function parseRuntimeFeatureWorkerEvent(value: { type?: unknown }): RuntimeFeatureWorkerEvent | null {
+  if (value.type === "runtime.desktop-request" || value.type === "runtime.desktop-close") return desktopEventSchema.safeParse(value).data ?? null;
   const browserEvent = parseRuntimeAgentBrowserEvent(value);
   if (browserEvent) return browserEvent;
   if (value.type === "runtime.issue-evidence-request") return parseRuntimeIssueEvidenceRequest(value);

@@ -15,6 +15,13 @@ const URL_CREDENTIALS_PATTERN = /(\b[a-z][a-z0-9+.-]{0,20}:\/\/[^\s:@/]{1,256}:)
 
 const ANY_WHITESPACE_PATTERN = /\s/u;
 
+export function containsDesktopCredential(value: string): boolean {
+  const text = value.replace(/[\p{Cc}\p{Cf}]/gu, " ");
+  if (redactCredentialText(text) === text) return false;
+  const paths = text.replace(/\b(?:api|key|token)(?:[-_][a-z]{2,15}){1,4}(?=\.[a-z]{1,6}\b)|(?<=\/)api(?:[-_][a-z]{2,15}){1,4}(?=[/?#\s]|$)/gu, "path");
+  return redactCredentialText(paths) !== paths;
+}
+
 export function redactCredentialText(value: string): string {
   let text = value;
   if (text.includes("PRIVATE KEY")) {

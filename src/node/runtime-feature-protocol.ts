@@ -22,7 +22,7 @@ export type RuntimeFeatureWorkerEvent =
   | RuntimeEditorContextEvent;
 
 export function parseRuntimeFeatureWorkerCommand(value: { type?: unknown }): RuntimeFeatureWorkerCommand | null {
-  if (value.type === "runtime.desktop-result") return desktopReplySchema.safeParse(value).data ?? null;
+  if (value.type === "runtime.desktop-result" || value.type === "runtime.desktop-ended") return desktopReplySchema.safeParse(value).data ?? null;
   const browserResult = parseRuntimeAgentBrowserResult(value);
   if (browserResult) return browserResult;
   if (value.type === "runtime.issue-evidence-result") return parseRuntimeIssueEvidenceResult(value);

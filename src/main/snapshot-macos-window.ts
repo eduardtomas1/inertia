@@ -6,7 +6,7 @@ import ffi, { type DataType as FfiType, type JsExternal } from "ffi-rs";
 import type { SnapshotRect } from "../shared/snapshots.js";
 const { DataType, createPointer, freePointer, isNullPointer, load, open: openLibrary, PointerType, restorePointer } = ffi;
 
-export interface MacWindowInfo { id: number; pid: number; layer: number; bounds: SnapshotRect; title: string | null; app?: string }
+export interface MacWindowInfo { id: number; pid: number; layer: number; bounds: SnapshotRect; title: string | null; app?: string; translucent?: boolean }
 export interface MacWindowTarget { pid: number; title: string | null; bounds: SnapshotRect }
 
 const SCREENCAPTURE = "/usr/sbin/screencapture";
@@ -87,6 +87,13 @@ export function readMacString(value: string): string | null {
   finally { call("inertia-snapshot-cf", "CFRelease", DataType.Void, [DataType.External], [reference]); }
 }
 
+export function macInputHeld(): boolean {
+  openLibraries();
+  const flags = call<number>("inertia-snapshot-cg", "CGEventSourceFlagsState", DataType.I64, [DataType.I32], [0]);
+  return !!(flags & 0x1e0000) || [0, 1, 2].some((button) => call<boolean>("inertia-snapshot-cg", "CGEventSourceButtonState",
+    DataType.Boolean, [DataType.I32, DataType.U32], [0, button]));
+}
+
 export function listMacWindows(target?: MacWindowTarget): MacWindowInfo[] {
   openLibraries();
   const list = call<JsExternal>("inertia-snapshot-cg", "CGWindowListCopyWindowInfo", DataType.External,
@@ -107,9 +114,11 @@ export function listMacWindows(target?: MacWindowTarget): MacWindowInfo[] {
         ...(bounds ? ["X", "Y", "Width", "Height"].map((name) => value(bounds, name)) : [])].map(number);
       if (fields.length !== 5 || fields.some((field) => field === null)) continue;
       const [id, x, y, width, height] = fields as number[];
+      const alpha = target ? 1 : number(value(entry, "kCGWindowAlpha"));
+      if (!target && (alpha === 0 || width! <= 0 || height! <= 0)) continue;
       const window = { id: id!, pid, layer, bounds: { x: x!, y: y!, width: width!, height: height! } };
       windows.push({ ...window, title: !target || sameWindow(window, target) ? text(value(entry, "kCGWindowName")) : null,
-        ...(!target ? { app: text(value(entry, "kCGWindowOwnerName")) ?? "" } : {}) });
+        ...(!target ? { app: text(value(entry, "kCGWindowOwnerName")) ?? "", translucent: alpha !== 1 || layer !== 0 } : {}) });
     }
     return windows;
   } finally { call("inertia-snapshot-cf", "CFRelease", DataType.Void, [DataType.External], [list]); }

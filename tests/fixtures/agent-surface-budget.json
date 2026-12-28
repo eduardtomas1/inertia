@@ -47,12 +47,12 @@
       "codex": 762
     },
     "inertia_desktop_windows": {
-      "claude": 554,
-      "codex": 487
+      "claude": 602,
+      "codex": 535
     },
     "inertia_desktop_observe": {
-      "claude": 951,
-      "codex": 884
+      "claude": 912,
+      "codex": 845
     },
     "inertia_desktop_click": {
       "claude": 1182,

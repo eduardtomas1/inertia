@@ -330,7 +330,7 @@ export class ProviderHostToolRuntime {
       title: boundedUtf8(request.title, 200) || "Allow Inertia chat action",
       detail: boundedUtf8(request.detail, 2_000),
       reason: boundedUtf8(request.reason, 1_000),
-      cwd: this.options.cwd,
+      ...(request.scope === "turn" ? { scope: request.scope } : { cwd: this.options.cwd }),
       permissionRoots: request.permissionRoots.slice(0, 8),
       availableDecisions: ["approve", "deny", "cancel"],
     };

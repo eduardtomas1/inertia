@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DesktopCoordinator } from "../../src/main/desktop/coordinator";
 import { desktopWorkerCommand, desktopWorkerEvent } from "../../src/main/desktop/worker-protocol";
 import type { RuntimeProcessRecord } from "../../src/main/runtime-supervisor-types";
-import type { DesktopAction, DesktopEvent, DesktopOwner, DesktopResult } from "../../src/node/desktop-protocol";
+import type { DesktopAction, DesktopEndReason, DesktopEvent, DesktopOwner, DesktopResult } from "../../src/node/desktop-protocol";
 import { parseRuntimeWorkerCommand, parseRuntimeWorkerEvent } from "../../src/node/runtime-process-protocol";
 import { DesktopBridgeClient } from "../../src/server/runtime/desktop-bridge-client";
 
@@ -25,7 +25,7 @@ function setup() {
     perform: vi.fn(async (_action: DesktopAction): Promise<DesktopResult> => ok),
     close: vi.fn(async () => true),
   };
-  const create = vi.fn((_end: () => void) => session);
+  const create = vi.fn((_end: (code: DesktopEndReason) => void) => session);
   const coordinator = new DesktopCoordinator({ desktopSession: create, accepts, post });
   const identity = owner();
   const request = async (action: DesktopAction, binding = identity, runtime = record) => {
@@ -165,13 +165,29 @@ describe("desktop session ownership", () => {
     session.perform.mockReturnValueOnce(new Promise((resolve) => { deliver = resolve; }));
     const active = request(start);
     expect(await request(observe)).toEqual({ ok: false, code: "busy" });
-    create.mock.calls[0]![0]();
+    create.mock.calls[0]![0]("stopped");
     deliver(ok);
     await active;
     expect(await coordinator.shutdown()).toBe(true);
     expect(coordinator.hasOperations(record)).toBe(false);
     expect(post).toHaveBeenLastCalledWith(record, expect.objectContaining({ result: { ok: false, code: "stopped" } }));
     expect(session.close).toHaveBeenCalledOnce();
+  });
+
+  it("reports idle Stop and expiry to the owning server before the next turn", async () => {
+    const { request, record, create, coordinator, post, identity } = setup();
+    expect(await request(start)).toEqual(ok);
+    create.mock.calls[0]![0]("expired");
+    const event = post.mock.lastCall![1];
+    expect(parseRuntimeWorkerCommand(event)).toEqual({ type: "runtime.desktop-ended", owner: identity, code: "expired" });
+    expect(parseRuntimeWorkerCommand({ ...event, code: "fake" })).toBeNull();
+    const client = new DesktopBridgeClient(vi.fn());
+    const ended = vi.fn();
+    client.onEnded(ended);
+    client.handle(event);
+    expect(ended).toHaveBeenCalledExactlyOnceWith(identity, "expired");
+    expect(await coordinator.drain(record)).toBe(true);
+    expect(await request(start, owner())).toEqual(ok);
   });
 
   it("bounds shutdown but accepts a late exit before allowing replacement", async () => {

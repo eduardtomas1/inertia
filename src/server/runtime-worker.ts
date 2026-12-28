@@ -219,7 +219,7 @@ parentPort.on("message", (messageEvent) => {
     secureFiles.handle(command);
     return;
   }
-  if (command.type === "runtime.desktop-result") {
+  if (command.type === "runtime.desktop-result" || command.type === "runtime.desktop-ended") {
     desktop?.handle(command);
     return;
   }

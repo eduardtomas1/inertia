@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import xa11y, { type Element } from "@crowecawcaw/xa11y";
-import { redactCredentialText } from "../../node/credential-redaction.js";
+import { containsDesktopCredential } from "../../node/credential-redaction.js";
 import type { SnapshotRect } from "../../shared/snapshots.js";
 import { listMacWindows, macWindowPixels, matchMacWindow } from "../snapshot-macos-window.js";
 import { windowImage } from "../snapshot-image.js";
@@ -23,7 +23,7 @@ export function displayName(value: string) {
 }
 
 export function permittedApp(app: string, title: string, desktop = false): boolean {
-  return app.length <= 512 && title.length <= 2000 && redactCredentialText(app) === app && redactCredentialText(title) === title
+  return app.length <= 512 && title.length <= 2000 && !containsDesktopCredential(app) && !containsDesktopCredential(title)
     && !!displayName(app) && !excluded.test(displayName(app))
     && (desktop || (!unrestricted.test(displayName(app)) && !/^(?:administrator: )?(?:windows powershell|command prompt)(?:\s|$)/iu.test(displayName(title))))
     && !/password manager|windows security|user account control|keychain access|1password|bitwarden|keepass(?:xc)?/iu.test(title);

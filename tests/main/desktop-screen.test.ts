@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopInput, DesktopResult, DesktopStart } from "../../src/node/desktop-protocol";
 import type { DesktopTree } from "../../src/main/desktop/controls";
 import { ScreenDriver } from "../../src/main/desktop/screen-driver";
-import { displayLayout, displayOf, windowList, type ScreenWindow } from "../../src/main/desktop/screen-windows";
+import { displayLayout, displayOf, surfaceAt, windowList, type ScreenWindow } from "../../src/main/desktop/screen-windows";
 
 const frame = { x: 0, y: 0, width: 640, height: 480 };
 const left = { x: -320, y: -100, width: 320, height: 200 };
@@ -26,6 +26,7 @@ function fixture(options: Partial<DesktopStart> = {}) {
   };
   const io = {
     device: () => device as unknown as InputSim,
+    held: vi.fn(() => false),
     pixels: vi.fn(async (region: typeof frame) => ({
       width: region.width * 2, height: region.height * 2, pixels: Buffer.alloc(region.width * region.height * 16, 255),
       mappingAvailable: true, effectiveRegion: region,
@@ -53,6 +54,30 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("whole desktop", () => {
+  it("keeps Full Access active across repeated use and closes after five idle minutes", async () => {
+    const { observe, driver } = fixture();
+    expect((await observe()).ok).toBe(true);
+    for (let i = 0; i < 2; i++) {
+      await vi.advanceTimersByTimeAsync(240_000);
+      expect((await observe()).ok).toBe(true);
+    }
+    for (let i = 0; i < 121; i++) expect((await driver.perform({ kind: "windows" })).ok).toBe(true);
+    await vi.advanceTimersByTimeAsync(301_000);
+    expect(await observe()).toEqual({ ok: false, code: "expired" });
+    expect(await observe()).toEqual({ ok: false, code: "stopped" });
+  });
+
+  it("limits supervised use to five minutes or 120 calls even with continuous activity", async () => {
+    const { observe, driver } = fixture({ fullAccess: false });
+    for (let i = 0; i < 120; i++) expect((await driver.perform({ kind: "windows" })).ok).toBe(true);
+    expect(await observe()).toEqual({ ok: false, code: "expired" });
+    const next = fixture({ fullAccess: false });
+    await vi.advanceTimersByTimeAsync(240_000);
+    expect((await next.observe()).ok).toBe(true);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(await next.observe()).toEqual({ ok: false, code: "expired" });
+  });
+
   it("uses display coordinates, permits a canvas without accessibility controls and follows a new app", async () => {
     const { io, device, observe, act } = fixture();
     io.tree.mockResolvedValue(undefined);
@@ -117,11 +142,11 @@ describe("whole desktop", () => {
     const click = await act({ kind: "click", point: end, observationId: data(await observe()).observationId,
       count: 2, modifiers: ["Ctrl"], button: "right" });
     expect(io.confirm).toHaveBeenLastCalledWith({
-      app: "Notes", title: "Agenda", label: "Ctrl+double-right-click an unlabeled spot near the top right",
+      app: "Notes", title: "Agenda", label: "Ctrl+double-right-click an unlabeled spot near the top right of the screen",
     });
     await act({ kind: "drag", start: { x: 40, y: 440 }, end, observationId: data(click).observationId, modifiers: ["Alt"] });
     expect(io.confirm).toHaveBeenLastCalledWith({
-      app: "Paint → Notes", title: "Test → Agenda", label: "Alt+drag from the bottom left to the top right",
+      app: "Paint → Notes", title: "Test → Agenda", label: "Alt+drag from the bottom left to the top right of the screen",
     });
     expect(device.click).toHaveBeenCalledOnce();
     expect(device.drag).toHaveBeenCalledOnce();
@@ -140,8 +165,10 @@ describe("whole desktop", () => {
     expect(hidden).toEqual({ ok: false, code: "protected" });
     expect(io.confirm).not.toHaveBeenCalled();
     await act({ kind: "click", observationId: data(await observe()).observationId, point: { x: 220, y: 80 } });
-    expect(io.confirm).toHaveBeenCalledWith({ label: "Click “Project name”", app: "Paint", title: "Test" });
+    expect(io.confirm).not.toHaveBeenCalled();
     expect(device.click).toHaveBeenCalledOnce();
+    await act({ kind: "click", button: "right", observationId: data(await observe()).observationId, point: { x: 220, y: 80 } });
+    expect(io.confirm).toHaveBeenCalledWith({ label: "Right-click “Project name”", app: "Paint", title: "Test" });
   });
 
   it("withholds sensitive app names from the model and the local status line", async () => {
@@ -164,12 +191,13 @@ describe("whole desktop", () => {
     expect(await wrong.observe()).toEqual({ ok: false, code: "incomplete" });
   });
 
-  it.each(["focus", "overlay", "field", "approval"] as const)("rechecks a changed %s without sending input", async (change) => {
+  it.each(["focus", "overlay", "field", "hidden focus", "approval"] as const)("rechecks a changed %s without sending input", async (change) => {
     const { io, device, observe, act } = fixture({ fullAccess: false });
     const { observationId } = data(await observe());
     if (change === "focus") io.windows.mockResolvedValue([{ ...window, id: 45 }]);
     if (change === "overlay") io.windows.mockResolvedValue([panel, window]);
     if (change === "field") io.tree.mockResolvedValue({ ...empty, masks: [frame] });
+    if (change === "hidden focus") io.tree.mockResolvedValue({ ...empty, hiddenFocus: true });
     if (change === "approval") io.confirm.mockImplementation(async () => {
       io.windows.mockResolvedValue([{ ...window, title: "Other" }]);
       return true;
@@ -232,8 +260,8 @@ describe("whole desktop", () => {
     device.press.mockRejectedValueOnce(failure);
     expect(await press()).toEqual({ ok: false, code: "target" });
     device.press.mockImplementationOnce(() => { io.windows.mockRejectedValueOnce(failure); });
-    expect(await press()).toEqual({ ok: false, code: "uncertain" });
-    expect(await observe()).toEqual({ ok: false, code: "stopped" });
+    expect(await press()).toEqual({ ok: false, code: "unverified" });
+    expect((await observe()).ok).toBe(true);
     expect(device.press).toHaveBeenCalledTimes(2);
   });
 
@@ -247,6 +275,59 @@ describe("whole desktop", () => {
     expect(await act(action)).toEqual({ ok: false, code: "uncertain" });
     expect(await act(action)).toEqual({ ok: false, code: "stopped" });
     expect(device.press).toHaveBeenCalledOnce();
+  });
+
+  it("masks an uninspectable window, rejects input there and keeps app switching available", async () => {
+    const { io, device, observe, act } = fixture({ images: true });
+    io.tree.mockRejectedValue(new Error("Incomplete window."));
+    const first = await observe();
+    expect(data(first)).toMatchObject({ protectedWindow: true, truncated: true, untrustedWindowContent: [] });
+    if (!first.ok || !first.image) throw new Error("Missing image");
+    const ctx = createCanvas(1280, 960).getContext("2d");
+    ctx.drawImage(await loadImage(Buffer.from(first.image, "base64")), 0, 0);
+    expect(ctx.getImageData(25, 30, 1, 1).data[0]).toBe(36);
+    expect(await act({ kind: "type", text: "test", observationId: data(first).observationId })).toEqual({ ok: false, code: "protected" });
+    const current = data(await observe());
+    device.chord.mockImplementation(() => {
+      io.windows.mockResolvedValue([{ ...window, id: 32, app: "Notes" }]);
+      io.tree.mockResolvedValue(empty);
+    });
+    expect(data(await act({ kind: "keypress", key: "Alt+Tab", observationId: current.observationId })).app).toBe("Notes");
+    expect(device.typeText).not.toHaveBeenCalled();
+  });
+
+  it("discloses all text in the local prompt and waits for approval keys to be released", async () => {
+    const { io, observe, driver, device } = fixture({ fullAccess: false });
+    const text = "a".repeat(995) + "<end>";
+    io.held.mockReturnValueOnce(true).mockReturnValueOnce(true);
+    const result = driver.perform({ kind: "type", observationId: data(await observe()).observationId, text });
+    await vi.advanceTimersByTimeAsync(35);
+    expect(device.typeText).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect((await result).ok).toBe(true);
+    expect(io.confirm).toHaveBeenCalledExactlyOnceWith({ app: "Paint", title: "Test", label: "Type 1000 characters", text });
+    expect(device.typeText).toHaveBeenCalledExactlyOnceWith(text);
+    io.held.mockReturnValue(true);
+    const next = driver.perform({ kind: "keypress", key: "Enter", observationId: data(await observe()).observationId });
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(await next).toEqual({ ok: false, code: "stale" });
+    expect(device.press).not.toHaveBeenCalled();
+  });
+
+  it("keeps masking through translucent windows and skips click-through overlays in hit tests", () => {
+    const behind = { ...panel, bounds: frame };
+    const overlay = { ...window, translucent: true, clickThrough: true };
+    expect(displayLayout([overlay, behind], frame).masks).toEqual([frame]);
+    expect(surfaceAt([overlay, behind], { x: 25, y: 10 })).toBe(behind);
+    expect(surfaceAt([{ ...overlay, clickThrough: false }, behind], { x: 25, y: 10 })?.id).toBe(window.id);
+  });
+
+  it("ignores changing background titles but still detects a new popup", async () => {
+    const { io, observe } = fixture({ images: true });
+    const ticker = { ...panel, blocked: false };
+    io.windows.mockResolvedValueOnce([ticker, window]).mockResolvedValue([{ ...ticker, title: "Tick" }, window]);
+    expect((await observe()).ok).toBe(true);
+    expect(io.pixels).toHaveBeenCalledOnce();
   });
 
   it("orders displays and masks only the exposed portion behind a foreground app", () => {

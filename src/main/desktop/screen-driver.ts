@@ -6,6 +6,7 @@ import { MAX_PROVIDER_HOST_TOOL_IMAGE_BYTES } from "../../shared/provider-host-t
 import type { SnapshotRect } from "../../shared/snapshots.js";
 import { protectedGeometry, snapshotImageScale, windowImageSize } from "../snapshot-geometry.js";
 import { maskedWindowImage } from "../snapshot-image.js";
+import { macInputHeld } from "../snapshot-macos-window.js";
 import { inspectControls, verifyField, type DesktopTree, type FieldWrite } from "./controls.js";
 import { checkSurfaces, pointerTargets, screenAction, type ScreenPrompt, type ScreenView } from "./screen-input.js";
 import {
@@ -21,20 +22,23 @@ interface ScreenIO {
   pixels(frame: SnapshotRect): Promise<Pick<Screenshot, "width" | "height" | "pixels" | "effectiveRegion" | "mappingAvailable">>;
   tree(active: ScreenWindow, frame: SnapshotRect, width: number, height: number): Promise<DesktopTree | undefined>;
   device(): InputSim;
+  held?(): boolean;
   ready?(view: ScreenView, input: DesktopInput): boolean;
   confirm(prompt: ScreenPrompt): Promise<boolean>;
   observed(app: string, title: string, hidden: boolean): void;
 }
 
 export function desktopIO(inertiaPid: number, images: boolean, callbacks: Pick<ScreenIO, "confirm" | "observed">): ScreenIO {
+  let device: InputSim | undefined;
   return {
     ...callbacks, windows: () => screenWindows(inertiaPid), pixels: (region) => xa11y.screenshot({ region }),
-    device: () => xa11y.inputSim(),
+    device: () => device ??= xa11y.inputSim(),
+    held: process.platform === "win32" ? inputHeld : macInputHeld,
     ready(view, input) {
       if (process.platform !== "win32") return true;
       const active = view.windows.find((w) => w.active);
-      if (inputHeld() || (active && !activeWindow(active.pid, active.id))) return false;
-      return pointerTargets(view, input).every((point) => windowAt(point) === surfaceAt(view.windows, point)?.id);
+      if (active && !activeWindow(active.pid, active.id)) return false;
+      return pointerTargets(view, input).every((point) => windowAt(point) === (surfaceAt(view.windows, point)?.id ?? null));
     },
     async tree(active, frame, width, height) {
       const target = await accessibleTarget(active);
@@ -57,7 +61,8 @@ interface ObservationOptions {
 }
 
 function treeChanged(a: DesktopTree | undefined, b: DesktopTree | undefined) {
-  return !!a !== !!b || (!!a && !!b && (protectedGeometry(a.masks) !== protectedGeometry(b.masks)
+  return !!a !== !!b || (!!a && !!b && (a.unavailable !== b.unavailable || a.hiddenFocus !== b.hiddenFocus
+    || protectedGeometry(a.masks) !== protectedGeometry(b.masks)
     || protectedGeometry(a.protectedBounds) !== protectedGeometry(b.protectedBounds) || a.protectedFocus !== b.protectedFocus));
 }
 
@@ -65,7 +70,7 @@ export class ScreenDriver {
   private latest?: Observation;
   private running = false;
   private calls = 0;
-  private readonly until = performance.now() + 300_000;
+  private until = performance.now() + 300_000;
   private stopped = false;
 
   constructor(private readonly io: ScreenIO, private readonly displays: SnapshotRect[], private readonly grant: DesktopStart) {}
@@ -79,10 +84,17 @@ export class ScreenDriver {
     if (this.stopped || performance.now() > this.until) throw new Error("stopped");
   }
 
-  private async tree({ windows, frame, width, height }: ScreenView) {
+  private async tree({ windows, frame, width, height }: ScreenView): Promise<DesktopTree | undefined> {
     const active = windows.find((w) => w.active);
     if (!active || active.blocked || displayOf([frame], active.bounds) === undefined) return;
-    return this.io.tree(active, frame, width, height);
+    try { return await this.io.tree(active, frame, width, height); }
+    catch (error) {
+      if (error instanceof Error && (error.message === "unstable" || error.name === "ElementStaleError")) throw error;
+      return {
+        unavailable: true, controls: [], nodes: [], truncated: true, hiddenFocus: true, protectedFocus: true,
+        masks: [active.bounds], protectedBounds: [active.bounds],
+      };
+    }
   }
 
   private async capture(windows: ScreenWindow[], { display, previous, written }: ObservationOptions): Promise<DesktopResult> {
@@ -99,7 +111,7 @@ export class ScreenDriver {
       const current = await this.io.windows();
       const { visible } = displayLayout(current, frame);
       if (!sameSurface(active, current.find((w) => w.active)) || visible.length !== layout.visible.length
-        || visible.some((window, index) => !sameSurface(window, layout.visible[index]))) throw new Error("unstable");
+        || visible.some((window, index) => !sameSurface(window, layout.visible[index], false))) throw new Error("unstable");
       return current;
     };
     view.tree = await this.tree(view);
@@ -117,7 +129,7 @@ export class ScreenDriver {
       const size = windowImageSize(shot, maxEdge);
       view.width = size.width;
       view.height = size.height;
-      const tree = await this.tree({ ...view, windows: after });
+      const tree = view.tree?.unavailable ? view.tree : await this.tree({ ...view, windows: after });
       if (treeChanged(view.tree, tree)) throw new Error("unstable");
       view.tree = tree;
       const masks = [...layout.masks, ...tree?.masks ?? []];
@@ -129,13 +141,15 @@ export class ScreenDriver {
     this.live();
     const id = randomUUID();
     this.latest = { ...view, windows: final, id, expires: performance.now() + 90_000, display: selected };
-    const app = active && !active.blocked ? displayName(active.app).slice(0, 100) : "";
-    const title = active && !active.blocked ? displayName(active.title).slice(0, 200) : "";
-    this.io.observed(app, title || app || "Desktop", !!active?.blocked);
+    const hidden = !!active?.blocked || !!view.tree?.unavailable;
+    const app = active && !hidden ? displayName(active.app).slice(0, 100) : "";
+    const title = active && !hidden ? displayName(active.title).slice(0, 200) : "";
+    this.io.observed(app, title || app || "Desktop", hidden);
     const text = JSON.stringify({
       observationId: id, capturedAt: new Date().toISOString(), scope: "desktop", control: this.grant.control,
       display: selected, activeDisplay, width: view.width, height: view.height, screenshot: !!image,
       ...(app ? { app, pid: active?.pid, untrustedTitle: title } : { protectedWindow: !!active }),
+      ...(view.tree?.unavailable ? { inspection: "The active window could not be inspected. It is masked. Switch apps or observe again." } : {}),
       ...verification, truncated: view.tree?.truncated ?? false, untrustedWindowContent: view.tree?.nodes ?? [],
     });
     return { ok: true, text, ...(image ? { image } : {}) };
@@ -178,12 +192,13 @@ export class ScreenDriver {
   async perform(action: Exclude<DesktopAction, DesktopStart>): Promise<DesktopResult> {
     if (this.stopped) return { ok: false, code: "stopped" };
     if (this.running) return { ok: false, code: "busy" };
-    if (++this.calls > 120 || performance.now() > this.until) {
+    if ((!this.grant.fullAccess && ++this.calls > 120) || performance.now() > this.until) {
       this.stop();
       return { ok: false, code: "expired" };
     }
+    if (this.grant.fullAccess) this.until = performance.now() + 300_000;
     this.running = true;
-    let sent = false;
+    let delivered = false;
     try {
       if (action.kind === "windows") {
         const windows = await this.io.windows();
@@ -219,18 +234,23 @@ export class ScreenDriver {
           this.stop();
           return { ok: false, code: "denied" };
         }
+        for (let i = 0; i < 40 && this.io.held?.(); i++) {
+          this.live();
+          await delay(25);
+        }
         resolved = await this.resolve(action, previous);
       }
       this.live();
-      if (this.io.ready && !this.io.ready(previous, action)) return { ok: false, code: "stale" };
-      sent = true;
+      if (this.io.held?.() || (this.io.ready && !this.io.ready(previous, action))) return { ok: false, code: "stale" };
       try { await resolved.run(); }
       catch (error) {
         if (error instanceof Error && "delivery" in error && error.delivery === "not_delivered") {
           return { ok: false, code: error.name === "ElementStaleError" ? "stale" : "target" };
         }
-        throw error;
+        this.stop();
+        return { ok: false, code: "uncertain" };
       }
+      delivered = true;
       this.live();
       await delay(160);
       this.live();
@@ -238,13 +258,12 @@ export class ScreenDriver {
         ? { element: resolved.control.element, text: action.text, replace: !!action.ref } : undefined;
       return await this.observe(await this.io.windows(), { previous, written });
     } catch (error) {
-      if (error instanceof Error && (error.message === "unstable" || error.name === "ElementStaleError")) {
-        return { ok: false, code: sent ? "unverified" : "stale" };
-      }
+      if (delivered) return { ok: false, code: "unverified" };
+      if (error instanceof Error && (error.message === "unstable" || error.name === "ElementStaleError")) return { ok: false, code: "stale" };
       const code = error instanceof Error ? error.message : "";
-      if (!sent && (code === "target" || code === "stale" || code === "protected" || code === "window")) return { ok: false, code };
+      if (code === "target" || code === "stale" || code === "protected" || code === "window") return { ok: false, code };
       this.stop();
-      return { ok: false, code: sent ? "uncertain" : code === "stopped" ? code : "incomplete" };
+      return { ok: false, code: code === "stopped" ? code : "incomplete" };
     } finally { this.running = false; }
   }
 }

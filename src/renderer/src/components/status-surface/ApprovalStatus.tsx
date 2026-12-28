@@ -145,7 +145,7 @@ export function ApprovalStatus({
       {...(decision === "deny" ? { [STATUS_AUTOFOCUS_ATTRIBUTE]: "" } : {})}
       onClick={() => decide(decision)}
     >
-      {DECISION_LABEL[decision]}
+      {decision === "approve" && request.scope === "turn" ? "Allow for this turn" : DECISION_LABEL[decision]}
     </button>
   ) : null;
   return (

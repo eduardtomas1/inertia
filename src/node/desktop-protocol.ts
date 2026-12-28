@@ -83,7 +83,7 @@ export const desktopErrors = {
   expired: "Computer use expired. Do not repeat the action.",
   changed: "The active window changed. Sharing stopped without switching to another window.",
   stale: "The observation is stale. Use inertia_desktop_observe to check the screen before acting.",
-  unverified: "The app received the action but the window is still changing. Use inertia_desktop_observe to verify. Do not repeat the action.",
+  unverified: "Input was sent but its result could not be verified. Use inertia_desktop_observe to check. Do not repeat the action.",
   target: "No single supported control matches. Observe again and use an available reference.",
   protected: "This control or window is protected. Leave this step to the user.",
   incomplete: "The window could not be inspected safely. No observation was shared.",
@@ -100,7 +100,11 @@ export const desktopResultSchema = z.discriminatedUnion("ok", [
   }),
   z.strictObject({ ok: z.literal(false), code: z.enum(Object.keys(desktopErrors) as (keyof typeof desktopErrors)[]) }),
 ]);
-export const desktopReplySchema = z.strictObject({ type: z.literal("runtime.desktop-result"), requestId: id, result: desktopResultSchema });
+const endReason = z.enum(["stopped", "changed", "expired", "unavailable"]);
+export const desktopReplySchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("runtime.desktop-result"), requestId: id, result: desktopResultSchema }),
+  z.strictObject({ type: z.literal("runtime.desktop-ended"), owner, code: endReason }),
+]);
 
 export type DesktopOwner = z.infer<typeof owner>;
 export type DesktopAction = z.infer<typeof action>;
@@ -109,6 +113,8 @@ export type DesktopInput = Exclude<DesktopAction, { kind: "start" | "observe" | 
 export type DesktopResult = z.infer<typeof desktopResultSchema>;
 export type DesktopEvent = z.infer<typeof desktopEventSchema>;
 export type DesktopReply = z.infer<typeof desktopReplySchema>;
+export type DesktopEndReason = z.infer<typeof endReason>;
+export type DesktopEnd = (owner: DesktopOwner, code: DesktopEndReason) => void;
 
 export function desktopProviderName(provider: DesktopStart["provider"]): string {
   return provider === "opencode" ? "OpenCode" : provider[0]!.toUpperCase() + provider.slice(1);
@@ -119,6 +125,7 @@ export function desktopSessionEnded(result: DesktopResult): boolean {
 }
 
 export interface DesktopBridge {
+  onEnded?(notify: DesktopEnd): void;
   perform(owner: DesktopOwner, action: DesktopAction, signal: AbortSignal): Promise<DesktopResult>;
   close(owner: DesktopOwner): void;
 }

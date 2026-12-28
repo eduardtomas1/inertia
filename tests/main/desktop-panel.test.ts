@@ -74,6 +74,17 @@ describe("desktop sharing panel", () => {
     window.close();
   });
 
+  it("shows all proposed text in a scrollable area and escapes markup and direction overrides", async () => {
+    const window = panel("desktop");
+    await window.show({ ...state, kind: "confirm", label: "Type 1000 characters", text: "A".repeat(994) + "\u202e<end>" });
+    const html = decodeURIComponent(native.loadURL.mock.calls[0]![0]);
+    expect(html).toContain("<h1>OpenCode wants to type 1000 characters</h1>");
+    expect(html).toContain('class="typed"');
+    expect(html).toContain("A".repeat(994) + "\\u{202e}&lt;end&gt;");
+    expect(native.resize).toHaveBeenLastCalledWith(expect.objectContaining({ height: 300 }));
+    window.close();
+  });
+
   it("keeps the window identity separate from instructions and the stop control on screen after dragging", async () => {
     const window = panel();
     await window.show({ ...state, kind: "sharing", token: null });

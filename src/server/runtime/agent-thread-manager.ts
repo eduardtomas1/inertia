@@ -167,6 +167,7 @@ import {
 import { AgentThreadMutationGate } from "./agent-thread-mutation-gate";
 
 const STORED_CONTENT_TOOLS = new Set([
+  "inertia_desktop_observe",
   "inertia_desktop_type",
   HTML_RENDER_TOOL_NAME, SEND_TO_USER_TOOL_NAME, SECRET_REQUEST_TOOL_NAME, GROUP_CONVERSATION_TOOL_NAME, "inertia_create_conversation", "inertia_send_message",
   MANAGED_QUEUE_TOOL_NAME, ANSWER_QUESTION_TOOL_NAME, DELEGATE_TASK_TOOL, CANCEL_TASK_TOOL,
@@ -333,7 +334,6 @@ export class AgentThreadManager {
   }
 
   async onSourceTurnSettled(turn: AgentTurn): Promise<void> {
-    this.releaseDesktopWindow(turn);
     this.dependencies.contextRequests.cancelForTurn(turn.conversationId, turn.id);
     this.mutationGate.clearCancelledDelegateWaitsForTurn(turn.id);
     if (turn.status === "completed" || this.limitHeld(turn)) return;

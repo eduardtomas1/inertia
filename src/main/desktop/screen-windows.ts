@@ -15,6 +15,8 @@ export interface ScreenWindow {
   active: boolean;
   minimized: boolean;
   blocked: boolean;
+  translucent?: boolean;
+  clickThrough?: boolean;
 }
 
 export async function screenWindows(inertiaPid: number): Promise<ScreenWindow[]> {
@@ -25,13 +27,12 @@ export async function screenWindows(inertiaPid: number): Promise<ScreenWindow[]>
 }
 
 async function macWindows() {
-  const pid = (await xa11y.App.foreground({ timeout: 0 })).pid;
+  const pid = (await xa11y.App.foreground({ timeout: 0 }).catch(noMatch))?.pid;
   const windows = listMacWindows();
-  const active = windows.find((window) => window.pid === pid && window.layer === 0)
-    ?? windows.find((window) => window.pid === pid);
+  const active = windows.find((window) => window.pid === pid && window.layer >= 0 && window.layer < 20);
   return windows.map((window) => ({
     pid: window.pid, id: window.id, app: window.app ?? "", title: window.title ?? "", bounds: window.bounds,
-    active: active === window, minimized: false,
+    active: active === window, minimized: false, translucent: window.translucent,
   }));
 }
 
@@ -77,14 +78,15 @@ export function windowList(windows: ScreenWindow[], displays: SnapshotRect[], pi
   return JSON.stringify({ displays: displaysFor(displays), truncated: apps.size > 60, untrustedApps: [...apps.values()].slice(0, 60) });
 }
 
-export function sameSurface(a: ScreenWindow | undefined, b: ScreenWindow | undefined): boolean {
+export function sameSurface(a: ScreenWindow | undefined, b: ScreenWindow | undefined, checkTitle = true): boolean {
   if (!a || !b) return a === b;
-  return a.pid === b.pid && a.id === b.id && a.title === b.title && a.app === b.app && a.blocked === b.blocked
+  return a.pid === b.pid && a.id === b.id && (!checkTitle || a.title === b.title) && a.app === b.app && a.blocked === b.blocked
+    && a.minimized === b.minimized && a.translucent === b.translucent && a.clickThrough === b.clickThrough
     && a.bounds.x === b.bounds.x && a.bounds.y === b.bounds.y && a.bounds.width === b.bounds.width && a.bounds.height === b.bounds.height;
 }
 
 export function surfaceAt(windows: ScreenWindow[], point: { x: number; y: number }) {
-  return windows.find((w) => !w.minimized && contains(w.bounds, point));
+  return windows.find((w) => !w.minimized && !w.clickThrough && contains(w.bounds, point));
 }
 
 export function displayLayout(windows: ScreenWindow[], frame: SnapshotRect) {
@@ -100,6 +102,7 @@ export function displayLayout(windows: ScreenWindow[], frame: SnapshotRect) {
       if (!covered) { remaining.push(rect); continue; }
       if (visible.at(-1) !== window) visible.push(window);
       if (blocked) masks.push(covered);
+      if (window.translucent || window.clickThrough) { remaining.push(rect); continue; }
       const { x, y, width, height } = covered;
       if (y > rect.y) remaining.push({ ...rect, height: y - rect.y });
       if (x > rect.x) remaining.push({ x: rect.x, y, width: x - rect.x, height });
@@ -124,14 +127,20 @@ function matches(window: ScreenWindow, element: Element): boolean {
   });
 }
 
+function noMatch(error: unknown): null {
+  if (error instanceof Error && error.name === "SelectorNotMatchedError") return null;
+  throw error;
+}
+
 export async function accessibleTarget(window: ScreenWindow): Promise<DesktopTarget | null> {
   if (window.blocked) return null;
-  const app = await xa11y.App.byPid(window.pid, { timeout: 0 });
-  if (app.pid !== window.pid || !permittedApp(app.name, "", true)) return null;
+  const app = await xa11y.App.byPid(window.pid, { timeout: 0 }).catch(noMatch);
+  if (!app) return null;
+  if (app.pid !== window.pid || !permittedApp(app.name, "", true)) throw new Error("protected");
   const candidates = (await app.windows()).filter((item) => matches(window, item));
   if (candidates.length !== 1) return null;
   const element = candidates[0]!;
-  if (!permittedApp(app.name, element.name ?? "", true)) throw new Error("Protected window.");
+  if (!permittedApp(app.name, element.name ?? "", true)) throw new Error("protected");
   return { element, frame: window.bounds, id: window.id, pid: window.pid, app: window.app, title: window.title };
 }
 
@@ -140,11 +149,15 @@ export async function activateWindow(
 ): Promise<ScreenWindow[] | null> {
   const target = await accessibleTarget(window);
   if (!target || !(await list()).some((w) => sameSurface(w, window)) || stopped()) return null;
+  if (window.minimized) {
+    await target.element.restore();
+    if (stopped()) return null;
+  }
   await target.element.activate();
   for (let i = 0; i < 10 && !stopped(); i++) {
     await delay(80);
     const windows = await list();
-    if (windows.some((w) => w.active && !w.blocked && w.pid === window.pid && w.id === window.id)) return windows;
+    if (windows.some((w) => w.active && !w.blocked && !w.minimized && w.pid === window.pid && w.id === window.id)) return windows;
   }
   return null;
 }

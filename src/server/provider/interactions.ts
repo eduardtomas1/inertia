@@ -21,6 +21,7 @@ export interface AgentApprovalPermissionRoot {
 /** Provider-neutral approval payload emitted by an interactive transport. */
 export interface AgentApprovalRequest {
   requestId: string;
+  scope?: "turn";
   kind: AgentApprovalKind;
   title: string;
   detail?: string;

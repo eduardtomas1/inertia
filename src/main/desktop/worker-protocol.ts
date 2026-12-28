@@ -22,7 +22,7 @@ const panel = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("ready"), ...windowInfo, token: z.null() }),
   z.strictObject({ kind: z.literal("choose"), ...windowInfo, token: token.nullable() }),
   z.strictObject({ kind: z.literal("sharing"), ...windowInfo, token: z.null(), hidden: z.literal(true).optional() }),
-  z.strictObject({ kind: z.literal("confirm"), ...windowInfo, token, label: z.string().max(180) }),
+  z.strictObject({ kind: z.literal("confirm"), ...windowInfo, token, label: z.string().max(180), text: z.string().max(1000).optional() }),
 ]);
 
 export const desktopWorkerEvent = z.discriminatedUnion("kind", [

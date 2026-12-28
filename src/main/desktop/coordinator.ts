@@ -1,5 +1,5 @@
 import {
-  sameDesktopOwner, type DesktopAction, type DesktopEvent, type DesktopOwner, type DesktopReply, type DesktopResult,
+  sameDesktopOwner, type DesktopAction, type DesktopEndReason, type DesktopEvent, type DesktopOwner, type DesktopReply, type DesktopResult,
 } from "../../node/desktop-protocol.js";
 import type { RuntimeProcessRecord } from "../runtime-supervisor-types.js";
 
@@ -8,7 +8,7 @@ interface Session {
   close(): Promise<boolean>;
 }
 
-export type CreateDesktopSession = (end: () => void) => Session;
+export type CreateDesktopSession = (end: (code: DesktopEndReason) => void) => Session;
 
 interface Options {
   desktopSession?: CreateDesktopSession;
@@ -49,8 +49,11 @@ export class DesktopCoordinator {
       used.add(owner.sessionId);
       if (used.size > 512) used.delete(used.values().next().value!);
       this.used.set(record, used);
-      const session = this.options.desktopSession(() => {
-        if (this.active?.session === session) this.clear(record);
+      const session = this.options.desktopSession((code) => {
+        if (this.active?.session !== session || this.active.closing) return;
+        const idle = !this.active.pending;
+        this.clear(record);
+        if (idle && this.options.accepts(record)) this.options.post(record, { type: "runtime.desktop-ended", owner, code });
       });
       this.active = { record, owner, session, pending: false };
     } else if (!matches) return reply({ ok: false, code: "stopped" });

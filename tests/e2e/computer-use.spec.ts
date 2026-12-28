@@ -42,11 +42,11 @@ async function openForm(root: string, title: string, background = false): Promis
   return electron.launch({ args: [script, "--user-data-dir=" + join(root, "workshop-profile")] });
 }
 
-async function evidence(page: Page | Locator, name: string, mask: Locator[] = []): Promise<void> {
+async function evidence(page: Page | Locator, name: string): Promise<void> {
   const directory = process.env.INERTIA_CAPTURE_DIR;
   if (!directory) return;
   await mkdir(directory, { recursive: true });
-  await page.screenshot({ path: join(directory, name + ".png"), animations: "disabled", mask, maskColor: "#333333" });
+  await page.screenshot({ path: join(directory, name + ".png"), animations: "disabled" });
 }
 
 async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local Stop" | "focus loss"): Promise<void> {
@@ -119,7 +119,8 @@ async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local
         await expect(page.getByText("I left the window unshared.", { exact: true })).toBeVisible();
       }
       const approval = await ask(prompt);
-      if (mode === "supervised") await evidence(approval, "approval", [approval.getByText(app.workspaceDirectory, { exact: true })]);
+      await expect(approval.getByRole("button", { name: "Allow for this turn", exact: true })).toBeVisible();
+      await expect(approval).not.toContainText(app.workspaceDirectory);
       const opened = app.electronApp.waitForEvent("window");
       await decideApproval(approval, "approve");
       panel = await opened;
@@ -222,7 +223,9 @@ for (const mode of ["full", "supervised"] as const) {
         await expect(approval).toBeVisible();
         await setStatusExpanded(approval, true);
         await expect(approval).toContainText("Allow control of your desktop?");
-        await evidence(approval, "desktop-approval", [approval.getByText(app.workspaceDirectory, { exact: true })]);
+        await expect(approval.getByRole("button", { name: "Allow for this turn", exact: true })).toBeVisible();
+        await expect(approval).not.toContainText(app.workspaceDirectory);
+        await evidence(approval, "desktop-approval");
         await decideApproval(approval, "approve");
       }
       const panel = await opened;
@@ -231,11 +234,14 @@ for (const mode of ["full", "supervised"] as const) {
       if (mode === "supervised") {
         await expect.poll(async () => panel.isClosed() ? failure() : panel.getByText("Allow once", { exact: false }).isVisible().catch(() => false),
           { timeout: 30_000 }).toBe(true);
-        await expect(panel.locator("p")).toHaveText("Click “Project name”");
+        await expect(panel.locator("p")).toHaveText("Press Ctrl+a");
+        await panel.getByRole("link", { name: /Allow once/u }).click();
+        await expect(panel.locator("p")).toHaveText("Drag from the left to the center of the screen");
+        await expect(board.page.locator("#name")).toHaveValue("Summer workshop");
         await evidence(panel, "desktop-confirm");
         await panel.getByRole("link", { name: /Stop sharing/u }).click();
-        await expect(page.getByText("Stopped with desktop_stopped at focus", { exact: true })).toBeVisible();
-        await expect(board.page.locator("#name")).toHaveValue("Untitled");
+        await expect(page.getByText("Stopped with desktop_stopped at line", { exact: true })).toBeVisible();
+        await expect(board.page.locator("#events")).not.toContainText("Drew line");
         await expect(notes.page.locator("#name")).toHaveValue("");
       } else {
         await expect.poll(async () => panel.isClosed() ? failure() : panel.getByText("Drawing board", { exact: true }).isVisible().catch(() => false),

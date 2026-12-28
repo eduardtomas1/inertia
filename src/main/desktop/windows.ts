@@ -62,6 +62,7 @@ export function listWindows() {
     if (visited.has(current) || visited.size >= 4096) throw new Error("Unstable window order.");
     visited.add(current);
     handle = call(user, "GetWindow", D.BigInt, [D.BigInt, D.U32], [current, 2]);
+    if (!handle && !call(user, "IsWindow", D.I32, [D.BigInt], [current])) throw new Error("unstable");
     if (!call(user, "IsWindowVisible", D.I32, [D.BigInt], [current])
       || !call(user, "GetWindowThreadProcessId", D.U32, [D.BigInt, D.U8Array], [current, owner])
       || !call(user, "GetWindowRect", D.I32, [D.BigInt, D.U8Array], [current, rect])) continue;
@@ -72,9 +73,12 @@ export function listWindows() {
     const pid = owner.readUInt32LE();
     if (!names.has(pid)) names.set(pid, processName(pid));
     const length = call(user, "GetWindowTextW", D.I32, [D.BigInt, D.U8Array, D.I32], [current, title, title.length / 2]);
+    const style = call(user, "GetWindowLongW", D.I32, [D.BigInt, D.I32], [current, -20]);
+    const layered = (style & 0x80000) !== 0;
     result.push({
       pid, id: Number(BigInt.asUintN(32, current)), app: names.get(pid)!, title: title.toString("utf16le", 0, length * 2),
       active: current === foreground, minimized: !!call(user, "IsIconic", D.I32, [D.BigInt], [current]),
+      ...(layered ? { translucent: true, clickThrough: !!(style & 0x20) } : {}),
       bounds: { x, y, width, height },
     });
   }
@@ -110,7 +114,7 @@ export function activeWindow(pid: number, handle: unknown): number | null {
 export function windowsFrame(pid: number, handle: unknown, bounds: SnapshotRect): number | null {
   const id = activeWindow(pid, handle);
   const rect = Buffer.alloc(16);
-  if (!id || !call(user, "GetWindowRect", D.I32, [D.BigInt, D.U8Array], [BigInt(id), rect])) return null;
+  if (!id || !call(user, "GetWindowRect", D.I32, [D.BigInt, D.U8Array], [BigInt.asIntN(32, BigInt(id)), rect])) return null;
   const x = rect.readInt32LE(0), y = rect.readInt32LE(4);
   return x === bounds.x && y === bounds.y && rect.readInt32LE(8) - x === bounds.width
     && rect.readInt32LE(12) - y === bounds.height ? id : null;

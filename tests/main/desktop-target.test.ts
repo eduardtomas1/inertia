@@ -20,7 +20,7 @@ const frame = { x: 30, y: 120, width: 800, height: 600 };
 function fixture(name = "Editor") {
   const window = {
     name, bounds: frame, role: "window", active: true, visible: true, pid: 87, modal: false,
-    raw: { native_window_handle: "0x70" }, activate: vi.fn(), sameAs: vi.fn(async () => true),
+    raw: { native_window_handle: "0x70" }, activate: vi.fn(), restore: vi.fn(), sameAs: vi.fn(async () => true),
   };
   const app = { pid: 87, name: "Workshop", windows: vi.fn(async () => [window]) };
   native.App.byPid.mockResolvedValue(app);
@@ -116,16 +116,24 @@ describe("desktop window targeting", () => {
     const modal = { pid: app.pid, layer: 8, app: app.name, title: "Review", bounds: frame, id: 8 };
     native.listMacWindows.mockReturnValue([
       modal, { ...modal, pid: 44, id: 9, app: "Inertia" }, { ...modal, pid: 72, id: 10, app: "Passwords" },
+      { ...modal, layer: 0, id: 91 },
     ]);
     native.matchMacWindow.mockReturnValue(modal);
     const windows = await screenWindows(44);
-    expect(windows.map(({ active, blocked }) => [active, blocked])).toEqual([[true, false], [false, true], [false, true]]);
+    expect(windows.map(({ active, blocked }) => [active, blocked])).toEqual([[true, false], [false, true], [false, true], [false, false]]);
     expect(await accessibleTarget(windows[0]!)).toMatchObject({ element: window, title: "Review", id: 8 });
     expect(await accessibleTarget(windows[1]!)).toBeNull();
     expect(await accessibleTarget(windows[2]!)).toBeNull();
     expect(native.App.byPid).toHaveBeenCalledOnce();
     app.windows.mockResolvedValue([window, { ...window }]);
     expect(await accessibleTarget(windows[0]!)).toBeNull();
+    app.name = "1Password";
+    await expect(accessibleTarget(windows[0]!)).rejects.toThrow("protected");
+    const missing = Object.assign(new Error(), { name: "SelectorNotMatchedError" });
+    native.App.byPid.mockRejectedValueOnce(missing);
+    expect(await accessibleTarget(windows[0]!)).toBeNull();
+    native.App.foreground.mockRejectedValueOnce(missing);
+    expect((await screenWindows(44)).some((surface) => surface.active)).toBe(false);
   });
 
   it("won’t activate a replaced or cancelled desktop target", async () => {
@@ -141,16 +149,24 @@ describe("desktop window targeting", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(await activated).toEqual([{ ...inactive, active: true }]);
     expect(window.activate).toHaveBeenCalledOnce();
+    const minimized = { ...inactive, minimized: true };
+    const list = vi.fn().mockResolvedValueOnce([minimized]).mockResolvedValue([{ ...inactive, active: true }]);
+    const restored = activateWindow(minimized, list, () => false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await restored).toEqual([{ ...inactive, active: true }]);
+    expect(window.restore).toHaveBeenCalledOnce();
   });
 
   it("keeps credential-shaped titles and sensitive applications out of discovery", () => {
     for (const app of ["mmc.exe", "sechealthui", "OpenConsole", "ApplicationFrameHost.exe", "Proton Pass", "wezterm-gui"]) {
       expect(permittedApp(app, "Untitled")).toBe(false);
     }
-    for (const title of ["Tools - 1Password", "Administrator: Command Prompt", "Bearer " + "x".repeat(18)]) {
+    for (const title of ["Tools - 1Password", "Administrator: Command Prompt", "Bearer " + "x".repeat(18), "sk-" + "x".repeat(24)]) {
       expect(permittedApp("Workshop", title)).toBe(false);
     }
-    expect(permittedApp("Workshop", "Consent form")).toBe(true);
+    for (const title of ["Consent form", "api_integration_test.py - app - Visual Studio Code", "token-refresh-handler.ts - Cursor", "https://docs.example.com/api-documentation"]) {
+      expect(permittedApp("Workshop", title)).toBe(true);
+    }
     expect(permittedApp("Terminal", "Shell", true)).toBe(true);
     expect(permittedApp("System Settings", "Display", true)).toBe(true);
     expect(permittedApp("Consent.exe", "", true)).toBe(false);

@@ -57,6 +57,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   let payload;
   try { payload = JSON.parse(text); } catch { return done("Invalid response"); }
   if (!result.success) {
+    if (!desktop && payload.error?.code === "desktop_unverified" && ++refreshes <= 3) return invoke(step, "observe", {});
     const retry = {
       typed: "initial", stale: "preview", focused: "preview", tabbed: "focused",
       previewed: "preview", registered: "previewed", scrolled: "registered",

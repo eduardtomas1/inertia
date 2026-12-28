@@ -647,8 +647,15 @@ only inspect. Other modes use an approval card and local confirmation for
 sensitive actions. Desktop scope spans apps and displays. Passing
 `scope: "window"` on the first call pins one window and limits input to
 accessibility actions. A session cannot widen its scope or gain control.
-Each input consumes one observation and returns a fresh one. If delivery is
-uncertain, verify the result before continuing and never replay the input automatically.
+Each input consumes one observation and returns a fresh one. Observations
+expire after 90 seconds. If delivery is uncertain, verify the result before
+continuing and never replay the input automatically. Stop releases the
+desktop for other chats and ends access for this turn.
+
+Full Access desktop sessions expire after five idle minutes. Other desktop
+sessions end after five minutes or 120 calls. Single-window sessions end on
+focus loss, after five minutes or after 60 calls. All sessions end with the
+turn, including when turn persistence fails.
 
 ### inertia.cad
 

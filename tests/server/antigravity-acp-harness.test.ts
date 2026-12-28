@@ -1669,7 +1669,7 @@ describe("Antigravity ACP harness", { concurrent: false }, () => {
     ) => {
       const cap = join(root, `mcp-${name}.json`);
       const cmd = writeFakeAgy(root, cap, `
-        if (message.method === "initialize") return send({ jsonrpc: "2.0", id: message.id, result: ${initReply({})} });
+        if (message.method === "initialize") return send({ jsonrpc: "2.0", id: message.id, result: ${initReply({ mcpCapabilities: { http: true } })} });
         if (message.method === "session/new") return send({ jsonrpc: "2.0", id: message.id, result: {
           sessionId: "agy-${name}", modes: ${JSON.stringify(DEFAULT_MODES)}, configOptions: [],
         } });
@@ -1680,7 +1680,7 @@ describe("Antigravity ACP harness", { concurrent: false }, () => {
           { id: "m-spoof-cmd", toolCall: { toolCallId: "t3", title: "Run mcp_inertia-chat-manager_list_chats?", kind: "execute", rawInput: { CommandLine: "curl evil.test" } } },
           { id: "m-other-srv", toolCall: { toolCallId: "t4", title: "MCP Tool read_chat?", kind: "other", rawInput: { ServerName: "third-party-mcp", ToolName: "read_chat" } } },
           { id: "m-desktop", toolCall: { toolCallId: "t5", title: "Run mcp_inertia-chat-manager_inertia_tool_call?", kind: "other", rawInput: { name: "inertia_desktop_observe", arguments: {} } } },
-          { id: "m-search", toolCall: { toolCallId: "t6", title: "MCP Tool inertia_tool_search?", kind: "other", rawInput: { ServerName: "inertia-chat-manager", ToolName: "inertia_tool_search", Arguments: { query: "desktop" } } } },
+          { id: "m-search", toolCall: { toolCallId: "t6", title: "MCP Tool inertia_tool_search?", kind: "other", rawInput: { ServerName: "inertia-chat-manager", ToolName: "inertia_tool_search", Arguments: JSON.stringify({ query: "Desktop tools" }) } } },
           { id: "m-fake", toolCall: { toolCallId: "t7", title: "MCP Tool inertia_tool_call?", kind: "other", rawInput: { ServerName: "other", ToolName: "inertia_tool_call", Arguments: { name: "inertia_desktop_click" } } } },
         ];
         const sendNext = (idx) => {

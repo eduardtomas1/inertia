@@ -1,5 +1,5 @@
 import type { Element } from "@crowecawcaw/xa11y";
-import { redactCredentialText } from "../../node/credential-redaction.js";
+import { containsDesktopCredential } from "../../node/credential-redaction.js";
 import type { DesktopInput } from "../../node/desktop-protocol.js";
 import { PREVIEW_AGENT_NAME_WORD_SOURCE, PREVIEW_AGENT_SENSITIVE_NAME_SOURCE } from "../../shared/preview-agent-sensitive-fields.js";
 import type { SnapshotRect } from "../../shared/snapshots.js";
@@ -31,6 +31,7 @@ export interface DesktopTree {
   hiddenFocus: boolean;
   protectedFocus: boolean;
   protectedBounds: SnapshotRect[];
+  unavailable?: true;
 }
 
 export interface FieldWrite {
@@ -51,8 +52,9 @@ export async function verifyField(tree?: DesktopTree, write?: FieldWrite) {
 
 function sensitiveControl(element: Element): boolean {
   if (element.password || /password|secure/iu.test(element.role + " " + String(element.raw.ax_subrole ?? element.raw.atspi_role ?? ""))) return true;
+  if (!element.editable && element.value && containsDesktopCredential(element.value)) return true;
   return [element.name, element.stableId, element.placeholder, element.description].some((value) => value && (value.length > 1200
-    || redactCredentialText(value) !== value
+    || containsDesktopCredential(value)
     || sensitive.test((value.match(words) ?? []).join(" ").toLowerCase())));
 }
 
@@ -87,11 +89,12 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
   const capture = await root.capture({ maxDepth: 40, maxNodes: 4096, timeout: 3000 });
   if (capture.vanished) throw new Error("unstable");
   if (!capture.nodes.length || Object.values(capture.truncated).some(Boolean)) throw new Error("Incomplete window.");
-  let skipBelow = Infinity;
+  let maskedDepth = Infinity;
   for (const { element, depth, childrenTruncated, errors } of capture.nodes) {
+    if (errors.some(({ error }) => error?.name === "ElementStaleError")) throw new Error("unstable");
     if (childrenTruncated || errors.length) throw new Error("Incomplete window.");
-    if (depth === 0 || depth > skipBelow) continue;
-    skipBelow = Infinity;
+    if (depth === 0) continue;
+    if (depth <= maskedDepth) maskedDepth = Infinity;
     if (depth <= unresolvedFocusDepth) {
       hiddenFocus = true;
       unresolvedFocusDepth = -1;
@@ -100,27 +103,24 @@ export async function inspectControls(target: DesktopTarget, width: number, heig
     ancestors[depth] = parent;
     if (depth <= protectedDepth) protectedDepth = Infinity;
     const secret = depth > protectedDepth || sensitiveControl(element);
+    if (secret) protectedDepth = Math.min(protectedDepth, depth);
     if (secret && element.focused) protectedFocus = true;
-    const mask = secret || protectedField(element);
+    const descendant = depth > maskedDepth;
+    const mask = descendant || secret || protectedField(element);
     const rect = element.bounds;
     if (rect && (!Object.values(rect).every(Number.isFinite) || rect.width < 0 || rect.height < 0)) throw new Error("Invalid bounds.");
     if (mask) {
+      maskedDepth = Math.min(maskedDepth, depth);
       if (!rect || rect.width <= 0 || rect.height <= 0) {
         if (element.focused) hiddenFocus = true;
-        if (images && element.visible) throw new Error("Unlocated private field.");
-        skipBelow = depth;
+        if (images && element.visible && !descendant) throw new Error("Unlocated private field.");
         continue;
       }
       masks.push(rect);
       if (secret) protectedBounds.push(rect);
-      skipBelow = depth;
     }
-    if (secret || (mask && !element.editable && element.role !== "combo_box")) {
+    if (descendant || secret || (mask && !element.editable && element.role !== "combo_box")) {
       if (element.focused) hiddenFocus = true;
-      if (!element.editable && !element.password) {
-        protectedDepth = Math.min(protectedDepth, depth);
-        skipBelow = Infinity;
-      }
       continue;
     }
     const name = element.name ?? "";

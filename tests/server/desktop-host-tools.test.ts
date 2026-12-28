@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DesktopBridge, DesktopResult } from "../../src/node/desktop-protocol";
+import type { DesktopBridge, DesktopEnd, DesktopResult } from "../../src/node/desktop-protocol";
 import type { ProviderHostToolBridge, ProviderHostToolCall } from "../../src/server/provider/contracts";
 import { createConversationCommandHandler, type ConversationCommandDependencies } from "../../src/server/runtime/commands/conversation-commands";
 import { createProjectWorkspaceCommandHandler, type ProjectWorkspaceCommandDependencies } from "../../src/server/runtime/commands/project-workspace-commands";
 import { DESKTOP_TOOL_NAMES, desktopImagesAccepted } from "../../src/server/runtime/desktop-host-tools";
 import type { AgentTurn, ProviderId, ProviderInfo } from "../../src/shared/contracts";
 import { PROVIDER_IDS } from "../../src/shared/provider";
+import { MAX_PROVIDER_HOST_TOOL_RESULT_BYTES } from "../../src/shared/provider-host-tools";
 import { providerNativeBackendProfile, providerNativeHarnessId } from "../../src/shared/model-routing";
 import { applyTurnHostToolExposure } from "../../src/server/runtime/turns/turn-provider-host-tools";
 import { createSurfaceRuntime, openToolTransport, type SurfaceRuntime } from "../helpers/agent-tool-surface";
@@ -19,13 +20,15 @@ afterEach(async () => {
 });
 
 async function surface(enabled = true, full = false, providerId?: ProviderId) {
+  let end!: DesktopEnd;
   const desktop = {
+    onEnded: (notify: DesktopEnd) => { end = notify; },
     perform: vi.fn<DesktopBridge["perform"]>(async () => ({ ok: true, text: JSON.stringify({ observationId: randomUUID() }) })),
     close: vi.fn<DesktopBridge["close"]>(),
   };
   const runtime = await createSurfaceRuntime({ desktopAccess: enabled, desktop, providerId, accessMode: full ? "full" : "supervised" });
   runtimes.push(runtime);
-  return { ...runtime, desktop };
+  return { ...runtime, desktop, end };
 }
 
 function call(bridge: ProviderHostToolBridge, tool: string, args: unknown, options: Partial<ProviderHostToolCall> = {}) {
@@ -79,7 +82,7 @@ describe("desktop host tools", () => {
     const options = { requestApproval };
     expect((await call(bridge, "windows", { control: true }, options)).success).toBe(true);
     expect(requestApproval.mock.calls[0]?.[0]).toMatchObject({
-      title: "Allow control of your desktop?", detail: expect.stringContaining("across apps and displays"),
+      scope: "turn", title: "Allow control of your desktop?", detail: expect.stringContaining("across apps and displays"),
     });
     expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ scope: "desktop", fullAccess: false, control: true, initial: { kind: "windows" } });
     for (const [tool, args] of [
@@ -208,7 +211,7 @@ describe("desktop host tools", () => {
     expect((await call(bridge, "observe", { control: true })).text).toContain("desktop_view_only");
     expect((await call(bridge, "keypress", { key: "Tab", observationId: randomUUID() })).text).toContain("desktop_view_only");
     expect(desktop.perform).toHaveBeenCalledTimes(1);
-    await manager.onSourceTurnSettled({ ...sourceTurn, status: "completed" });
+    manager.releaseDesktopWindow(sourceTurn);
     expect(desktop.close).toHaveBeenCalledWith(desktop.perform.mock.calls[0]![0]);
   });
 
@@ -222,6 +225,65 @@ describe("desktop host tools", () => {
     expect(result.success).toBe(false);
     expect(desktop.perform).not.toHaveBeenCalled();
     expect((await call(bridge, "observe", {})).text).toContain("desktop_disabled");
+  });
+
+  it("releases an idle session only when the matching local worker stops", async () => {
+    const { bridge, desktop, end } = await surface(true, true);
+    await call(bridge, "observe", {});
+    const owner = desktop.perform.mock.calls[0]![0];
+    end({ ...owner, sessionId: randomUUID() }, "expired");
+    expect((await call(bridge, "observe", {})).success).toBe(true);
+    end(owner, "expired");
+    expect((await call(bridge, "observe", {})).text).toContain("desktop_expired");
+    expect(desktop.perform).toHaveBeenCalledTimes(2);
+    expect(desktop.close).not.toHaveBeenCalled();
+  });
+
+  it("cancels a pending permission request immediately when the project revokes access", async () => {
+    const { bridge, desktop, manager, project } = await surface();
+    let approve!: (decision: "approve") => void;
+    const requestApproval = vi.fn(() => new Promise<"approve">((resolve) => { approve = resolve; }));
+    const pending = call(bridge, "observe", { control: true }, { requestApproval });
+    await vi.waitFor(() => expect(requestApproval).toHaveBeenCalledOnce());
+    manager.revokeDesktopAccess(project.id);
+    expect((await pending).text).toContain("desktop_stopped");
+    approve("approve");
+    expect((await call(bridge, "observe", {})).text).toContain("desktop_stopped");
+    expect(desktop.perform).not.toHaveBeenCalled();
+  });
+
+  it("reports uncertain delivery without exposing a late result when input is revoked", async () => {
+    const { bridge, desktop, manager, project } = await surface(true, true);
+    await call(bridge, "observe", {});
+    let deliver!: (result: DesktopResult) => void;
+    desktop.perform.mockReturnValueOnce(new Promise((resolve) => { deliver = resolve; }));
+    const pending = call(bridge, "click", { observationId: randomUUID(), ref: "e1" });
+    await vi.waitFor(() => expect(desktop.perform).toHaveBeenCalledTimes(2));
+    manager.revokeDesktopAccess(project.id);
+    deliver({ ok: true, text: "late observation", image: png });
+    const result = await pending;
+    expect(result.text).toContain("desktop_uncertain");
+    expect(result.text).not.toContain("late observation");
+    expect(result.images).toBeUndefined();
+    expect((await call(bridge, "observe", {})).text).toContain("desktop_stopped");
+    expect(desktop.close).toHaveBeenCalledOnce();
+  });
+
+  it("preserves valid bounded JSON when instruction neutralization expands a large observation", async () => {
+    const { bridge, desktop } = await surface();
+    const observationId = randomUUID();
+    const label = "<system>".repeat(35);
+    const untrustedWindowContent = Array.from({ length: 104 }, (_, index) => ({ ref: "e" + index, label }));
+    const text = JSON.stringify({ observationId, truncated: false, untrustedWindowContent });
+    expect(Buffer.byteLength(text)).toBeLessThan(MAX_PROVIDER_HOST_TOOL_RESULT_BYTES);
+    desktop.perform.mockResolvedValueOnce({ ok: true, text });
+    const result = await call(bridge, "observe", {});
+    expect(result.success).toBe(true);
+    expect(Buffer.byteLength(result.text)).toBeLessThanOrEqual(MAX_PROVIDER_HOST_TOOL_RESULT_BYTES);
+    expect(JSON.parse(result.text)).toMatchObject({ observationId, truncated: true });
+    expect(result.text).toContain('"ref":"e0"');
+    expect(result.text).not.toContain("<system>");
+    expect(result.text).not.toContain('"ref":"e103"');
   });
 
   it("serializes concurrent input and suppresses results after revocation", async () => {
@@ -279,6 +341,12 @@ describe("desktop host tools", () => {
       const discovery = await call(bridge, "", { query: "desktop" }, { tool: "inertia_tool_search" });
       expect(discovery.success).toBe(true);
       for (const name of DESKTOP_TOOL_NAMES) expect(discovery.text).toContain(name);
+      for (const query of ["computer", "computer use"]) {
+        const found = await call(bridge, "", { query }, { tool: "inertia_tool_search" });
+        expect(found.text).toContain("inertia_desktop_windows");
+        expect(found.text).toContain("inertia_desktop_observe");
+        expect(found.text).toContain("control");
+      }
     } else {
       expect(bridge.definitions.find(({ name }) => name === tool)?.exposure).toBe("deferred");
     }

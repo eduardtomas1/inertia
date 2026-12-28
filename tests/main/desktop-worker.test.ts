@@ -66,7 +66,6 @@ describe("desktop worker", () => {
     send({ kind: "accept", token: randomUUID() });
     expect(last()).toBe(offer);
     send({ kind: "accept", token: offer.token });
-    expect(last()).toMatchObject({ kind: "sharing", app: "Paint" });
     expect(await response).toBe(true);
     callbacks.observed("", "Desktop", true);
     expect(last()).toMatchObject({ kind: "sharing", hidden: true });

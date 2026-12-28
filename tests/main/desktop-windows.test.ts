@@ -104,6 +104,7 @@ describe("Windows window capture", () => {
 
   it("matches the signed or unsigned representation of a native handle to both the pid and the frame", () => {
     expect(windowsFrame(99, "0xffffffff80000007", frame)).toBe(id);
+    expect(calls("GetWindowRect")[0]?.[0]).toBe(native);
     expect(windowsFrame(99, "0x80000007", frame)).toBe(id);
     expect(windowsFrame(99, id, { ...frame, x: -121 })).toBeNull();
     expect(activeWindow(88, id)).toBeNull();

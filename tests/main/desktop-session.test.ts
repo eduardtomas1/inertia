@@ -114,9 +114,13 @@ describe("desktop utility process", () => {
     const token = randomUUID();
     child.send({ ...sharing, kind: "confirm", token, label: "Click" });
     native.accept(token);
-    child.send(sharing);
+    expect(child.postMessage).not.toHaveBeenLastCalledWith({ kind: "accept", token });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(child.postMessage).toHaveBeenLastCalledWith({ kind: "accept", token });
     child.send(result);
     expect(await click).toEqual(result.result);
+    screen.emit("display-metrics-changed", {}, {}, ["workArea"]);
+    expect(ended).not.toHaveBeenCalled();
     screen.emit("display-removed");
     expect(ended).toHaveBeenCalledOnce();
     expect(screen.listenerCount("display-metrics-changed")).toBe(0);
@@ -255,7 +259,7 @@ describe("desktop utility process", () => {
     await supervised();
     child.kill.mockReturnValue(false);
     const pending = session.perform({ kind: "keypress", key: "Space", observationId: randomUUID() });
-    vi.advanceTimersByTime(12_001);
+    vi.advanceTimersByTime(25_001);
     expect(await pending).toEqual({ ok: false, code: "uncertain" });
     const confirmed = vi.fn();
     const closing = session.close().then(confirmed);

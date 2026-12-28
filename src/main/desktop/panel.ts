@@ -21,12 +21,14 @@ function markup(state: DesktopPanelState, grant: DesktopStart, shortcut: boolean
   const desktop = grant.scope === "desktop";
   const waiting = choosing || (!desktop && state.kind === "ready");
   const confirming = state.kind === "confirm";
+  const text = confirming ? state.text : undefined;
   const app = escape(state.app);
   const target = escape(state.title) || app || "Untitled window";
   const name = target === app ? "" : app;
   const provider = desktopProviderName(grant.provider);
   const compact = desktop && (state.kind === "sharing" || state.kind === "ready");
-  const title = confirming ? (desktop ? provider + " wants to" : "Allow " + provider + " to activate this control?")
+  const title = text !== undefined && confirming ? provider + " wants to " + escape(state.label).toLowerCase()
+    : confirming ? (desktop ? provider + " wants to" : "Allow " + provider + " to activate this control?")
     : compact ? provider + (grant.control ? " is using your desktop" : " is viewing your desktop")
     : state.kind === "sharing" ? "Sharing with " + provider
     : state.token ? "Share this window with " + provider + "?" : "No window shared yet";
@@ -58,6 +60,7 @@ function markup(state: DesktopPanelState, grant: DesktopStart, shortcut: boolean
     p{margin:0;font-size:16px;line-height:20px;font-weight:600;letter-spacing:-.01em;display:-webkit-box;
       -webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;overflow-wrap:anywhere}
     @media(min-height:180px){p{-webkit-line-clamp:2}}
+    p.typed{display:block;overflow:auto;white-space:pre-wrap;user-select:text;font:14px/20px ui-monospace,monospace;letter-spacing:0}
     .context{flex:none;display:flex;gap:5px;margin-top:4px;font-size:12px;line-height:16px;white-space:nowrap;color:var(--muted)}
     .context bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}.context span+bdi{flex:none;max-width:${choosing ? "70%" : "50%"}}
     footer{flex:none;margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
@@ -79,8 +82,8 @@ function markup(state: DesktopPanelState, grant: DesktopStart, shortcut: boolean
     .compact p{display:block;color:var(--muted);font-size:12px;line-height:16px;font-weight:400;
       white-space:nowrap;letter-spacing:normal;text-overflow:ellipsis}
     .compact a{min-width:110px}
-    @media(max-width:388px){body{padding:12px 13px}header{margin-bottom:8px}a{flex-direction:column;gap:0;height:38px;line-height:16px}kbd{line-height:15px}}
-    @media(max-width:388px){.compact h1{white-space:normal}.compact a{min-width:78px}}
+    @media(max-width:388px){body{padding:12px 13px}header{margin-bottom:8px}a{flex-direction:column;gap:0;height:38px;line-height:16px}kbd{line-height:15px}
+      .compact h1{white-space:normal}.compact a{min-width:78px}}
     @media (prefers-reduced-motion:reduce){a{transition:none}a:active{transform:none}}
     </style></head><body${compact ? ' class="compact"' : ""}>
     <header><i></i><span><b>Inertia</b> · Computer use</span><span>${mode}</span></header>
@@ -88,7 +91,8 @@ function markup(state: DesktopPanelState, grant: DesktopStart, shortcut: boolean
       <p role="status" title="${detail}"><bdi>${detail}</bdi>${name && !detail.toLowerCase().includes(name.toLowerCase()) ? ` · <bdi>${name}</bdi>` : ""}</p></div>
       <a class="stop" href="${stopUrl}">Stop<kbd>${keyboard}U</kbd></a></main>` : `
     <h1>${title}${state.kind === "sharing" && name ? ` · <bdi>${name}</bdi>` : ""}</h1>
-    <p role="status" title="${detail}"><bdi>${detail}</bdi></p>
+    ${text === undefined ? `<p role="status" title="${detail}"><bdi>${detail}</bdi></p>`
+      : `<p role="status" class="typed"><bdi>${escape(JSON.stringify(text).replace(/\p{Cf}/gu, (c) => "\\u{" + c.codePointAt(0)!.toString(16) + "}"))}</bdi></p>`}
     ${context.length ? `<div class="context" title="${context.filter(Boolean).join(" · ")}">${context.filter(Boolean).map((part) => `<bdi>${part}</bdi>`).join("<span>·</span>")}</div>` : ""}
     <footer><a class="${waiting ? "cancel" : "stop"}" href="${stopUrl}">${waiting ? "Cancel" : "Stop sharing"}<kbd>${keyboard}U</kbd></a>
     ${state.token ? `<a class="yes" href="${acceptUrl + state.token}">${confirming ? "Allow once" : "Share window"}${shortcut ? `<kbd>${keyboard}Y</kbd>` : ""}</a>`
@@ -162,7 +166,8 @@ export class DesktopPanel {
       if (revision !== this.revision) return;
       const bounds = this.window.getBounds();
       const length = state.kind === "confirm" ? state.label.length : state.title.length;
-      const height = this.grant.scope === "desktop" && !state.token ? activeHeight(bounds.width)
+      const height = state.kind === "confirm" && state.text ? Math.min(300, 160 + 20 * Math.floor(state.text.length / 20))
+        : this.grant.scope === "desktop" && !state.token ? activeHeight(bounds.width)
         : !state.token ? 140 : length > 24 ? 180 : 160;
       if (bounds.height !== height) {
         const area = screen.getDisplayMatching(bounds).workArea;

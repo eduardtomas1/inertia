@@ -16,6 +16,7 @@ export interface ScreenView {
 
 export interface ScreenPrompt {
   label: string;
+  text?: string;
   app: string;
   title: string;
 }
@@ -61,7 +62,8 @@ export function checkSurfaces(view: ScreenView, windows: ScreenWindow[], input: 
 function keys(value: string) {
   const split = value.length === 1 ? -1 : value.lastIndexOf("+", value.length - 2);
   const key = value.slice(split + 1);
-  return { key: /^[A-Z]$/u.test(key) ? key.toLowerCase() : key, held: split < 0 ? [] : value.slice(0, split).split("+") };
+  const capital = /^[A-Z]$/u.test(key);
+  return { key: capital ? key.toLowerCase() : key, held: split < 0 ? (capital ? ["Shift"] : []) : value.slice(0, split).split("+") };
 }
 
 function location(view: ScreenView, point: Point): string {
@@ -101,7 +103,10 @@ export function screenAction(view: ScreenView, input: DesktopInput, device: Inpu
   };
   switch (input.kind) {
     case "type": {
-      return { prompt: focused?.op === "setValue" ? undefined : prompt("Type " + quote(input.text), active),
+      const length = Array.from(input.text).length;
+      const request = focused?.op === "setValue" && !tree?.hiddenFocus ? undefined
+        : { ...prompt("Type " + length + (length === 1 ? " character" : " characters"), active), text: input.text };
+      return { prompt: request,
         control: focused, run: () => device.typeText(input.text) };
     }
     case "keypress": {
@@ -115,7 +120,7 @@ export function screenAction(view: ScreenView, input: DesktopInput, device: Inpu
     case "drag": {
       const start = surfaceAt(view.windows, desktopPoint(view, input.start));
       const end = surfaceAt(view.windows, desktopPoint(view, input.end));
-      const request = prompt(gesture(input) + " from the " + location(view, input.start) + " to the " + location(view, input.end), start);
+      const request = prompt(gesture(input) + " from the " + location(view, input.start) + " to the " + location(view, input.end) + " of the screen", start);
       if (start !== end) {
         request.title = (start?.title || start?.app || "Desktop").slice(0, 90) + " → " + (end?.title || end?.app || "Desktop").slice(0, 90);
         request.app = (start?.app || "Desktop").slice(0, 45) + " → " + (end?.app || "Desktop").slice(0, 45);
@@ -128,10 +133,12 @@ export function screenAction(view: ScreenView, input: DesktopInput, device: Inpu
     case "click": {
       const point = input.point!;
       const window = surfaceAt(view.windows, desktopPoint(view, point));
-      const control = tree && window === active
-        ? desktopAction(tree, { kind: "click", point, observationId: input.observationId }, width, height)?.control : undefined;
-      const target = control?.label ? quote(control.label) : "an unlabeled spot near the " + location(view, point);
-      return { prompt: prompt(gesture(input) + " " + target, window), control,
+      const action = tree && window === active
+        ? desktopAction(tree, { kind: "click", point, observationId: input.observationId }, width, height) : undefined;
+      const control = action?.control;
+      const plain = (input.button ?? "left") === "left" && (input.count ?? 1) === 1 && !input.modifiers?.length;
+      const target = control?.label ? quote(control.label) : "an unlabeled spot near the " + location(view, point) + " of the screen";
+      return { prompt: plain && action && !action.confirm ? undefined : prompt(gesture(input) + " " + target, window), control,
         run: () => device.click(position(point), { button: input.button, count: input.count, held: input.modifiers }) };
     }
     case "scroll":

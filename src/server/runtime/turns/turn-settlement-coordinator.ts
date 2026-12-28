@@ -80,6 +80,7 @@ export class TurnSettlementCoordinator {
     const noted = (text: string): string => stopUnconfirmed ? withProviderStopNote(text) : text;
     const authoritativeStatus = active.runState.settle(status);
     if (!authoritativeStatus) return false;
+    this.effects(active).run("lifecycle-cleanup", () => this.options.hooks.releaseDesktopWindow?.(active.turn));
     status = authoritativeStatus;
     if (active.timeoutTimer !== null) {
       this.options.scheduler.clearTimeout(active.timeoutTimer);
@@ -235,7 +236,6 @@ export class TurnSettlementCoordinator {
     if (stopNotice) effects.run("publication", () => this.options.hooks.broadcast({ type: "agent.activity", activity: stopNotice }));
     effects.run("publication", () => this.options.hooks.testOnlyStreamingTrace
       ?.mark("terminal-persistence-completed"));
-    effects.run("lifecycle-cleanup", () => this.options.hooks.releaseDesktopWindow?.(active.turn));
     const cleaned = effects.run("lifecycle-cleanup", () => this.options.cleanup(active));
     this.finalize(active, effects, settlement.settled, cleaned, message, failure, stopUnconfirmed);
     return settlement.settled;

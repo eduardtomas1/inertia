@@ -638,6 +638,7 @@ export interface ProviderHostToolDefinition {
 export type ProviderHostToolApprovalDecision = AgentApprovalDecision | "timeout";
 
 export interface ProviderHostToolApprovalRequest {
+  scope?: "turn";
   title: string;
   detail: string;
   reason: string;

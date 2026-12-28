@@ -139,14 +139,15 @@ export class DesktopDriver {
           if (!resolved) return { ok: false, code: "stale" };
         }
         if (this.stopped) return { ok: false, code: "stopped" };
-        dispatched = true;
         try { await resolved.run(); }
         catch (error) {
           if (error instanceof Error && "delivery" in error && error.delivery === "not_delivered") {
             return { ok: false, code: error.name === "ElementStaleError" ? "stale" : "target" };
           }
-          throw error;
+          this.stop();
+          return { ok: false, code: "uncertain" };
         }
+        dispatched = true;
         await delay(120);
         return await this.observe(action.kind === "type" ? { element: resolved.control.element, text: action.text, replace: true } : undefined);
       }
@@ -155,6 +156,9 @@ export class DesktopDriver {
       if (error instanceof Error && error.message === "unstable") return { ok: false, code: dispatched ? "unverified" : "stale" };
       if (!dispatched && error instanceof Error && (error.message === "stale" || error.name === "ElementStaleError")) {
         return { ok: false, code: "stale" };
+      }
+      if (dispatched && error instanceof Error && error.message !== "changed" && error.message !== "stopped") {
+        return { ok: false, code: "unverified" };
       }
       this.stop();
       if (dispatched) return { ok: false, code: "uncertain" };

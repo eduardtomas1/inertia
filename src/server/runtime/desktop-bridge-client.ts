@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  sameDesktopOwner, type DesktopAction, type DesktopBridge, type DesktopEvent,
+  sameDesktopOwner, type DesktopAction, type DesktopBridge, type DesktopEnd, type DesktopEvent,
   type DesktopOwner, type DesktopReply, type DesktopResult,
 } from "../../node/desktop-protocol";
 
@@ -13,9 +13,14 @@ interface Pending {
 
 export class DesktopBridgeClient implements DesktopBridge {
   private pending?: Pending;
+  private notify?: DesktopEnd;
   private closed = false;
 
   constructor(private readonly post: (event: DesktopEvent) => void) {}
+
+  onEnded(notify: DesktopEnd): void {
+    this.notify = notify;
+  }
 
   perform(owner: DesktopOwner, action: DesktopAction, signal: AbortSignal): Promise<DesktopResult> {
     if (this.closed || signal.aborted) return Promise.resolve({ ok: false, code: "stopped" });
@@ -40,6 +45,10 @@ export class DesktopBridgeClient implements DesktopBridge {
   }
 
   handle(reply: DesktopReply): void {
+    if (reply.type === "runtime.desktop-ended") {
+      this.notify?.(reply.owner, reply.code);
+      return;
+    }
     if (this.pending?.requestId === reply.requestId) this.pending.settle(reply.result);
   }
 

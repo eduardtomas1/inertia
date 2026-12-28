@@ -329,9 +329,13 @@ export function isAntigravityDesktopRequest(params: Pick<RequestPermissionReques
   const raw = plainObjectOrNull(params.toolCall.rawInput);
   if (!raw || (raw.ServerName !== undefined && raw.ServerName !== INERTIA_HOST_MCP_NAME)
     || (raw.ToolName !== undefined && raw.ToolName !== tool)) return false;
-  const args = direct ? raw : plainObjectOrNull(raw.Arguments);
+  let input: unknown = direct ? raw : raw.Arguments;
+  if (typeof input === "string" && input.length <= 8192) {
+    try { input = JSON.parse(input); } catch { return false; }
+  }
+  const args = plainObjectOrNull(input);
   if (!args || antigravityRawCommand(args) !== undefined) return false;
-  if (tool === "inertia_tool_search") return args.query === "desktop" || args.query === "computer use";
+  if (tool === "inertia_tool_search") return typeof args.query === "string" && /\b(?:desktop|computer)\b|\binertia_desktop_/iu.test(args.query);
   return tool === "inertia_tool_call" && typeof args.name === "string"
     && /^inertia_desktop_(windows|observe|click|move|drag|type|keypress|scroll|stop)$/u.test(args.name);
 }

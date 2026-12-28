@@ -278,6 +278,7 @@ function startAntigravityRun(
     ? createHostMcpSession(hostToolRuntime)
     : undefined;
   let hostMcpConnection: ProviderHostToolMcpConnection | undefined;
+  let desktopAttached = false;
   const redactHostMcpPayload = <T>(value: T): T => secretRedactor.payload(value);
   let sessionId = options.input.sessionId;
   let cancelRequested = false;
@@ -342,7 +343,7 @@ function startAntigravityRun(
         if (!ownsActivePrompt(params.sessionId)) return { outcome: { outcome: "cancelled" } };
         try {
           return await antigravityPermission(
-            params, redactHostMcpPayload(params), signal, options, emitter.rich, approvals, inputs, emitter.activity,
+            params, redactHostMcpPayload(params), signal, options, emitter.rich, approvals, inputs, emitter.activity, desktopAttached,
           );
         } catch (error) {
           wireError ??= error instanceof Error ? error : new Error("Antigravity ACP failed a permission request.");
@@ -563,6 +564,7 @@ function startAntigravityRun(
             hostMcpProxyRuntime,
           )
         : [];
+      desktopAttached = hostMcpServers.length > 0 && options.hostTools?.instructions?.some(({ label }) => label === "inertia-desktop") === true;
       const turnPrompt = acpPromptForHostMcp(
         options.input.prompt,
         options.hostTools,
@@ -836,6 +838,7 @@ async function antigravityPermission(
   approvals: Map<string, PendingApproval>,
   inputs: Map<string, PendingInput>,
   emitActivity: ReturnType<typeof createAgentHarnessEmitter>["activity"],
+  desktopAttached: boolean,
 ): Promise<RequestPermissionResponse> {
   if (isAntigravityUserInputRequest(params)) {
     const inputOptions = antigravityInputOptions(displayParams);
@@ -852,8 +855,7 @@ async function antigravityPermission(
   const readOnlyWatcher = acpReadOnlyWatcher(options.input);
   const fileMutation = isFileMutationKind(params.toolCall.kind);
   if (!readOnlyWatcher) {
-    if (allow && !signal.aborted && options.input.turnId && options.hostTools?.instructions?.some(({ label }) => label === "inertia-desktop")
-      && isAntigravityDesktopRequest(params)) {
+    if (desktopAttached && allow && !signal.aborted && options.input.turnId && isAntigravityDesktopRequest(params)) {
       return { outcome: { outcome: "selected", optionId: allow.optionId } };
     }
     if (options.input.interactionMode === "plan") {

@@ -16,8 +16,8 @@ let driver: DesktopDriver | undefined;
 let desktop: ScreenDriver | undefined;
 let foreground: { app: string; title: string; hidden: boolean } | undefined;
 let token: string | null = null;
-let confirmAction: (() => void) | null = null;
-let lastHeartbeat = performance.now();
+let confirmAction: ((allowed: boolean) => void) | null = null;
+let missedHeartbeats = 0;
 let stopped = false;
 let lookups = 0;
 
@@ -26,6 +26,8 @@ function end(): void {
   stopped = true;
   driver?.stop();
   desktop?.stop();
+  confirmAction?.(false);
+  confirmAction = null;
   try { parent.postMessage({ kind: "ended" }); } catch { process.exit(1); }
   setTimeout(() => process.exit(0), desktop ? 1300 : 500);
 }
@@ -34,12 +36,13 @@ async function current(): Promise<DesktopTarget | null> {
   return foregroundTarget(inertiaPid).catch(() => null);
 }
 
-function show(kind: "ready" | "choose" | "sharing" | "confirm", label?: string, target?: { app: string; title: string }): void {
+function show(kind: "ready" | "choose" | "sharing" | "confirm", label?: string, target?: { app: string; title: string; text?: string }): void {
   token = kind === "confirm" || (candidate && kind === "choose") ? randomUUID() : null;
   const info = target ?? candidate ?? foreground;
   parent.postMessage({
     kind, token, app: info?.app.slice(0, 100) ?? "", title: info?.title.slice(0, 200) ?? "",
     ...(label !== undefined ? { label } : {}),
+    ...(target?.text !== undefined ? { text: target.text } : {}),
     ...(kind === "sharing" && foreground?.hidden ? { hidden: true } : {}),
   });
 }
@@ -62,9 +65,9 @@ async function watch(): Promise<void> {
   if (!stopped) setTimeout(() => { void watch().catch(end); }, driver && process.platform === "win32" ? 100 : 400);
 }
 
-function confirm(label: string, target?: { app: string; title: string }): Promise<boolean> {
+function confirm(label: string, target?: { app: string; title: string; text?: string }): Promise<boolean> {
   return new Promise((resolve) => {
-    confirmAction = () => { show("sharing"); resolve(true); };
+    confirmAction = resolve;
     show("confirm", label, target);
   });
 }
@@ -88,6 +91,7 @@ async function step(action: Exclude<DesktopAction, DesktopStart>): Promise<Deskt
   if ((action.kind === "observe" || action.kind === "windows") && action.viewOnly) {
     grant.control = false;
     if (driver || foreground) show("sharing");
+    else show("ready");
   }
   if (desktop) return desktop.perform(action);
   if (action.kind === "observe" && (action.display || action.panel)) return { ok: false, code: "scope" };
@@ -114,10 +118,10 @@ function perform(action: Exclude<DesktopAction, DesktopStart>): void {
 
 process.on("exit", stopMacWindowCaptures);
 process.once("SIGTERM", () => process.exit(1));
-setInterval(() => { if (performance.now() - lastHeartbeat > 5000) process.exit(1); }, 1000);
+setInterval(() => { if (++missedHeartbeats > 5) process.exit(1); }, 1000);
 parent.on("message", ({ data: message }) => {
   if (stopped) return;
-  if (message === "heartbeat") { lastHeartbeat = performance.now(); return; }
+  if (message === "heartbeat") { missedHeartbeats = 0; return; }
   const parsed = desktopWorkerCommand.safeParse(message);
   if (!parsed.success) return end();
   const data = parsed.data;
@@ -151,7 +155,7 @@ parent.on("message", ({ data: message }) => {
     if (confirmAction) {
       const accept = confirmAction;
       confirmAction = null;
-      accept();
+      accept(true);
     } else if (!driver && !desktop && candidate) {
       share(candidate);
       perform({ kind: "observe" });

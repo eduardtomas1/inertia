@@ -64,6 +64,13 @@ function number(reference: JsExternal | null): number | null {
 function text(reference: JsExternal | null): string | null {
   if (!reference) return null;
   const length = call<number>("inertia-snapshot-cf", "CFStringGetLength", DataType.I64, [DataType.External], [reference]);
+  if (length <= MAX_TITLE_LENGTH) {
+    const bytes = Buffer.alloc(length * 4 + 1);
+    if (call<boolean>("inertia-snapshot-cf", "CFStringGetCString", DataType.Boolean,
+      [DataType.External, DataType.U8Array, DataType.I64, DataType.U32], [reference, bytes, bytes.length, 0x08000100])) {
+      return bytes.toString("utf8", 0, bytes.indexOf(0)) || null;
+    }
+  }
   const units: number[] = [];
   for (let index = 0; index < Math.min(length, MAX_TITLE_LENGTH); index += 1) {
     units.push(call<number>("inertia-snapshot-cf", "CFStringGetCharacterAtIndex", DataType.I32,
@@ -91,12 +98,16 @@ export function listMacWindows(target: MacWindowTarget): MacWindowInfo[] {
     for (let index = 0; index < Math.min(count, 4096); index += 1) {
       const entry = call<JsExternal>("inertia-snapshot-cf", "CFArrayGetValueAtIndex", DataType.External,
         [DataType.External, DataType.I64], [list, index]);
+      const pid = number(value(entry, "kCGWindowOwnerPID"));
+      if (pid === null || (target.pid > 0 && pid !== target.pid)) continue;
+      const layer = number(value(entry, "kCGWindowLayer"));
+      if (layer !== 0) continue;
       const bounds = value(entry, "kCGWindowBounds");
-      const fields = [value(entry, "kCGWindowNumber"), value(entry, "kCGWindowOwnerPID"), value(entry, "kCGWindowLayer"),
+      const fields = [value(entry, "kCGWindowNumber"),
         ...(bounds ? ["X", "Y", "Width", "Height"].map((name) => value(bounds, name)) : [])].map(number);
-      if (fields.length !== 7 || fields.some((field) => field === null)) continue;
-      const [id, pid, layer, x, y, width, height] = fields as number[];
-      const window = { id: id!, pid: pid!, layer: layer!, bounds: { x: x!, y: y!, width: width!, height: height! } };
+      if (fields.length !== 5 || fields.some((field) => field === null)) continue;
+      const [id, x, y, width, height] = fields as number[];
+      const window = { id: id!, pid, layer, bounds: { x: x!, y: y!, width: width!, height: height! } };
       windows.push({ ...window, title: sameWindow(window, target) ? text(value(entry, "kCGWindowName")) : null });
     }
     return windows;

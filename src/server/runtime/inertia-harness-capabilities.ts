@@ -58,7 +58,7 @@ export const CAD_ACCESS_DISABLED: HarnessCapabilityWithholding = Object.freeze({
 
 export const DESKTOP_ACCESS_DISABLED: HarnessCapabilityWithholding = Object.freeze({
   code: "desktop_disabled",
-  message: "Computer use is off. The user can enable it in project settings and start a new chat.",
+  message: "Computer use is off. Enable it in project settings. Existing Codex threads may require a new chat.",
 });
 
 const OFFERS = new Map<string, HarnessCapabilityTurnOffer>();
@@ -303,7 +303,7 @@ export function createInertiaHarnessCapabilities(
     id: INERTIA_DESKTOP_PACK_ID,
     revision: 1,
     title: "Computer use",
-    summary: "Observe and test one locally approved app window for this turn.",
+    summary: "Observe and test one app window for this turn using the chat's access mode.",
     instructions: [DESKTOP_INSTRUCTION],
     tools: DESKTOP_TOOL_DEFINITIONS.map((definition) => ({ definition, invoke: input.invoke })),
     registeredOnlyWhenOffered: true,

@@ -12,6 +12,8 @@ export interface SnapshotElement {
 
 export function protectedField(element: SnapshotElement): boolean {
   return element.password === true || element.editable === true
+    || element.role === "combo_box" || element.raw.ax_role === "AXComboBox"
+    || (element.role === "web_area" && (element.raw.uia_framework_id ?? element.raw.framework_id) === "WPF")
     || /text_field|text_area|password|secure|entry|editable/iu.test(element.role)
     || /password|secure/iu.test(String(element.raw.ax_subrole ?? element.raw.atspi_role ?? ""))
     || /password|passcode|api[ _-]?key|access[ _-]?token|secret[ _-]?key/iu.test(element.name ?? "");

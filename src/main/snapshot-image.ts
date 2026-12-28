@@ -1,6 +1,6 @@
 import { createCanvas, ImageData, loadImage, type Image } from "@napi-rs/canvas";
 import type { SnapshotRect } from "../shared/snapshots.js";
-import { snapshotMaskRect } from "./snapshot-geometry.js";
+import { snapshotMaskRect, windowImageSize } from "./snapshot-geometry.js";
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -28,8 +28,16 @@ export function maskedWindowImage(
     const mask = snapshotMaskRect(rect, bounds, imageScale);
     ctx.fillRect(mask.x, mask.y, mask.width, mask.height);
   }
-  const scale = Math.min(1, maxEdge / shot.width, maxEdge / shot.height);
-  const output = scale === 1 ? canvas : createCanvas(Math.max(1, Math.round(shot.width * scale)), Math.max(1, Math.round(shot.height * scale)));
-  if (output !== canvas) output.getContext("2d").drawImage(canvas, 0, 0, output.width, output.height);
+  const { scale, width, height } = windowImageSize(shot, maxEdge);
+  const output = scale === 1 ? canvas : createCanvas(width, height);
+  if (output !== canvas) {
+    const scaled = output.getContext("2d");
+    scaled.drawImage(canvas, 0, 0, width, height);
+    scaled.fillStyle = "#242424";
+    for (const rect of redactions) {
+      const mask = snapshotMaskRect(rect, bounds, { x: width / bounds.width, y: height / bounds.height });
+      scaled.fillRect(mask.x, mask.y, mask.width, mask.height);
+    }
+  }
   return { png: output.toBuffer("image/png"), scale, width: output.width, height: output.height };
 }

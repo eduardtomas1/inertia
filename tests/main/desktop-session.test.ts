@@ -5,9 +5,11 @@ import type { DesktopStart } from "../../src/node/desktop-protocol";
 
 const native = vi.hoisted(() => ({
   fork: vi.fn(), register: vi.fn(() => true), unregister: vi.fn(), trusted: vi.fn(() => true),
+  activate: vi.fn(),
   screen: vi.fn(() => "denied"), show: vi.fn(async () => undefined), close: vi.fn(),
   accept: (_token: string) => {}, stop: () => {},
 }));
+vi.mock("../../src/main/desktop/windows", () => ({ allowWorkerActivation: native.activate }));
 vi.mock("electron", async () => ({
   app: { getPath: () => process.cwd() },
   utilityProcess: { fork: native.fork },
@@ -29,6 +31,7 @@ import { powerMonitor } from "electron";
 import { DesktopSession } from "../../src/main/desktop/session";
 
 class Worker extends EventEmitter {
+  pid = 73;
   postMessage = vi.fn();
   kill = vi.fn(() => { this.emit("exit", 1); return true; });
   send(event: unknown) { this.emit("message", event); }
@@ -72,13 +75,27 @@ async function supervised() {
 describe("desktop utility process", () => {
   it("fails closed without a stop shortcut or required OS access", async () => {
     native.register.mockReturnValueOnce(false);
-    expect(await session.perform(grant)).toEqual({ ok: false, code: "unavailable" });
+    expect(await session.perform(grant)).toEqual({ ok: false, code: "shortcut" });
     expect(native.unregister).not.toHaveBeenCalled();
     for (const os of ["darwin", "linux"]) {
       Object.defineProperty(process, "platform", { value: os });
       const instance = new DesktopSession(ended);
       expect(await instance.perform({ ...grant, images: true })).toEqual({ ok: false, code: "unavailable" });
     }
+    expect(native.fork).not.toHaveBeenCalled();
+  });
+
+  it("allows macOS accessibility-only sharing without reading or requesting screen permission", async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    await supervised();
+    expect(native.trusted).toHaveBeenCalledWith(false);
+    expect(native.screen).not.toHaveBeenCalled();
+  });
+
+  it("refuses even a text-only grant on macOS without Accessibility", async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    native.trusted.mockReturnValueOnce(false);
+    expect(await session.perform(grant)).toEqual({ ok: false, code: "unavailable" });
     expect(native.fork).not.toHaveBeenCalled();
   });
 
@@ -113,7 +130,7 @@ describe("desktop utility process", () => {
     native.accept(token);
     expect(await pending).toEqual({ ok: false, code: "stopped" });
     expect(child.postMessage).toHaveBeenCalledTimes(3);
-    expect(native.unregister).toHaveBeenCalledWith("Control+Alt+U");
+    expect(native.unregister).toHaveBeenCalledWith("Control+Shift+U");
     expect(native.close).toHaveBeenCalledOnce();
     expect(ended).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
@@ -152,7 +169,10 @@ describe("desktop utility process", () => {
     child.send({ ...sharing, kind: "ready" });
     child.send(result);
     expect(await pending).toEqual(result.result);
+    expect(native.activate).not.toHaveBeenCalled();
     const observation = session.perform({ kind: "observe", pid: 82 });
+    await vi.waitFor(() => expect(native.activate).toHaveBeenCalledWith(child.pid));
+    expect(child.postMessage).toHaveBeenCalledWith({ kind: "perform", action: { kind: "observe", pid: 82 } });
     child.send(sharing);
     child.send(result);
     expect(await observation).toEqual(result.result);
@@ -162,15 +182,39 @@ describe("desktop utility process", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("bounds hung operations and unconfirmed native cleanup", async () => {
+  it("only lets the worker request foreground activation with Full Access control", async () => {
+    const pending = session.perform({ ...grant, fullAccess: true, control: false, initial: { kind: "observe", pid: 82 } });
+    child.emit("spawn");
+    child.send({ ...sharing, kind: "ready" });
+    child.send({ kind: "result", result: { ok: false, code: "window" } });
+    expect(await pending).toEqual({ ok: false, code: "window" });
+    expect(native.activate).not.toHaveBeenCalled();
+  });
+
+  it("ignores an activation handoff if sharing ends during initialization", async () => {
+    const pending = session.perform({ ...grant, fullAccess: true, initial: { kind: "observe", pid: 82 } });
+    child.emit("spawn");
+    await session.close();
+    expect(await pending).toEqual({ ok: false, code: "stopped" });
+    await vi.dynamicImportSettled();
+    expect(native.activate).not.toHaveBeenCalled();
+    expect(child.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("bounds hung operations and confirms shutdown only when the child exits", async () => {
     await supervised();
     child.kill.mockReturnValue(false);
     const pending = session.perform({ kind: "keypress", key: "Space", observationId: randomUUID() });
     vi.advanceTimersByTime(12_001);
     expect(await pending).toEqual({ ok: false, code: "uncertain" });
-    const closing = session.close();
+    const confirmed = vi.fn();
+    const closing = session.close().then(confirmed);
     vi.advanceTimersByTime(3_001);
-    expect(await closing).toBe(false);
+    await Promise.resolve();
+    expect(confirmed).not.toHaveBeenCalled();
+    child.emit("exit", 1);
+    await closing;
+    expect(confirmed).toHaveBeenCalledWith(true);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

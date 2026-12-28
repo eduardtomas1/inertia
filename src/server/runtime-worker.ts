@@ -127,6 +127,7 @@ async function finishShutdown(
       documents.close();
       secureFiles.close();
       agentBrowser.close();
+      desktop?.shutdown();
       issueEvidence.close();
     },
     ...(process.platform === "win32"

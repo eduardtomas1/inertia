@@ -7,28 +7,32 @@ import {
 interface Pending {
   owner: DesktopOwner;
   requestId: string;
+  input: boolean;
   settle(result: DesktopResult): void;
 }
 
 export class DesktopBridgeClient implements DesktopBridge {
   private pending?: Pending;
+  private closed = false;
 
   constructor(private readonly post: (event: DesktopEvent) => void) {}
 
   perform(owner: DesktopOwner, action: DesktopAction, signal: AbortSignal): Promise<DesktopResult> {
-    if (signal.aborted) return Promise.resolve({ ok: false, code: "stopped" });
+    if (this.closed || signal.aborted) return Promise.resolve({ ok: false, code: "stopped" });
     if (this.pending) return Promise.resolve({ ok: false, code: "busy" });
     const requestId = randomUUID();
     return new Promise((resolve) => {
       const cancel = (): void => this.close(owner);
       const timeout = setTimeout(cancel, action.kind === "start" ? 135_000 : 75_000);
+      timeout.unref();
       const settle = (result: DesktopResult): void => {
         clearTimeout(timeout);
         signal.removeEventListener("abort", cancel);
         this.pending = undefined;
         resolve(result);
       };
-      this.pending = { owner, requestId, settle };
+      const input = action.kind !== "start" && action.kind !== "observe" && action.kind !== "windows";
+      this.pending = { owner, requestId, input, settle };
       signal.addEventListener("abort", cancel, { once: true });
       try { this.post({ type: "runtime.desktop-request", requestId, owner, action }); }
       catch { settle({ ok: false, code: "unavailable" }); }
@@ -41,9 +45,14 @@ export class DesktopBridgeClient implements DesktopBridge {
 
   close(owner: DesktopOwner): void {
     if (this.pending && sameDesktopOwner(this.pending.owner, owner)) {
-      this.pending.settle({ ok: false, code: "uncertain" });
+      this.pending.settle({ ok: false, code: this.pending.input ? "uncertain" : "stopped" });
     }
     try { this.post({ type: "runtime.desktop-close", owner }); }
     catch { return; }
+  }
+
+  shutdown(): void {
+    this.closed = true;
+    if (this.pending) this.close(this.pending.owner);
   }
 }

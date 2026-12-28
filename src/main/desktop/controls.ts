@@ -1,4 +1,5 @@
 import type { Element } from "@crowecawcaw/xa11y";
+import { redactCredentialText } from "../../node/credential-redaction.js";
 import type { DesktopInput } from "../../node/desktop-protocol.js";
 import { PREVIEW_AGENT_NAME_WORD_SOURCE, PREVIEW_AGENT_SENSITIVE_NAME_SOURCE } from "../../shared/preview-agent-sensitive-fields.js";
 import type { SnapshotRect } from "../../shared/snapshots.js";
@@ -9,7 +10,7 @@ const sensitive = new RegExp(PREVIEW_AGENT_SENSITIVE_NAME_SOURCE, "u");
 const words = new RegExp(PREVIEW_AGENT_NAME_WORD_SOURCE, "gu");
 const navigation = /^(?:back|previous|next|preview|more|details|help|search|filter|sort|expand|collapse|show more|show less|zoom in|zoom out)$/iu;
 
-type Operation = "press" | "select" | "toggle" | "focus" | "setValue" | "scrollIntoView";
+type Operation = "press" | "select" | "toggle" | "expand" | "collapse" | "focus" | "setValue" | "scrollIntoView";
 
 interface Control {
   element: Element;
@@ -18,6 +19,8 @@ interface Control {
   bounds: SnapshotRect;
   label: string;
   focused: boolean;
+  state: string;
+  parent?: Control;
 }
 
 export interface DesktopTree {
@@ -25,69 +28,115 @@ export interface DesktopTree {
   controls: Control[];
   masks: SnapshotRect[];
   truncated: boolean;
+  hiddenFocus: boolean;
 }
 
 function sensitiveControl(element: Element): boolean {
   if (element.password || /password|secure/iu.test(element.role + " " + String(element.raw.ax_subrole ?? element.raw.atspi_role ?? ""))) return true;
-  return [element.name, element.stableId].some((value) => value && (value.length > 1200
+  return [element.name, element.stableId, element.placeholder, element.description].some((value) => value && (value.length > 1200
+    || redactCredentialText(value) !== value
     || sensitive.test((value.match(words) ?? []).join(" ").toLowerCase())));
 }
 
-function operation(element: Element): Operation | undefined {
+function operation(element: Element, inFrame: boolean): Operation | undefined {
   if (!element.enabled) return;
   if (!element.visible) return element.hiddenReason === "scrolled_out" ? "scrollIntoView" : undefined;
-  if (element.editable && /^(?:text_field|text_area|search_field|entry)$/u.test(element.role)) return "setValue";
   const actions = element.actions;
+  if (!inFrame) return actions.includes("scroll_into_view") ? "scrollIntoView" : undefined;
+  if (element.editable && /^(?:text_field|text_area|search_field|entry)$/u.test(element.role)) return "setValue";
+  if (element.expanded && actions.includes("collapse")) return "collapse";
+  if (!element.expanded && actions.includes("expand")) return "expand";
   if (actions.includes("toggle")) return "toggle";
-  if (actions.includes("select")) return "select";
+  if (actions.includes("select") || (["row", "list_item"].includes(element.role) && "AXSelected" in element.raw)) return "select";
   if (actions.includes("press")) return "press";
   if (element.focusable && actions.includes("focus") && element.role !== "web_area") return "focus";
   return;
 }
 
-export async function inspectControls(target: DesktopTarget, width: number, height: number): Promise<DesktopTree> {
+export async function inspectControls(target: DesktopTarget, width: number, height: number, images: boolean): Promise<DesktopTree> {
   const { frame, element: root } = target;
-  const nodes: object[] = [];
+  const entries: { node: object; cost: number; control: boolean }[] = [];
   const controls: Control[] = [];
+  const ancestors: (Control | undefined)[] = [];
+  let protectedDepth = Infinity;
   const masks: SnapshotRect[] = [];
   let truncated = false;
+  let hiddenFocus = false;
   let budget = 28_000;
   const deadline = performance.now() + 3000;
   const complete = await walkWindow(root, () => performance.now() < deadline, 40, (element, depth) => {
     if (depth === 0) return true;
-    const secret = sensitiveControl(element);
+    const parent = ancestors[depth - 1];
+    ancestors[depth] = parent;
+    if (depth <= protectedDepth) protectedDepth = Infinity;
+    const secret = depth > protectedDepth || sensitiveControl(element);
     const mask = secret || protectedField(element);
     const rect = element.bounds;
     if (mask) {
-      if (!rect || rect.width <= 0 || rect.height <= 0) throw new Error("Unlocated private field.");
+      if (!rect || rect.width <= 0 || rect.height <= 0) {
+        if (element.focused) hiddenFocus = true;
+        if (!images || !element.visible) return false;
+        throw new Error("Unlocated private field.");
+      }
       masks.push(rect);
     }
-    if (secret || (mask && !element.editable)) return false;
-    const label = mask ? "" : (element.name ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 180);
-    const op = operation(element);
-    if (!op && (!label || !element.visible)) return !mask;
+    if (secret || (mask && !element.editable && element.role !== "combo_box")) {
+      if (element.focused) hiddenFocus = true;
+      if (element.editable || element.password) return false;
+      protectedDepth = Math.min(protectedDepth, depth);
+      return true;
+    }
+    const name = element.name ?? "";
+    const privateName = mask && (element.value == null
+      ? name !== element.raw.uia_name && name !== element.raw.ax_title
+      : !!element.value && name.toLowerCase().includes(element.value.toLowerCase()));
+    const label = privateName ? ""
+      : name.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 180);
     const bounds = rect && {
       x: Math.round((rect.x - frame.x) * width / frame.width), y: Math.round((rect.y - frame.y) * height / frame.height),
       width: Math.round(rect.width * width / frame.width), height: Math.round(rect.height * height / frame.height),
     };
-    const actionable = op && bounds && bounds.width > 0 && bounds.height > 0 && element.pid === target.pid
-      && (op === "scrollIntoView" || (bounds.x < width && bounds.y < height && bounds.x + bounds.width > 0 && bounds.y + bounds.height > 0));
+    const inFrame = !!bounds && bounds.x < width && bounds.y < height && bounds.x + bounds.width > 0 && bounds.y + bounds.height > 0;
+    const op = operation(element, inFrame);
+    const actionable = op && bounds && bounds.width > 0 && bounds.height > 0 && element.pid === target.pid;
+    if (!actionable && element.focused) hiddenFocus = true;
+    if (!actionable && (!label || !element.visible)) return !mask;
     const ref = "e" + (controls.length + 1);
     const node = {
       role: element.role.slice(0, 60), ...(label ? { label } : {}), ...(mask ? { redacted: true } : {}),
       ...(actionable ? { ref, action: op, bounds } : {}), ...(element.focused ? { focused: true } : {}),
       ...(element.checked ? { checked: element.checked } : {}), ...(element.selected ? { selected: true } : {}),
+      ...(element.expanded != null ? { expanded: element.expanded } : {}),
       ...(!element.enabled ? { disabled: true } : {}),
     };
-    const cost = Buffer.byteLength(JSON.stringify(node)) + 1;
-    if (budget < cost || nodes.length >= 512) { truncated = true; return !mask; }
-    budget -= cost;
-    nodes.push(node);
-    if (actionable) controls.push({ element, ref, op, bounds, label, focused: element.focused });
+    const state = JSON.stringify(node);
+    const cost = Buffer.byteLength(state) + 1;
+    if (budget < cost || controls.length >= 512 || (!actionable && entries.length >= 512)) {
+      if (element.focused) hiddenFocus = true;
+      truncated = true;
+      return !mask;
+    }
+    entries.push({ node, cost, control: !!actionable });
+    if (actionable) {
+      budget -= cost;
+      const control = { element, ref, op, bounds, label, focused: element.focused, state, parent };
+      ancestors[depth] = control;
+      controls.push(control);
+    }
     return !mask;
   });
-  if (!complete || nodes.length === 0) throw new Error("Incomplete window.");
-  return { nodes, controls, masks, truncated };
+  if (!complete || entries.length === 0) throw new Error("Incomplete window.");
+  const nodes: object[] = [];
+  let remaining = 512 - controls.length;
+  for (const { node, cost, control } of entries) {
+    if (!control) {
+      if (remaining === 0 || budget < cost) { truncated = true; continue; }
+      remaining--;
+      budget -= cost;
+    }
+    nodes.push(node);
+  }
+  return { nodes, controls, masks, truncated, hiddenFocus };
 }
 
 function contains(bounds: SnapshotRect, point: { x: number; y: number }): boolean {
@@ -98,6 +147,7 @@ export function desktopAction(tree: DesktopTree, input: DesktopInput, width: num
   let op: Operation | undefined;
   let control: Control | undefined;
   if (input.kind === "keypress") {
+    if (tree.hiddenFocus) return null;
     const focusable = tree.controls.filter((item) => item.op !== "scrollIntoView" && item.element.focusable);
     const index = focusable.findIndex((item) => item.focused);
     if (input.key === "Tab" || input.key === "Shift+Tab") {
@@ -112,16 +162,27 @@ export function desktopAction(tree: DesktopTree, input: DesktopInput, width: num
     const point = input.point;
     if (point.x >= width || point.y >= height) return null;
     const matches = tree.controls.filter((item) => item.op !== "scrollIntoView" && contains(item.bounds, point));
-    if (matches.length !== 1) return null;
-    control = matches[0];
+    control = matches.at(-1);
+    let ancestor = control?.parent;
+    for (let i = matches.length - 2; i >= 0; i--) {
+      while (ancestor && matches[i] !== ancestor) ancestor = ancestor.parent;
+      if (!ancestor) return null;
+      ancestor = ancestor.parent;
+    }
   } else {
     control = tree.controls.find(({ ref }) => ref === input.ref);
   }
   if (!control) return null;
   if (input.kind === "type" && control.op !== "setValue") return null;
-  if (input.kind === "scroll") op = "scrollIntoView";
+  if (input.kind === "scroll") {
+    if (control.op !== "scrollIntoView" && !control.element.actions.includes("scroll_into_view")) return null;
+    op = "scrollIntoView";
+  }
   else if (control.op === "scrollIntoView") return null;
-  if (input.kind === "click" && control.op === "setValue") op = "focus";
+  if (input.kind === "click" && control.op === "setValue") {
+    if (!control.element.focusable) return null;
+    op = "focus";
+  }
   const method = op ?? control.op;
   const { element, label } = control;
   const confirm = (method === "press" || method === "toggle" || method === "select") && !navigation.test(label);

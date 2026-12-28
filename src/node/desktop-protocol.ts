@@ -23,7 +23,7 @@ export const desktopInputs = {
 };
 
 const windows = desktopInputs.windows.extend({ kind: z.literal("windows") });
-const observe = selector.safeExtend({ kind: z.literal("observe") });
+const observe = selector.safeExtend({ kind: z.literal("observe"), viewOnly: z.literal(true).optional() });
 
 export const desktopStart = z.strictObject({
   kind: z.literal("start"), control: z.boolean(), images: z.boolean(), provider: z.enum(PROVIDER_IDS),
@@ -51,12 +51,14 @@ export const desktopErrors = {
   denied: "The user declined computer use. Do not ask again this turn.",
   stopped: "Window sharing ended. Do not repeat the action or ask again this turn.",
   unavailable: "Computer use is unavailable. Check desktop accessibility permissions and screen recording access.",
+  shortcut: "Ctrl+Shift+U is unavailable. Free this Stop shortcut and start another turn.",
   busy: "Another computer use request is active. Wait for it to finish.",
-  window: "No single eligible window is in front. Use inertia_desktop_windows, then observe with its pid and exact title if needed.",
+  window: "No single window could be selected. Check the pid and exact title with inertia_desktop_windows. If activation is blocked or the grant is view-only, ask the user to bring it to the front.",
   pinned: "This turn is already sharing one window. Use inertia_desktop_observe without a selector to refresh it.",
   expired: "Window sharing expired. Do not repeat the action.",
   changed: "The active window changed. Sharing stopped without switching to another window.",
-  stale: "The observation is stale. Use desktop_observe to check the window before acting.",
+  stale: "The observation is stale. Use inertia_desktop_observe to check the window before acting.",
+  unverified: "The app received the action but the window is still changing. Use inertia_desktop_observe to verify. Do not repeat the action.",
   target: "No single supported control matches. Observe again and use an available reference.",
   protected: "This control or window is protected. Leave this step to the user.",
   incomplete: "The window could not be inspected safely. No observation was shared.",
@@ -84,7 +86,7 @@ export type DesktopEvent = z.infer<typeof desktopEventSchema>;
 export type DesktopReply = z.infer<typeof desktopReplySchema>;
 
 export function desktopSessionEnded(result: DesktopResult): boolean {
-  return !result.ok && !["window", "pinned", "stale", "target", "protected", "busy"].includes(result.code);
+  return !result.ok && !["window", "pinned", "stale", "unverified", "target", "protected", "busy"].includes(result.code);
 }
 
 export interface DesktopBridge {

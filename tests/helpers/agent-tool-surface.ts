@@ -234,6 +234,7 @@ export type ApprovalAnswer = AgentApprovalDecision | "timeout";
 export interface TransportReply {
   success: boolean;
   text: string;
+  image?: string;
   protocolErrorCode?: number;
 }
 
@@ -246,6 +247,7 @@ export interface TransportSession {
 interface McpContent {
   type: string;
   text?: string;
+  data?: string;
 }
 
 export function mcpReply(body: unknown): TransportReply {
@@ -260,7 +262,8 @@ export function mcpReply(body: unknown): TransportReply {
     .filter((item) => item.type === "text")
     .map((item) => item.text ?? "")
     .join("\n");
-  return { success: message.result?.isError !== true, text };
+  const image = message.result?.content?.find((item) => item.type === "image")?.data;
+  return { success: message.result?.isError !== true, text, ...(image ? { image } : {}) };
 }
 
 const APPROVAL_TIMEOUT_MS = 5;
@@ -388,9 +391,11 @@ async function codexSession(
       const reply = await message;
       const error = reply.error as { code: number; message: string } | undefined;
       if (error) return { success: false, text: error.message, protocolErrorCode: error.code };
-      const result = reply.result as { contentItems: Array<{ type: string; text?: string }>; success: boolean };
+      const result = reply.result as { contentItems: Array<{ type: string; text?: string; imageUrl?: string }>; success: boolean };
+      const image = result.contentItems.find((item) => item.type === "inputImage")?.imageUrl?.split(",")[1];
       return {
         success: result.success,
+        ...(image ? { image } : {}),
         text: result.contentItems.filter((item) => item.type === "inputText").map((item) => item.text ?? "").join("\n"),
       };
     },

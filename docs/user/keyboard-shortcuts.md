@@ -139,6 +139,15 @@ In the suggestion lists, ↑ ↓ choose, Tab or Enter inserts and Esc dismisses.
 | Smallest or largest split | Home, End |
 | Reset the split | Enter on the divider, or double-click it |
 
+## Computer use
+
+These shortcuts work while Inertia is sharing a window. The panel shows the approval shortcut when it is available.
+
+| Action | Windows | macOS |
+|---|---|---|
+| Share the displayed window or allow the displayed action once | Ctrl+Shift+Y | ⌃⇧Y |
+| Cancel or stop sharing | Ctrl+Shift+U | ⌃⇧U |
+
 ## Welcome guide
 
 | Action | Keys |

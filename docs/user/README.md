@@ -62,6 +62,7 @@ Open **Settings → Help** and choose **Show welcome guide**.
 - [Provider usage limits](../USAGE_LIMITS.md)
 - [Snapshots and compaction receipts](../SNAPSHOTS_AND_COMPACTION.md)
 - [Inertia Agent Browser](../AGENT_BROWSER.md)
+- [Computer use](computer-use.md)
 - [Private Connect](../PRIVATE_CONNECT.md) and its [security model](../PRIVATE_CONNECT_SECURITY.md)
 - [Issue reporting](../ISSUE_REPORTING.md)
 

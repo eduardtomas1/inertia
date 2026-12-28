@@ -626,6 +626,24 @@ chats see this pack from their next new provider thread. Claude, Cursor, Kimi,
 and OpenCode attach host tools for each turn and see it from their next turn.
 Adding the pack changes the registry's definition digest.
 
+### inertia.desktop
+
+`inertia.desktop` (revision 1) offers seven deferred tools for [computer use](user/computer-use.md)
+on Windows and macOS. Projects opt in with `desktopAccess`. The bridge checks
+the current project and turn before each call. Turning the setting off revokes existing sessions.
+Codex registers the pack when an enabled thread starts.
+
+| Tool | Scope |
+|---|---|
+| `inertia_desktop_windows` | Full Access discovery before sharing. Pass a process ID for its window titles. |
+| `inertia_desktop_observe` | Share one window and return accessibility references, plus a masked image on vision routes. |
+| `inertia_desktop_click`, `inertia_desktop_type`, `inertia_desktop_keypress`, `inertia_desktop_scroll` | Require control and a single-use observation. Verify the result in a new observation. |
+| `inertia_desktop_stop` | Release the window. |
+
+Full Access needs no extra approval. Other modes use an approval card and a
+local window picker. Plan mode can only inspect. If an action might have been
+delivered, the agent must verify the result before continuing.
+
 ### inertia.cad
 
 `inertia.cad` (revision 1) lets an agent read the AutoCAD drawings and

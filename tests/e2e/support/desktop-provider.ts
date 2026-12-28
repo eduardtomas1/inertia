@@ -62,7 +62,9 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return done("Stopped with " + (payload.error?.code ?? "unexpected error"));
   }
   if (step === -1) {
-    if (!payload.untrustedWindows?.some((window) => window.title === selected.title)) return done("No test window");
+    const workshop = payload.untrustedWindows?.find((window) => window.title === selected.title);
+    if (!workshop) return done("No test window");
+    if (workshop.active) return done("Fixture already active");
     step++;
     return invoke("observe", selected);
   }
@@ -71,7 +73,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (!nodes || /fixture-private|Access password/i.test(text)) return done("Unexpected private content");
   const image = result.contentItems.find((item) => item.imageUrl?.startsWith("data:image/png;base64,"));
   if (!payload.screenshot || !image) return done("Missing pixels");
-  const field = nodes.find((node) => node.action === "setValue");
+  const field = nodes.find((node) => node.action === "setValue" && node.label === "Display name");
   const preview = nodes.find((node) => node.label === "Preview" && node.ref);
   if (step === 0 && field) {
     firstId = observationId;
@@ -79,13 +81,15 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     return invoke("type", { observationId, ref: field.ref, text: "Ada" });
   }
   if (step === 1 && preview) {
+    if (payload.valueMatched !== true) return done("Could not verify the display name");
     fs.writeFileSync(".git/observed.png", Buffer.from(image.imageUrl.split(",")[1], "base64"));
     step++;
     return invoke("click", { observationId: firstId, ref: preview.ref });
   }
   if (step === 3 && preview) {
     step++;
-    return invoke("click", { observationId, ref: preview.ref });
+    const { x, y, width, height } = preview.bounds;
+    return invoke("click", { observationId, point: { x: x + Math.floor(width / 2), y: y + Math.floor(height / 2) } });
   }
   const submit = nodes.find((node) => node.label === "Submit" && node.ref);
   if (step === 4 && submit && nodes.some((node) => node.label === "Ready for Ada")) {

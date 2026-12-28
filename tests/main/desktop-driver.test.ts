@@ -3,7 +3,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DesktopResult } from "../../src/node/desktop-protocol";
 import { DesktopDriver } from "../../src/main/desktop/driver";
-import { permittedApp, sameTarget, type DesktopTarget } from "../../src/main/desktop/target";
+import { permittedApp, sameView, sameWindow, type DesktopTarget } from "../../src/main/desktop/target";
 
 const frame = { x: -380, y: 50, width: 320, height: 200 };
 
@@ -12,11 +12,13 @@ function element(name: string, y: number, role = "button") {
     name, role, pid: 781, raw: {}, enabled: true, visible: true, hiddenReason: null as string | null,
     bounds: { x: frame.x + 20, y: frame.y + y, width: 100, height: 24 } as typeof frame | null,
     editable: role === "text_field", password: false, value: "", stableId: null as string | null,
+    description: "", placeholder: "", expanded: null as boolean | null,
     actions: role === "button" ? ["press"] : ["focus"], focusable: true, focused: false,
     children: vi.fn(async (): Promise<Element[]> => []),
     sameAs: vi.fn(async (other: unknown): Promise<boolean> => other === item),
     press: vi.fn(async () => undefined), focus: vi.fn(async () => undefined),
     scrollIntoView: vi.fn(async () => undefined), setValue: vi.fn(async (_value: string) => undefined),
+    expand: vi.fn(async () => undefined), collapse: vi.fn(async () => undefined),
   };
   return item;
 }
@@ -118,7 +120,7 @@ describe("native window inspection", () => {
     expect(bottom.press).not.toHaveBeenCalled();
   });
 
-  it("refuses partial, unlocated or shifting masks", async () => {
+  it("refuses incomplete captures and resamples transiently moving masks", async () => {
     const empty = fixture({ images: true });
     empty.children.length = 0;
     expect(await empty.observe()).toEqual({ ok: false, code: "incomplete" });
@@ -135,7 +137,8 @@ describe("native window inspection", () => {
       moving.field.bounds = { ...moving.field.bounds!, x: 0 };
       return { width: 640, height: 400, pixels: Buffer.alloc(640 * 400 * 4) };
     });
-    expect(await moving.observe()).toEqual({ ok: false, code: "incomplete" });
+    expect(read(await moving.observe()).screenshot).toBe(true);
+    expect(moving.io.pixels).toHaveBeenCalledTimes(2);
   });
 
   it.each(["APIKey", "Access Token", "OTP", "Card number", "Verification Code"])("does not expose %s or its children", async (name) => {
@@ -152,12 +155,126 @@ describe("native window inspection", () => {
 });
 
 describe("window ownership and uncertain outcomes", () => {
-  it("requires unchanged identity, title, process and geometry", async () => {
+  it("binds by window identity and verifies the title and geometry for each action", async () => {
     const { target } = fixture();
-    for (const patch of [{ id: 0 }, { pid: 782 }, { title: "Other" }, { frame: { ...frame, width: 322 } }, { element: fixture().target.element }]) {
-      expect(await sameTarget(target, { ...target, ...patch })).toBe(false);
+    for (const patch of [{ id: 0 }, { pid: 782 }, { title: "Windows Security" }, { element: fixture().target.element }]) {
+      expect(await sameWindow(target, { ...target, ...patch })).toBe(false);
     }
-    expect(await sameTarget(target, null)).toBe(false);
+    expect(await sameWindow(target, null)).toBe(false);
+    for (const patch of [{ title: "Other" }, { frame: { ...frame, width: 322 } }]) {
+      expect(sameView(target, { ...target, ...patch })).toBe(false);
+      expect(await sameWindow(target, { ...target, ...patch })).toBe(true);
+    }
+  });
+
+  it("survives a changing clock, then verifies renamed and resized windows without replaying input", async () => {
+    const { driver, observe, field, target, io, children } = fixture();
+    const clock = element("12:00", 170, "static_text");
+    clock.actions = [];
+    children.push(clock);
+    const before = read(await observe());
+    expect(before.untrustedWindowContent[0]).toMatchObject({ label: "Name", redacted: true });
+    clock.name = "12:01";
+    field.setValue.mockImplementationOnce(async (value) => {
+      field.value = value;
+      io.current.mockResolvedValue({ ...target, title: "*Test", frame: { ...frame, height: 230 } });
+    });
+    const next = await driver.perform({ kind: "type", observationId: before.observationId, ref: "e1", text: "Ada" });
+    expect(read(next)).toMatchObject({ valueMatched: true, height: 230 });
+    expect(JSON.stringify(next)).not.toContain("Ada");
+    expect(field.setValue).toHaveBeenCalledOnce();
+    expect(read(await observe()).height).toBe(230);
+  });
+
+  it("does not act when an in-place navigation happened before dispatch", async () => {
+    const { driver, observe, target, io, button } = fixture();
+    const { observationId } = read(await observe());
+    io.current.mockResolvedValue({ ...target, title: "Next document" });
+    expect(await driver.perform({ kind: "click", observationId, ref: "e2" })).toEqual({ ok: false, code: "stale" });
+    expect(button.press).not.toHaveBeenCalled();
+    expect((await observe()).ok).toBe(true);
+  });
+
+  it("requires fresh verification when an animated form never settles, without repeating a click", async () => {
+    const { driver, observe, button, field, io } = fixture({ images: true });
+    const { observationId } = read(await observe());
+    io.pixels.mockImplementation(async () => {
+      field.bounds = { ...field.bounds!, y: field.bounds!.y + 1 };
+      return { width: 640, height: 400, pixels: Buffer.alloc(640 * 400 * 4) };
+    });
+    const input = { kind: "click", observationId, ref: "e2" } as const;
+    expect(await driver.perform(input)).toEqual({ ok: false, code: "unverified" });
+    expect(await driver.perform(input)).toEqual({ ok: false, code: "stale" });
+    expect(button.press).toHaveBeenCalledOnce();
+    io.pixels.mockResolvedValue({ width: 640, height: 400, pixels: Buffer.alloc(640 * 400 * 4) });
+    expect(read(await observe()).screenshot).toBe(true);
+  });
+
+  it("preserves the independent UIA name of an empty field while hiding unverified or mirrored names", async () => {
+    const { field, observe } = fixture();
+    Object.assign(field, { value: null, raw: { uia_name: "Name" } });
+    expect(read(await observe()).untrustedWindowContent[0]?.label).toBe("Name");
+    field.raw = {};
+    expect(read(await observe()).untrustedWindowContent[0]?.label).toBeUndefined();
+    field.value = "NAME";
+    expect(read(await observe()).untrustedWindowContent[0]?.label).toBeUndefined();
+  });
+
+  it("recognizes fields by their accessible name without copying mirrored values or hidden secrets", async () => {
+    const { children, observe, field, password, driver } = fixture();
+    field.name = "My " + field.value;
+    password.bounds = null;
+    password.focused = true;
+    const api = element("", 90, "text_field");
+    api.placeholder = "Enter API key";
+    const otp = element("", 90, "text_field");
+    otp.description = "Verification code";
+    children.push(api, otp, element("Email", 160, "text_field"));
+    const state = read(await observe());
+    expect(state.untrustedWindowContent.filter(({ action }) => action === "setValue").map(({ label }) => label)).toEqual([undefined, "Email"]);
+    expect(JSON.stringify(state)).not.toContain(field.value);
+    expect(await driver.perform({ kind: "keypress", key: "Tab", observationId: state.observationId })).toEqual({ ok: false, code: "target" });
+  });
+
+  it("resolves nested points by ancestry and activates expansion and collapse", async () => {
+    const { driver, observe, children, button } = fixture();
+    const group = element("Group", 110, "list");
+    group.children.mockResolvedValue([button as unknown as Element]);
+    button.actions = ["expand", "collapse"];
+    button.expanded = false;
+    button.expand.mockImplementationOnce(async () => { button.expanded = true; });
+    children[2] = group;
+    const point = { x: 30, y: 120 };
+    const { observationId } = read(await observe());
+    const expanded = read(await driver.perform({ kind: "click", observationId, point }));
+    expect(expanded.untrustedWindowContent[2]).toMatchObject({ action: "collapse", expanded: true });
+    await driver.perform({ kind: "click", observationId: expanded.observationId, point });
+    expect(button.collapse).toHaveBeenCalledOnce();
+    expect(group.focus).not.toHaveBeenCalled();
+  });
+
+  it("reserves the result budget for controls after long static content", async () => {
+    const { children, observe, bottom } = fixture();
+    bottom.visible = true;
+    bottom.actions = ["press", "scroll_into_view"];
+    const line = element("Activity", 112, "static_text");
+    line.actions = [];
+    children.unshift(...Array.from({ length: 600 }, () => line));
+    const state = read(await observe());
+    expect(state).toMatchObject({ truncated: true });
+    expect(state.untrustedWindowContent).toContainEqual(expect.objectContaining({ action: "scrollIntoView", ref: "e3" }));
+    expect(state.untrustedWindowContent.length).toBeLessThanOrEqual(512);
+  });
+
+  it("keeps a safe session open after a stale handle or a guaranteed non-delivery", async () => {
+    const { driver, observe, button } = fixture();
+    button.sameAs.mockRejectedValueOnce(new Error("evicted"));
+    const click = async () => driver.perform({ kind: "click", observationId: read(await observe()).observationId, ref: "e2" });
+    expect(await click()).toEqual({ ok: false, code: "stale" });
+    button.press.mockRejectedValueOnce(Object.assign(new Error("Unsupported"), { delivery: "not_delivered" }));
+    expect(await click()).toEqual({ ok: false, code: "target" });
+    expect((await observe()).ok).toBe(true);
+    expect(button.press).toHaveBeenCalledOnce();
   });
 
   it("detects an identical-looking replacement, an expired observation, and takeover", async () => {

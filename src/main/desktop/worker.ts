@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { DesktopAction, DesktopResult, DesktopStart } from "../../node/desktop-protocol.js";
 import { stopMacWindowCaptures } from "../snapshot-macos-window.js";
 import { DesktopDriver } from "./driver.js";
-import { desktopWindows, foregroundTarget, sameTarget, selectTarget, targetPixels, type DesktopTarget } from "./target.js";
-import { windowsFrame } from "./windows.js";
+import { desktopWindows, foregroundTarget, sameView, sameWindow, selectTarget, targetPixels, type DesktopTarget } from "./target.js";
+import { activeWindow } from "./windows.js";
 import { desktopWorkerCommand } from "./worker-protocol.js";
 
 const parent = process.parentPort!;
@@ -22,7 +22,7 @@ function end(): void {
   if (stopped) return;
   stopped = true;
   driver?.stop();
-  parent.postMessage({ kind: "ended" });
+  try { parent.postMessage({ kind: "ended" }); } catch { process.exit(1); }
   setTimeout(() => process.exit(0), 500);
 }
 
@@ -42,12 +42,12 @@ async function watch(): Promise<void> {
   if (stopped) return;
   if (driver && candidate) {
     const active = process.platform === "win32"
-      ? windowsFrame(candidate.pid, candidate.id, candidate.frame) !== null
-      : await sameTarget(candidate, await current());
+      ? activeWindow(candidate.pid, candidate.id) !== null
+      : await sameWindow(candidate, await current());
     if (!active) return end();
   } else {
     const next = await current();
-    const changed = candidate ? !await sameTarget(candidate, next) : next !== null;
+    const changed = candidate ? !next || !sameView(candidate, next) || !await sameWindow(candidate, next) : next !== null;
     if (!driver && !stopped && changed) {
       candidate = next;
       show("choose");
@@ -65,13 +65,24 @@ function confirm(label: string): Promise<boolean> {
 
 function share(target: DesktopTarget): DesktopDriver {
   candidate = target;
-  driver = new DesktopDriver({ current, pixels: (window) => targetPixels(window, directory), confirm }, target, grant);
+  driver = new DesktopDriver({
+    current, pixels: (window) => targetPixels(window, directory), confirm,
+    observed(window) {
+      const renamed = candidate?.title !== window.title;
+      candidate = window;
+      if (renamed) show("sharing");
+    },
+  }, target, grant);
   show("sharing");
   if (grant.fullAccess) void watch().catch(end);
   return driver;
 }
 
 async function step(action: Exclude<DesktopAction, DesktopStart>): Promise<DesktopResult> {
+  if (action.kind === "observe" && action.viewOnly) {
+    grant.control = false;
+    if (driver) show("sharing");
+  }
   if (driver) {
     if (action.kind === "windows" || (action.kind === "observe" && action.pid)) return { ok: false, code: "pinned" };
     return driver.perform(action);

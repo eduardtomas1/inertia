@@ -6,7 +6,7 @@ import { captureFolder, snapshotWorkerEnvironment } from "../snapshot-service.js
 import { DesktopPanel } from "./panel.js";
 import { desktopWorkerEvent, type DesktopWorkerCommand } from "./worker-protocol.js";
 
-const stopKey = "Control+Alt+U";
+const stopKey = "Control+Shift+U";
 type Failure = Extract<DesktopResult, { ok: false }>["code"];
 
 interface Pending {
@@ -40,6 +40,7 @@ export class DesktopSession {
         if (action.kind === "start") this.start(action);
         else if (this.phase !== "sharing" && this.phase !== "ready") this.finish("stopped");
         else {
+          if (action.kind === "observe" && action.viewOnly && this.grant) this.grant.control = false;
           this.timeout(12_000);
           this.send({ kind: "perform", action });
         }
@@ -49,6 +50,18 @@ export class DesktopSession {
 
   private send(message: DesktopWorkerCommand | "heartbeat"): void {
     if (this.closed) return;
+    if (process.platform === "win32" && this.grant?.fullAccess && this.grant.control && message !== "heartbeat") {
+      const step = message.kind === "init" ? message.grant.initial : message.kind === "perform" ? message.action : null;
+      const pid = this.child?.pid;
+      if (step?.kind === "observe" && step.pid && pid) {
+        void import("./windows.js").then(({ allowWorkerActivation }) => {
+          if (this.closed || this.child?.pid !== pid) return;
+          allowWorkerActivation(pid);
+          this.child.postMessage(message);
+        }).catch(() => this.finish("unavailable"));
+        return;
+      }
+    }
     try { this.child!.postMessage(message); } catch { this.finish("unavailable"); }
   }
 
@@ -64,7 +77,7 @@ export class DesktopSession {
     if (process.platform === "darwin" && (!systemPreferences.isTrustedAccessibilityClient(false)
       || (grant.images && systemPreferences.getMediaAccessStatus("screen") !== "granted"))) return this.finish("unavailable");
     this.registered = globalShortcut.register(stopKey, this.stop);
-    if (!this.registered) return this.finish("unavailable");
+    if (!this.registered) return this.finish("shortcut");
     powerMonitor.on("lock-screen", this.stop);
     powerMonitor.on("suspend", this.stop);
     this.grant = grant;
@@ -131,7 +144,7 @@ export class DesktopSession {
     } else if (event.kind === "choose") {
       if (grant.fullAccess || this.phase === "sharing" || pending.action.kind !== "start") return this.finish("unavailable");
     } else if (event.kind === "sharing") {
-      if (this.phase !== (grant.fullAccess ? "ready" : "accepted")) return this.finish("unavailable");
+      if (this.phase !== "sharing" && this.phase !== (grant.fullAccess ? "ready" : "accepted")) return this.finish("unavailable");
       this.deadline ??= setTimeout(() => this.finish("expired"), 300_000);
       this.timeout(12_000);
     } else {
@@ -168,13 +181,8 @@ export class DesktopSession {
     powerMonitor.removeListener("suspend", this.stop);
   }
 
-  async close(): Promise<boolean> {
+  close(): Promise<boolean> {
     if (!this.closed) this.release("stopped");
-    if (!this.exit || !this.child) return true;
-    const exit = this.exit;
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => resolve(false), 3000);
-      void exit.then(() => { clearTimeout(timer); resolve(true); });
-    });
+    return this.exit ?? Promise.resolve(true);
   }
 }

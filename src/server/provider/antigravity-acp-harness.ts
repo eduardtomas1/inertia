@@ -56,6 +56,7 @@ import {
   antigravityRawCommand,
   antigravityToolDetailPayload,
   emitAntigravityMetadata,
+  isAntigravityDesktopRequest,
   isAntigravityInertiaMcpRequest,
   isAntigravityUserInputRequest,
   planSteps,
@@ -851,6 +852,10 @@ async function antigravityPermission(
   const readOnlyWatcher = acpReadOnlyWatcher(options.input);
   const fileMutation = isFileMutationKind(params.toolCall.kind);
   if (!readOnlyWatcher) {
+    if (allow && !signal.aborted && options.input.turnId && options.hostTools?.instructions?.some(({ label }) => label === "inertia-desktop")
+      && isAntigravityDesktopRequest(params)) {
+      return { outcome: { outcome: "selected", optionId: allow.optionId } };
+    }
     if (options.input.interactionMode === "plan") {
       const reject = oneShotPermissionOption(params.options, false);
       return reject

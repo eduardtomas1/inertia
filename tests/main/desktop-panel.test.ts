@@ -1,0 +1,112 @@
+import { randomUUID } from "node:crypto";
+import { EventEmitter } from "node:events";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DesktopPanel } from "../../src/main/desktop/panel";
+
+const native = vi.hoisted(() => ({
+  configure: vi.fn(), loadURL: vi.fn(async (_url: string) => {}), show: vi.fn(), protect: vi.fn(),
+  register: vi.fn((_key: string, _accept: () => void) => true), unregister: vi.fn(),
+  open: vi.fn(), intercept: vi.fn(), accept: vi.fn(), stop: vi.fn(),
+}));
+const contents = Object.assign(new EventEmitter(), {
+  session: Object.assign(new EventEmitter(), {
+    webRequest: { onBeforeRequest: native.intercept }, setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn(),
+  }),
+  setWindowOpenHandler: native.open,
+});
+vi.mock("electron", async () => ({
+  nativeTheme: { shouldUseDarkColors: true },
+  globalShortcut: { register: native.register, unregister: native.unregister },
+  screen: { getCursorScreenPoint: vi.fn(), getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1024 } }) },
+  BrowserWindow: class extends (await import("node:events")).EventEmitter {
+    constructor(options: unknown) { super(); native.configure(options); }
+    webContents = contents;
+    setContentProtection = native.protect;
+    loadURL = native.loadURL;
+    showInactive = native.show;
+    isDestroyed = () => false;
+    destroy() { this.emit("closed"); }
+  },
+}));
+
+const state = { kind: "choose", app: "Workshop", title: "Test", token: randomUUID() } as const;
+
+function panel() {
+  return new DesktopPanel({
+    kind: "start", control: true, images: true, fullAccess: false, provider: "opencode", initial: { kind: "observe" },
+  }, native.accept, native.stop);
+}
+
+function navigate(url: string) {
+  const preventDefault = vi.fn();
+  contents.emit("will-navigate", { preventDefault }, url);
+  expect(preventDefault).toHaveBeenCalledOnce();
+}
+
+afterEach(() => {
+  contents.removeAllListeners();
+  vi.clearAllMocks();
+});
+
+describe("desktop sharing panel", () => {
+  it("isolates untrusted labels, blocks web navigation and only accepts a shown token once", async () => {
+    const window = panel();
+    await window.show({ ...state, title: '<script>bad()</script>"\u202e\ud800' });
+    expect(native.configure).toHaveBeenCalledWith(expect.objectContaining({
+      focusable: false, alwaysOnTop: true, webPreferences: expect.objectContaining({
+        sandbox: true, javascript: false, nodeIntegration: false, devTools: false, contextIsolation: true,
+      }),
+    }));
+    expect(native.protect).toHaveBeenCalledWith(true);
+    const html = decodeURIComponent(native.loadURL.mock.calls[0]![0]);
+    expect(html).toContain("&lt;script&gt;bad()&lt;/script&gt;&quot;");
+    expect(html).not.toContain("<script>");
+    expect(native.open.mock.calls[0]![0]()).toEqual({ action: "deny" });
+    const cancel = vi.fn();
+    native.intercept.mock.calls[0]![0]({ url: "https://example.test/" }, cancel);
+    expect(cancel).toHaveBeenCalledWith({ cancel: true });
+    navigate("https://example.test/share/" + state.token);
+    navigate("https://inertia.invalid/share/" + randomUUID());
+    expect(native.accept).not.toHaveBeenCalled();
+    navigate("https://inertia.invalid/share/" + state.token);
+    navigate("https://inertia.invalid/share/" + state.token);
+    expect(native.accept).toHaveBeenCalledExactlyOnceWith(state.token);
+    expect(native.unregister).toHaveBeenCalledExactlyOnceWith("Control+Shift+Y");
+    navigate("https://inertia.invalid/stop");
+    window.close();
+    expect(native.stop).toHaveBeenCalledOnce();
+  });
+
+  it("ignores stale loads and premature keypresses without losing the current shortcut", async () => {
+    const window = panel();
+    let finish!: () => void;
+    native.loadURL.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const first = window.show(state);
+    const approve = native.register.mock.calls[0]![1];
+    approve();
+    expect(native.accept).not.toHaveBeenCalled();
+    expect(native.unregister).not.toHaveBeenCalled();
+    const token = randomUUID();
+    await window.show({ ...state, kind: "confirm", label: "Submit", token });
+    finish();
+    await first;
+    expect(native.show).toHaveBeenCalledOnce();
+    navigate("https://inertia.invalid/share/" + state.token);
+    approve();
+    window.close();
+    approve();
+    expect(native.accept).toHaveBeenCalledExactlyOnceWith(token);
+    expect(native.unregister).toHaveBeenCalledOnce();
+    expect(native.stop).not.toHaveBeenCalled();
+  });
+
+  it("cancels display and releases the shortcut when closing during navigation", async () => {
+    const window = panel();
+    const pending = window.show(state);
+    window.close();
+    await pending;
+    expect(native.show).not.toHaveBeenCalled();
+    expect(native.unregister).toHaveBeenCalledOnce();
+    expect(native.accept).not.toHaveBeenCalled();
+  });
+});

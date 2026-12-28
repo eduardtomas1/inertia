@@ -154,6 +154,7 @@ export function createTurnRuntime(
       validateModelSelection: (selection) =>
         backendProfileController.validateSelection(selection),
       refreshProviderMetadata: createTurnUsageRefresh(providerUsage),
+      releaseDesktopWindow: (turn) => boot.agentThreads?.manager.releaseDesktopWindow(turn),
       onTurnSettled: (turn, settlement) => dispatchSettledTurnOwners(turn, [
         (settled) => queuedMessages?.onTurnSettled(settled),
         (settled) => conversationTitles.onTurnSettled(settled, settlement),

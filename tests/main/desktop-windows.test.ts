@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { activeWindow, allowWorkerActivation, captureWindowPixels, windowsFrame } from "../../src/main/desktop/windows";
+
+interface Invocation {
+  funcName: string;
+  paramsValue: Array<Buffer | number | bigint>;
+}
+
+const ffi = vi.hoisted(() => ({ load: vi.fn(), open: vi.fn() }));
+vi.mock("ffi-rs", () => ({ default: { ...ffi, DataType: { BigInt: 16, I32: 1, U32: 2, U8Array: 3 } } }));
+
+const frame = { x: -120, y: 30, width: 2, height: 1 };
+const id = 0x80000007;
+const native = BigInt.asIntN(32, BigInt(id));
+const dc = 0xffff_ffff_8123_4567n;
+
+function respond({ funcName, paramsValue: args }: Invocation): number | bigint {
+  switch (funcName) {
+    case "GetForegroundWindow": return native;
+    case "IsIconic": return 0;
+    case "GetWindowThreadProcessId":
+      (args[1] as Buffer).writeUInt32LE(99);
+      return 1;
+    case "GetWindowRect":
+      [-120, 30, -118, 31].forEach((value, i) => (args[1] as Buffer).writeInt32LE(value, i * 4));
+      return 1;
+    case "GetDpiForWindow": return 144;
+    case "MonitorFromWindow": return 1n;
+    case "GetScaleFactorForMonitor":
+      (args[1] as Buffer).writeUInt32LE(150);
+      return 0;
+    case "GetDC": return dc;
+    case "CreateCompatibleDC": return dc + 1n;
+    case "CreateCompatibleBitmap": return dc + 2n;
+    case "SelectObject": return dc + 3n;
+    case "GetDIBits":
+      (args[4] as Buffer).set([0, 25, 255, 0, 1, 2, 3, 0]);
+      return 1;
+    default: return 1;
+  }
+}
+
+beforeEach(() => {
+  ffi.load.mockReset().mockImplementation(respond);
+});
+
+function calls(name: string) {
+  return ffi.load.mock.calls.filter(([call]) => call.funcName === name).map(([call]) => call.paramsValue);
+}
+
+describe("Windows window capture", () => {
+  it("only passes foreground permission to a specific process", () => {
+    for (const pid of [0, -1, 0xffff_ffff, 12.5]) expect(() => allowWorkerActivation(pid)).toThrow();
+    allowWorkerActivation(73);
+    expect(calls("AllowSetForegroundWindow")).toEqual([[73]]);
+  });
+
+  it("matches the signed or unsigned representation of a native handle to both the pid and the frame", () => {
+    expect(windowsFrame(99, "0xffffffff80000007", frame)).toBe(id);
+    expect(windowsFrame(99, "0x80000007", frame)).toBe(id);
+    expect(windowsFrame(99, id, { ...frame, x: -121 })).toBeNull();
+    expect(activeWindow(88, id)).toBeNull();
+    expect(activeWindow(99, "invalid")).toBeNull();
+    expect(activeWindow(99, id + 1)).toBeNull();
+  });
+
+  it.each([["IsIconic", 1], ["IsWindowVisible", 0]] as const)("refuses an unavailable window via %s", (key, value) => {
+    ffi.load.mockImplementation((call: Invocation) => call.funcName === key ? value : respond(call));
+    expect(activeWindow(99, id)).toBeNull();
+  });
+
+  it("keeps all handle bits, converts BGRA to opaque RGBA and releases the surface", () => {
+    const shot = captureWindowPixels(id, frame);
+    expect(shot?.pixels).toEqual(Buffer.from([255, 25, 0, 255, 3, 2, 1, 255]));
+    expect(calls("PrintWindow")).toEqual([[native, dc + 1n, 2]]);
+    expect(calls("DeleteObject")).toEqual([[dc + 2n]]);
+    expect(calls("DeleteDC")).toEqual([[dc + 1n]]);
+    expect(calls("ReleaseDC")).toEqual([[0n, dc]]);
+  });
+
+  it.each(["PrintWindow", "GetDIBits"])("releases every GDI resource when %s fails", (key) => {
+    ffi.load.mockImplementation((call: Invocation) => call.funcName === key ? 0 : respond(call));
+    expect(() => captureWindowPixels(id, frame)).toThrow();
+    expect(calls("SelectObject")).toHaveLength(2);
+    expect(calls("DeleteObject")).toHaveLength(1);
+    expect(calls("DeleteDC")).toHaveLength(1);
+    expect(calls("ReleaseDC")).toHaveLength(1);
+  });
+
+  it("skips pixels when app and display DPI disagree and refuses oversized allocations", () => {
+    ffi.load.mockImplementation((call: Invocation) => call.funcName === "GetDpiForWindow" ? 96 : respond(call));
+    expect(captureWindowPixels(id, frame)).toBeNull();
+    expect(() => captureWindowPixels(id, { ...frame, width: 16_000_001 })).toThrow();
+    expect(calls("GetDC")).toHaveLength(0);
+  });
+});

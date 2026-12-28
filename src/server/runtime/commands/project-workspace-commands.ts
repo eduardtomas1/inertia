@@ -310,6 +310,7 @@ export function createProjectWorkspaceCommandHandler(
             dependencies.store.providerRunOwnership.forConversation(id),
           ));
           dependencies.store.removeProject(projectId, recoveryRecords);
+          dependencies.revokeDesktopAccess?.(projectId);
           for (const identity of recoveryRecords) {
             dependencies.reportIncident?.(providerCleanupIncident(identity));
           }

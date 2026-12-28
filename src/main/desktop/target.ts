@@ -1,4 +1,6 @@
+import { setTimeout as delay } from "node:timers/promises";
 import xa11y, { type Element } from "@crowecawcaw/xa11y";
+import { redactCredentialText } from "../../node/credential-redaction.js";
 import type { SnapshotRect } from "../../shared/snapshots.js";
 import { listMacWindows, macWindowPixels, matchMacWindow } from "../snapshot-macos-window.js";
 import { windowImage } from "../snapshot-image.js";
@@ -13,11 +15,17 @@ export interface DesktopTarget {
   title: string;
 }
 
-const excluded = /^(?:inertia|1password|bitwarden|dashlane|keepass(?:xc)?|lastpass|passwords|keychain access|system (?:preferences|settings)|securityagent|authorizationhost|loginwindow|logonui|consent|credentialuibroker|securityhealthsystray|taskmgr|systemsettings|windows security|terminal|windowsterminal|iterm2?|powershell|pwsh|cmd|conhost)(?:[.\s-]|$)/iu;
+const excluded = /^(?:inertia|1password|bitwarden|dashlane|keepass(?:xc)?|lastpass|passwords|keychain access|enpass|proton ?pass|nordpass|keeper|system (?:preferences|settings)|securityagent|authorizationhost|loginwindow|logonui|consent|credentialuibroker|securityhealthsystray|taskmgr|systemsettings|sechealthui|applicationframehost|mmc|regedit|windows security|terminal|windowsterminal|iterm2?|(?:windows )?powershell|command prompt|pwsh|cmd|conhost|openconsole|wezterm|alacritty|kitty|ghostty|warp|mintty)(?:[.\s-]|$)/iu;
+
+function displayName(value: string) {
+  return value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim();
+}
 
 export function permittedApp(app: string, title: string): boolean {
-  return !!app.trim() && !excluded.test(app.trim()) && !excluded.test(title.trim())
-    && !/password manager|windows security|user account control|keychain access/iu.test(title);
+  return app.length <= 512 && title.length <= 2000 && redactCredentialText(app) === app && redactCredentialText(title) === title
+    && !!displayName(app) && !excluded.test(displayName(app))
+    && !/^(?:administrator: )?(?:windows powershell|command prompt)(?:\s|$)/iu.test(displayName(title))
+    && !/password manager|windows security|user account control|keychain access|1password|bitwarden|keepass(?:xc)?/iu.test(title);
 }
 
 function eligibleWindow(app: string, window: Element): boolean {
@@ -39,13 +47,13 @@ export async function desktopWindows(inertiaPid: number, pid?: number): Promise<
     const windows = await appWindows(inertiaPid, pid);
     return JSON.stringify({
       pid, truncated: windows.length > 32,
-      untrustedWindows: windows.slice(0, 32).map(({ name, active }) => ({ title: name?.slice(0, 200) ?? "", active })),
+      untrustedWindows: windows.slice(0, 32).map(({ name, active }) => ({ title: displayName(name ?? "").slice(0, 200), active })),
     });
   }
   const apps = (await xa11y.App.list()).filter((app) => app.pid && app.pid !== inertiaPid && permittedApp(app.name, ""));
   return JSON.stringify({
     truncated: apps.length > 60,
-    untrustedApps: apps.slice(0, 60).map((app) => ({ app: app.name.slice(0, 100), pid: app.pid, active: app.isForeground })),
+    untrustedApps: apps.slice(0, 60).map((app) => ({ app: displayName(app.name).slice(0, 100), pid: app.pid, active: app.isForeground })),
   });
 }
 
@@ -53,15 +61,18 @@ export async function selectTarget(
   inertiaPid: number, control: boolean, { pid, title }: { pid?: number; title?: string },
 ): Promise<DesktopTarget | null> {
   if (!pid) return foregroundTarget(inertiaPid);
-  const matches = (await appWindows(inertiaPid, pid)).filter((window) => title === undefined || window.name === title);
+  const matches = (await appWindows(inertiaPid, pid)).filter((window) => title === undefined || displayName(window.name ?? "").slice(0, 200) === title);
   if (matches.length !== 1) return null;
   const chosen = matches[0]!;
-  if (!chosen.active) {
-    if (!control) return null;
-    await chosen.activate();
+  if (!chosen.active && !control) return null;
+  if (!chosen.active) await chosen.activate();
+  const deadline = performance.now() + (chosen.active ? 0 : 800);
+  for (;;) {
+    const current = await foregroundTarget(inertiaPid);
+    if (current?.pid === pid && current.title === (chosen.name ?? "") && await chosen.sameAs(current.element).catch(() => false)) return current;
+    if (performance.now() >= deadline) return null;
+    await delay(50);
   }
-  const current = await foregroundTarget(inertiaPid);
-  return current?.pid === pid && current.title === (chosen.name ?? "") && await chosen.sameAs(current.element) ? current : null;
 }
 
 export async function foregroundTarget(inertiaPid: number): Promise<DesktopTarget | null> {
@@ -81,11 +92,14 @@ export async function foregroundTarget(inertiaPid: number): Promise<DesktopTarge
   return { element, frame: located?.bounds ?? bounds, id, pid: app.pid, app: app.name, title };
 }
 
-export async function sameTarget(target: DesktopTarget, next: DesktopTarget | null): Promise<boolean> {
-  return !!next && target.id === next.id && target.pid === next.pid && target.title === next.title
-    && target.app === next.app && target.frame.x === next.frame.x && target.frame.y === next.frame.y
-    && target.frame.width === next.frame.width && target.frame.height === next.frame.height
-    && await target.element.sameAs(next.element);
+export async function sameWindow(target: DesktopTarget, next: DesktopTarget | null): Promise<boolean> {
+  return !!next && target.id === next.id && target.pid === next.pid && target.app === next.app
+    && permittedApp(next.app, next.title) && await target.element.sameAs(next.element).catch(() => false);
+}
+
+export function sameView(target: DesktopTarget, next: DesktopTarget): boolean {
+  return target.title === next.title && target.frame.x === next.frame.x && target.frame.y === next.frame.y
+    && target.frame.width === next.frame.width && target.frame.height === next.frame.height;
 }
 
 export async function targetPixels(target: DesktopTarget, directory: string) {

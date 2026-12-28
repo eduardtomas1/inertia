@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DesktopBridge, DesktopResult } from "../../src/node/desktop-protocol";
 import type { ProviderHostToolBridge, ProviderHostToolCall } from "../../src/server/provider/contracts";
+import { createConversationCommandHandler, type ConversationCommandDependencies } from "../../src/server/runtime/commands/conversation-commands";
+import { createProjectWorkspaceCommandHandler, type ProjectWorkspaceCommandDependencies } from "../../src/server/runtime/commands/project-workspace-commands";
 import { DESKTOP_TOOL_NAMES, desktopImagesAccepted } from "../../src/server/runtime/desktop-host-tools";
 import type { AgentTurn, ProviderId, ProviderInfo } from "../../src/shared/contracts";
 import { PROVIDER_IDS } from "../../src/shared/provider";
@@ -10,6 +12,7 @@ import { applyTurnHostToolExposure } from "../../src/server/runtime/turns/turn-p
 import { createSurfaceRuntime, openToolTransport, type SurfaceRuntime } from "../helpers/agent-tool-surface";
 
 const runtimes: SurfaceRuntime[] = [];
+const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
 afterEach(async () => {
   await Promise.all(runtimes.splice(0).map((runtime) => runtime.close()));
@@ -70,6 +73,42 @@ describe("desktop host tools", () => {
     expect((await call(bridge, "observe", { pid: 41 })).text).toContain("desktop_pinned");
   });
 
+  it("can request a view-only window after Full Access discovery", async () => {
+    const { bridge, desktop } = await surface(true, true);
+    await call(bridge, "windows", {});
+    await call(bridge, "observe", { control: false, pid: 73 });
+    expect(desktop.perform.mock.lastCall?.[1]).toMatchObject({ kind: "observe", pid: 73, viewOnly: true });
+    expect((await call(bridge, "observe", { control: true })).text).toContain("desktop_view_only");
+  });
+
+  it("ends sharing if a result echoes a known secret and withholds its screenshot", async () => {
+    const { bridge, desktop, secrets } = await surface(true, true, "codex");
+    const secret = "local-fixture-private-value";
+    vi.spyOn(secrets, "containsSecret").mockImplementation((value) => JSON.stringify(value).includes(secret));
+    desktop.perform.mockResolvedValueOnce({ ok: true, text: JSON.stringify({ label: secret }), image: png });
+    const result = await call(bridge, "observe", {});
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result)).not.toContain(secret);
+    expect(result.images).toBeUndefined();
+    expect(desktop.close).toHaveBeenCalledOnce();
+  });
+
+  it("refuses known secrets before native input and strips pixels on a text-only route", async () => {
+    const { bridge, desktop, secrets } = await surface(true, true);
+    const secret = "local-fixture-private-value";
+    vi.spyOn(secrets, "containsSecret").mockImplementation((value) => JSON.stringify(value).includes(secret));
+    desktop.perform.mockResolvedValueOnce({ ok: true, text: '{"label":"[inertia-desktop]"}', image: png });
+    const result = await call(bridge, "observe", {});
+    expect(result.success).toBe(true);
+    expect(JSON.parse(result.text).label).toBe("\\[inertia-desktop]");
+    expect(result.images).toBeUndefined();
+    const typed = await call(bridge, "type", { ref: "e1", text: secret, observationId: randomUUID() });
+    expect(typed.text).toContain("secret_value_not_allowed");
+    const header = await call(bridge, "type", { ref: "e1", text: "Bearer " + "x".repeat(18), observationId: randomUUID() });
+    expect(header.text).toContain("desktop_protected");
+    expect(desktop.perform).toHaveBeenCalledOnce();
+  });
+
   it("derives Full Access from the turn and current setting, never from tool arguments", async () => {
     const { source, bridge, store, desktop } = await surface();
     store.updateConversation(source.id, { accessMode: "full" });
@@ -98,8 +137,13 @@ describe("desktop host tools", () => {
       expect((await call(bridge, "observe", {})).success).toBe(true);
       manager.restrictDesktopAccess(source.id);
       expect(desktop.close).not.toHaveBeenCalled();
-      store.updateConversation(source.id, change);
-      manager.restrictDesktopAccess(source.id);
+      const handle = createConversationCommandHandler({
+        store, backendProfileController: { isExternalSelection: () => false },
+        restrictDesktopAccess: (id: string) => manager.restrictDesktopAccess(id),
+      } as unknown as ConversationCommandDependencies);
+      await expect(handle({} as never, {
+        type: "conversation.update", requestId: randomUUID(), payload: { conversationId: source.id, ...change },
+      })).resolves.toBe("mutation");
       expect(desktop.close).toHaveBeenCalledOnce();
       expect((await call(bridge, "observe", {})).text).toContain("desktop_stopped");
     },
@@ -129,13 +173,20 @@ describe("desktop host tools", () => {
   });
 
   it("serializes concurrent input and suppresses results after revocation", async () => {
-    const { bridge, project, manager, desktop } = await surface();
+    const { bridge, project, manager, desktop, store } = await surface();
     let deliver!: (result: DesktopResult) => void;
     desktop.perform.mockReturnValueOnce(new Promise((resolve) => { deliver = resolve; }));
     const first = call(bridge, "observe", { control: true });
     await vi.waitFor(() => expect(desktop.perform).toHaveBeenCalledOnce());
     expect((await call(bridge, "observe", {})).text).toContain("desktop_busy");
-    manager.revokeDesktopAccess(project.id);
+    const handle = createProjectWorkspaceCommandHandler({
+      store, revokeDesktopAccess: (id: string) => manager.revokeDesktopAccess(id),
+    } as ProjectWorkspaceCommandDependencies);
+    await expect(handle({} as never, {
+      type: "project.update", requestId: randomUUID(),
+      payload: { projectId: project.id, preferences: { ...store.project(project.id).preferences!, desktopAccess: false } },
+    })).resolves.toBe("mutation");
+    expect(desktop.close).toHaveBeenCalledOnce();
     deliver({ ok: true, text: "late observation" });
     const result = await first;
     expect(result.text).toContain("desktop_stopped");
@@ -156,10 +207,11 @@ describe("desktop host tools", () => {
 
   it.each(PROVIDER_IDS)("gates pixels on %s model and harness support", (id) => {
     const harnessId = providerNativeHarnessId(id);
-    const turn = { providerId: id, modelSelection: { harnessId, modelId: "vision" } } as AgentTurn;
+    const turn = { providerId: id, modelSelection: { harnessId, modelId: "vision", backendProfileId: providerNativeBackendProfile(id).id } } as AgentTurn;
     const providers = [{ id, models: [{ id: "vision", inputModalities: ["text", "image"] }] }] as ProviderInfo[];
     expect(desktopImagesAccepted(turn, providers)).toBe(!["cursor-sdk", "antigravity-cli"].includes(harnessId));
     expect(desktopImagesAccepted(turn, [])).toBe(false);
+    expect(desktopImagesAccepted({ ...turn, modelSelection: { ...turn.modelSelection, backendProfileId: "external" } } as AgentTurn, providers)).toBe(false);
   });
 
   it.each(PROVIDER_IDS)("discovers and invokes computer use through the %s turn surface", async (providerId) => {
@@ -191,18 +243,32 @@ describe("desktop host tools", () => {
   it("allows inspection but blocks control when a chat enters Plan mode", async () => {
     const { source, store, bridge, desktop } = await surface();
     store.updateConversation(source.id, { interactionMode: "plan" });
-    expect((await call(bridge, "observe", { control: true })).text).toContain("desktop_protected");
+    expect((await call(bridge, "observe", { control: true })).text).toContain("desktop_plan");
     expect((await call(bridge, "observe", {})).success).toBe(true);
     expect(desktop.perform).toHaveBeenCalledOnce();
     expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ control: false });
   });
 
+  it("keeps Full Access in Plan mode prompt-free and view-only", async () => {
+    const { source, store, bridge, desktop } = await surface(true, true);
+    store.updateConversation(source.id, { interactionMode: "plan" });
+    const requestApproval = vi.fn(async () => "deny" as const);
+    expect((await call(bridge, "windows", {}, { requestApproval })).success).toBe(true);
+    expect((await call(bridge, "observe", {}, { requestApproval })).success).toBe(true);
+    expect((await call(bridge, "observe", { control: true }, { requestApproval })).text).toContain("desktop_view_only");
+    expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ fullAccess: true, control: false });
+    expect(desktop.perform).toHaveBeenCalledTimes(2);
+    expect(requestApproval).not.toHaveBeenCalled();
+  });
+
   it.each(["codex", "claude", "mcp"] as const)("performs an approved loop on %s", async (transport) => {
-    const runtime = await surface();
+    const runtime = await surface(true, false, transport === "mcp" ? "opencode" : transport);
+    runtime.desktop.perform.mockResolvedValueOnce({ ok: true, text: JSON.stringify({ observationId: randomUUID() }), image: png });
     const session = await openToolTransport(transport, runtime.bridge);
     try {
       const first = await session.call("inertia_desktop_observe", { control: true });
       expect(first.success, first.text).toBe(true);
+      expect(first.image).toBe(png);
       const observationId = (JSON.parse(first.text) as { observationId: string }).observationId;
       const next = await session.call("inertia_desktop_click", { observationId, ref: "e1" });
       expect(next.success, next.text).toBe(true);

@@ -1,7 +1,7 @@
 import xa11y from "@crowecawcaw/xa11y";
 import { maskedWindowImage, windowImage } from "./snapshot-image.js";
 import { readSnapshotAccessibility, SnapshotGeometryError } from "./snapshot-accessibility.js";
-import { snapshotImageScale } from "./snapshot-geometry.js";
+import { protectedGeometry, snapshotImageScale } from "./snapshot-geometry.js";
 import { isAbsolute } from "node:path";
 import { macWindowPixels, stopMacWindowCaptures, type MacWindowTarget } from "./snapshot-macos-window.js";
 import { snapshotSourceSchema } from "../shared/snapshot-schemas.js";
@@ -53,10 +53,6 @@ async function foreground(phase: SnapshotCapturePhase, pixels?: SnapshotWindowPi
   const located = pixels ? pixels.locate({ pid: app.pid, title: window.name, bounds: window.bounds }) : null;
   if (pixels && !located) throw new SnapshotCaptureFailure("no-active-window");
   return { app, window, region, located, identity: JSON.stringify([native, app.pid, window.stableId, window.name, window.bounds, located]) };
-}
-
-function protectedGeometry(rectangles: readonly SnapshotRect[]): string {
-  return JSON.stringify(rectangles.map(({ x, y, width, height }) => JSON.stringify([x, y, width, height])).sort());
 }
 
 const RETRYABLE: ReadonlySet<SnapshotFailureCategory> = new Set(["accessibility-unavailable", "no-active-window"]);

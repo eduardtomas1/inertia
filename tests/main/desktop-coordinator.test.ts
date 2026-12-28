@@ -107,6 +107,20 @@ describe("desktop IPC", () => {
     expect(() => client.close(identity)).not.toThrow();
   });
 
+  it("cancels a pending observation and rejects new work when the runtime closes", async () => {
+    vi.useFakeTimers();
+    const post = vi.fn();
+    const client = new DesktopBridgeClient(post);
+    const identity = owner();
+    const signal = new AbortController().signal;
+    const pending = client.perform(identity, start, signal);
+    client.shutdown();
+    expect(await pending).toEqual({ ok: false, code: "stopped" });
+    expect(post).toHaveBeenLastCalledWith({ type: "runtime.desktop-close", owner: identity });
+    expect(await client.perform(identity, start, signal)).toEqual({ ok: false, code: "stopped" });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("bounds unresponsive workers and cleans up the timer on success", async () => {
     vi.useFakeTimers();
     const post = vi.fn();
@@ -156,6 +170,22 @@ describe("desktop session ownership", () => {
     expect(coordinator.hasOperations(record)).toBe(false);
     expect(post).toHaveBeenLastCalledWith(record, expect.objectContaining({ result: { ok: false, code: "stopped" } }));
     expect(session.close).toHaveBeenCalledOnce();
+  });
+
+  it("bounds shutdown but accepts a late exit before allowing replacement", async () => {
+    vi.useFakeTimers();
+    const { request, session, coordinator, record } = setup();
+    let exited!: (confirmed: boolean) => void;
+    session.close.mockReturnValueOnce(new Promise((resolve) => { exited = resolve; }));
+    await request(start);
+    const drained = coordinator.shutdown();
+    vi.advanceTimersByTime(3_001);
+    expect(await drained).toBe(false);
+    expect(await request(start, owner())).toEqual({ ok: false, code: "busy" });
+    exited(true);
+    expect(await coordinator.drain(record)).toBe(true);
+    expect(await request(start, owner())).toEqual(ok);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("refuses replacement while native process exit is unconfirmed and drops obsolete replies", async () => {

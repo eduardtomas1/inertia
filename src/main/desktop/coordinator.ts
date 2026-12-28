@@ -82,7 +82,13 @@ export class DesktopCoordinator {
 
   async drain(record: RuntimeProcessRecord | null): Promise<boolean> {
     this.clear(record);
-    return this.active?.record !== record || await this.active.closing === true;
+    if (this.active?.record !== record) return true;
+    const closing = this.active.closing;
+    if (!closing) return false;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 3000);
+      void closing.then((confirmed) => { clearTimeout(timer); resolve(confirmed); });
+    });
   }
 
   async shutdown(): Promise<boolean> {

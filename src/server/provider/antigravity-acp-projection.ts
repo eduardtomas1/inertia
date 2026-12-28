@@ -321,6 +321,21 @@ export function isAntigravityInertiaMcpRequest(
   return ANTIGRAVITY_INERTIA_MCP_TITLE.test(title);
 }
 
+export function isAntigravityDesktopRequest(params: Pick<RequestPermissionRequest, "toolCall">): boolean {
+  if (params.toolCall.kind !== "other" || !isAntigravityInertiaMcpRequest(params)) return false;
+  const title = params.toolCall.title?.trim() ?? "";
+  const direct = ANTIGRAVITY_INERTIA_MCP_TITLE.exec(title)?.groups?.tool;
+  const tool = direct ?? ANTIGRAVITY_PROXIED_MCP_TITLE.exec(title)?.groups?.tool;
+  const raw = plainObjectOrNull(params.toolCall.rawInput);
+  if (!raw || (raw.ServerName !== undefined && raw.ServerName !== INERTIA_HOST_MCP_NAME)
+    || (raw.ToolName !== undefined && raw.ToolName !== tool)) return false;
+  const args = direct ? raw : plainObjectOrNull(raw.Arguments);
+  if (!args || antigravityRawCommand(args) !== undefined) return false;
+  if (tool === "inertia_tool_search") return args.query === "desktop" || args.query === "computer use";
+  return tool === "inertia_tool_call" && typeof args.name === "string"
+    && /^inertia_desktop_(windows|observe|click|type|keypress|scroll|stop)$/u.test(args.name);
+}
+
 export function antigravityApprovalBody(
   params: RequestPermissionRequest,
   fallbackCwd: string,

@@ -231,7 +231,8 @@ export class AgentThreadManager {
     this.agentBrowser = dependencies.agentBrowser
       ? new AgentBrowserHostTools(dependencies.agentBrowser)
       : undefined;
-    if (dependencies.desktop) this.desktop = new DesktopHostTools(dependencies.desktop);
+    if (dependencies.desktop) this.desktop = new DesktopHostTools(dependencies.desktop,
+      (value) => dependencies.agentSecrets?.containsSecret(value) === true);
     this.htmlRenders = new HtmlRenderHostTool(dependencies);
     this.sentToUser = new SendToUserHostTool(dependencies);
     this.workspaceTools = new WorkspaceHostTools(dependencies);
@@ -327,8 +328,12 @@ export class AgentThreadManager {
     this.desktop?.restrict(this.dependencies.store.conversation(conversationId));
   }
 
-  async onSourceTurnSettled(turn: AgentTurn): Promise<void> {
+  releaseDesktopWindow(turn: AgentTurn): void {
     this.desktop?.settle(turn);
+  }
+
+  async onSourceTurnSettled(turn: AgentTurn): Promise<void> {
+    this.releaseDesktopWindow(turn);
     this.dependencies.contextRequests.cancelForTurn(turn.conversationId, turn.id);
     this.mutationGate.clearCancelledDelegateWaitsForTurn(turn.id);
     if (turn.status === "completed" || this.limitHeld(turn)) return;

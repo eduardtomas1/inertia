@@ -5,6 +5,7 @@ export type E2eResource = "isolated" | "primary-display";
 const resourceMarker = /^\/\/ @inertia-e2e-resource (isolated|primary-display)$/u;
 const scenarioFile = /\.spec\.[cm]?[jt]sx?$/u;
 const explicitScenarioResources = new Map<string, E2eResource>([
+  ["computer-use.spec.ts", "primary-display"],
   ["history-rollback-merge-back.spec.ts", "isolated"],
 ]);
 

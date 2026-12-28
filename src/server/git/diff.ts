@@ -41,6 +41,7 @@ async function untrackedPreview(
     if (!secureFiles || !secureRoot) {
       throw new Error("Secure repository file access is unavailable.");
     }
+    if (/[\p{Cc}]/u.test(path)) throw new Error("The untracked path cannot be represented in a patch.");
     await testHooks?.afterUntrackedValidated?.(path);
     const file = await secureFiles.read(
       secureRoot,
@@ -150,13 +151,16 @@ export async function getUnifiedDiff(
     .flatMap((file) =>
       file.previousPath ? [file.previousPath, file.path] : [file.path]);
   let text = "";
-  let truncated = candidates.length > selected.length;
+  let truncated = status.truncated || candidates.length > selected.length;
 
   if (tracked.length > 0) {
     const baseArgs = [
       "diff",
       "--no-ext-diff",
       "--no-textconv",
+      "--no-color",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
       "--unified=3",
       ...(options.ignoreWhitespace ? ["--ignore-all-space"] : []),
     ];

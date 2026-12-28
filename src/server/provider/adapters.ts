@@ -14,6 +14,7 @@ import {
 } from "../../shared/model-routing";
 import { MAX_CLAUDE_TURN_BUDGET_USD } from "../../shared/project-preferences";
 import { validAutoCompactTokenCount } from "../../shared/compact-on-return";
+import { reviewHarnessAllowed } from "../../shared/watcher-policy";
 import {
   customAgentHandleFromNativeName,
   MAX_CUSTOM_AGENT_COMPILED_CHARS,
@@ -22,6 +23,7 @@ import {
 } from "../../shared/custom-agents";
 import {
   PROVIDER_IDS,
+  isIsolatedProviderConversationId,
   ProviderRuntimeError,
   type ProviderId,
   type ProviderRunInput,
@@ -238,6 +240,16 @@ export function validateProviderRunInput(input: ProviderRunInput): string {
       "invalid_input",
       "The automatic compaction limit is invalid.",
     );
+  }
+  if (
+    input.toolPolicy !== undefined
+    && (input.toolPolicy !== "none" || input.readOnlyProfile !== "watcher"
+      || !isIsolatedProviderConversationId(conversationId) || !reviewHarnessAllowed(input.harnessId)
+      || input.sessionId !== undefined || input.sessionOriginCwd !== undefined || input.nativeContinuation !== undefined
+      || input.operation !== undefined || input.customAgent !== undefined || (input.skills?.length ?? 0) > 0
+      || (input.imagePaths?.length ?? 0) > 0 || (input.attachmentReadRoots?.length ?? 0) > 0)
+  ) {
+    throw new ProviderRuntimeError("invalid_input", "This route cannot run an isolated review without tools.");
   }
   if (
     input.readOnlyProfile !== undefined

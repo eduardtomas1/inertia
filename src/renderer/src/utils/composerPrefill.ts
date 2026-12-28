@@ -18,6 +18,7 @@ interface ComposerPrefillTarget {
   conversationId(): string;
   receive(text: string): void;
   receiveGroupDraft?(draft: GroupContextDraftResult): GroupDraftDelivery;
+  receiveReviewDraft?(draft: ComposerPrefillDetail): GroupDraftDelivery;
   receiveCitation?(citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor | null): boolean;
 }
 
@@ -65,6 +66,10 @@ export function waitForGroupComposer(conversationId: string, signal: AbortSignal
 
 export function insertGroupDraft(draft: GroupContextDraftResult): GroupDraftDelivery {
   return currentTarget(draft.target.conversationId)?.receiveGroupDraft?.(draft) ?? "unavailable";
+}
+
+export function insertReviewDraft(draft: ComposerPrefillDetail): GroupDraftDelivery {
+  return currentTarget(draft.conversationId)?.receiveReviewDraft?.(draft) ?? "unavailable";
 }
 
 /**

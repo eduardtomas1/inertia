@@ -8,6 +8,7 @@ import {
   Info,
   RefreshCw,
   TriangleAlert,
+  UsersRound,
 } from "lucide-react";
 
 import type {
@@ -52,7 +53,12 @@ import {
 } from "./RepositoryScopeActions";
 import { TooltipText } from "./TooltipText";
 import { lazySurface } from "./lazySurface";
-import { failedControl } from "./surfaceFailure";
+import { failedControl, failedDialog } from "./surfaceFailure";
+import type { ReviewTeamContext } from "./review-team/useReviewTeam";
+
+const ReviewTeamDialog = lazySurface(
+  () => import("./review-team/ReviewTeamDialog"), failedDialog("Review teams"),
+);
 
 const PreMergeConfidenceLauncher = lazySurface(async () => {
   const module = await import("./PreMergeConfidenceLauncher");
@@ -83,6 +89,7 @@ type ForwardedChangesProps = Omit<
 
 export interface WorkspaceChangesPanelProps extends ForwardedChangesProps {
   projectName: string;
+  reviewTeams?: ReviewTeamContext;
   snapshot: WorkspaceGitSnapshot | null;
   loading?: boolean;
   statusError?: string | null;
@@ -197,6 +204,7 @@ export function workspaceGitRepositoriesWithMissingReviewTargets(
 
 export function WorkspaceChangesPanel({
   projectName,
+  reviewTeams,
   snapshot,
   loading = false,
   statusError = null,
@@ -233,6 +241,7 @@ export function WorkspaceChangesPanel({
   const [diffError, setDiffError] = useState<string | null>(null);
   const [validatedFor, setValidatedFor] = useState<RetainedDiffValidation | null>(null);
   const [commitDialogOpen, setCommitDialogOpen] = useState(false);
+  const [teamScope, setTeamScope] = useState<string | null>(null);
   const [commitDiff, setCommitDiff] = useState<WorkspaceGitDiffSnapshot | null>(null);
   const [commitDiffLoading, setCommitDiffLoading] = useState(false);
   const [commitDiffError, setCommitDiffError] = useState<string | null>(null);
@@ -262,6 +271,10 @@ export function WorkspaceChangesPanel({
     ?? null;
   const activeRepositoryPath = activeRepository?.repositoryPath ?? null;
   const activeRepositoryAuthorityRef = activeRepository?.authorityRef ?? undefined;
+  const currentTeamScope = JSON.stringify([projectId, conversationId, activeRepositoryPath]);
+  useEffect(() => {
+    if (teamScope && (teamScope !== currentTeamScope || !activeRepositoryAuthorityRef)) setTeamScope(null);
+  }, [activeRepositoryAuthorityRef, currentTeamScope, teamScope]);
   const activePullRequestActionRevision = pullRequestActionRevision(
     activeRepository,
   );
@@ -758,6 +771,14 @@ export function WorkspaceChangesPanel({
         {canRunRepositoryActions && (
           <RepositoryScopeActions
             label={label}
+            moreActions={conversationId && reviewTeams ? [{
+              id: "review-team",
+              label: "Review with team…",
+              icon: <UsersRound size={14} aria-hidden="true" />,
+              disabled: !authorityRef,
+              title: !authorityRef ? "Refresh this repository to review it." : undefined,
+              onSelect: () => setTeamScope(currentTeamScope),
+            }] : []}
             commit={{
               id: "commit",
               label: commitAction?.label ?? "Commit",
@@ -866,6 +887,8 @@ export function WorkspaceChangesPanel({
     projectId,
     projectName,
     pushActiveRepository,
+    reviewTeams,
+    currentTeamScope,
     run,
     snapshot,
   ]);
@@ -1033,6 +1056,14 @@ export function WorkspaceChangesPanel({
         onAddToPrompt({ ...identified, reference: `Repository: ${label}\n${identified.reference}` });
       }}
       />
+      {teamScope === currentTeamScope
+        && activeRepository && activeRepositoryAuthorityRef && reviewTeams && projectId && conversationId && run && (
+        <Suspense fallback={null}>
+          <ReviewTeamDialog key={teamScope} {...reviewTeams} projectId={projectId} conversationId={conversationId}
+            repositoryPath={activeRepository.repositoryPath} authorityRef={activeRepositoryAuthorityRef}
+            clean={activeRepository.clean} run={run} onClose={() => setTeamScope(null)} />
+        </Suspense>
+      )}
       {commitDialogOpen && activeRepositoryPath && activeRepositoryAuthorityRef && commitGitStatus && run && projectId && (
         <CommitDialog
           open

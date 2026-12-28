@@ -90,6 +90,7 @@ export function RepositoryScopeActions({
   label,
   commit,
   actions,
+  moreActions = [],
   confidence,
   pullRequest,
   onRequestMergeDialog,
@@ -98,6 +99,7 @@ export function RepositoryScopeActions({
   label: string;
   commit: RepositoryScopeAction;
   actions: readonly RepositoryScopeAction[];
+  moreActions?: readonly RepositoryScopeAction[];
   confidence: { disabled: boolean; title: string };
   pullRequest: { disabled: boolean; title?: string };
   onRequestMergeDialog: (kind: MergeDialogRequest["kind"]) => void;
@@ -114,8 +116,9 @@ export function RepositoryScopeActions({
   const moreAnchor = useRef<HTMLSpanElement>(null);
   const dismissOnFocusOut = useCallback(() => dismissMenu("context-change"), [dismissMenu]);
   useFocusOutDismiss(moreAnchor, menu === "more", dismissOnFocusOut);
-  const items: RepositoryScopeAction[] = [
+  const items: readonly RepositoryScopeAction[] = compact ? [
     ...(commitFolded ? [commit] : []),
+    ...moreActions,
     ...actions,
     {
       id: "confidence",
@@ -133,7 +136,7 @@ export function RepositoryScopeActions({
       ...(pullRequest.title ? { title: pullRequest.title } : {}),
       onSelect: () => onRequestMergeDialog("pull-request"),
     },
-  ];
+  ] : moreActions;
 
   return (
     <span
@@ -153,7 +156,7 @@ export function RepositoryScopeActions({
           {commit.icon}<span>{commit.label}</span>
         </HintButton>
       )}
-      {compact ? (
+      {(compact || moreActions.length > 0) && (
         <span ref={moreAnchor} className="workspace-repository-more-anchor">
           <IconButton
             ref={(node) => {
@@ -198,7 +201,8 @@ export function RepositoryScopeActions({
             </div>
           )}
         </span>
-      ) : actions.map((action) => (
+      )}
+      {!compact && actions.map((action) => (
         <HintButton
           key={action.id}
           disabled={action.disabled}

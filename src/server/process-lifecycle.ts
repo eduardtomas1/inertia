@@ -293,6 +293,11 @@ export function lateCleanupConfirmation(
     };
     const confirm = (): void => {
       try {
+        const windows = windowsTerminationSequences.get(child);
+        if (windows && (!windows.treeStopAccepted || windows.fallbackReached)) {
+          finish(false);
+          return;
+        }
         const confirmation = runtimeOwnedProcessStopConfirmation(child);
         if (confirmation !== false || process.platform === "win32") {
           finish(confirmation === true);
@@ -340,6 +345,7 @@ function killDirectChild(child: ChildProcess, force: boolean): boolean {
 interface WindowsTerminationSequence {
   readonly deadlineAt: number;
   forcedTerminated: boolean;
+  treeStopAccepted: boolean;
   fallbackReached: boolean;
   settle: Promise<void> | null;
 }
@@ -430,6 +436,7 @@ function windowsTerminationSequence(
   const sequence = windowsTerminationSequences.get(child) ?? {
     deadlineAt: Date.now() + 2 * waitMs + WINDOWS_RESOURCE_SETTLE_MS,
     forcedTerminated: false,
+    treeStopAccepted: false,
     fallbackReached: false,
     settle: null,
   };
@@ -956,6 +963,7 @@ export async function terminateProcessTreeAndWait(
       }
     }
     if (sequence.forcedTerminated || gracefulAccepted) {
+      sequence.treeStopAccepted = true;
       // taskkill confirms that it issued termination for the owned tree, but
       // Windows can keep the direct child's executable image locked until the
       // ChildProcess has emitted close. Do not let callers release temporary

@@ -7,6 +7,7 @@ import type { AgentHarnessStartOptions } from "../../src/server/provider/agent-h
 import {
   ProviderRunRefusedError,
   ProviderRuntimeError,
+  isolatedProviderConversationId,
   providerRunTerminal,
 } from "../../src/server/provider/contracts";
 import { ProviderMetadataCache } from "../../src/server/provider/metadata";
@@ -74,6 +75,65 @@ function fixture() {
 }
 
 describe("provider admission cleanup proof", () => {
+  it("disables native and host tools for team reviews while preserving watcher access", async () => {
+    const { coordinator, input, start, capabilityAdmissible } = fixture();
+    capabilityAdmissible.mockReturnValue(true);
+    const watcher = { ...input, interactionMode: "plan" as const, readOnlyProfile: "watcher" as const };
+    const review = {
+      ...watcher, conversationId: isolatedProviderConversationId(input.conversationId, "review"), toolPolicy: "none" as const,
+    };
+    expect(coordinator.admissionProblem(review)).toBeNull();
+    expect(coordinator.admissionProblem({ ...watcher, toolPolicy: "none" })).toContain("without tools");
+    expect(coordinator.admissionProblem({ ...review, sessionId: "existing" })).toContain("without tools");
+    expect(coordinator.admissionProblem({ ...review, attachmentReadRoots: [process.cwd()] })).toContain("without tools");
+    expect(() => coordinator.run({ ...review, runId: "history" }, {
+      freshSessionFallback: () => null,
+    })).toThrow("session history");
+    expect(() => coordinator.run({ ...review, runId: "bridge" }, {
+      hostTools: { definitions: [], invoke: vi.fn() },
+    })).toThrow("cannot use host tools");
+    expect(start).not.toHaveBeenCalled();
+    await expect(coordinator.run(review)).resolves.toMatchObject({ status: "completed" });
+    expect(start.mock.calls[0]![0]).toMatchObject({ providerNativeToolsAvailable: false });
+    expect(start.mock.calls[0]![0].hostTools).toBeUndefined();
+    await expect(coordinator.run(watcher)).resolves.toMatchObject({ status: "completed" });
+    expect(start.mock.calls[1]![0]).toMatchObject({ providerNativeToolsAvailable: true });
+  });
+
+  it("keeps a probed custom backend tool-free even with verified native tool support", async () => {
+    const { coordinator, input, start, capabilityAdmissible } = fixture();
+    capabilityAdmissible.mockReturnValue(true);
+    const backendProfileId = "custom:review";
+    const modelId = "review-model";
+    const review = {
+      ...input, conversationId: isolatedProviderConversationId(input.conversationId, "custom"),
+      interactionMode: "plan" as const, readOnlyProfile: "watcher" as const, toolPolicy: "none" as const,
+      backendProfile: { ...input.backendProfile, id: backendProfileId, source: "custom" as const },
+      backendCompatibility: { ...input.backendCompatibility, backendProfileId, provenance: "probe" as const },
+      modelSelection: { ...input.modelSelection, backendProfileId, modelId },
+      continuationIdentity: { ...input.continuationIdentity, backendProfileId, modelIdentity: modelId },
+      model: modelId,
+    };
+    expect(coordinator.admissionProblem(review)).toBeNull();
+    await expect(coordinator.run(review)).resolves.toMatchObject({ status: "completed" });
+    expect(start.mock.calls[0]![0]).toMatchObject({ providerNativeToolsAvailable: false, input: { toolPolicy: "none" } });
+  });
+
+  it.each(["cursor", "kimi", "antigravity", "grok"] as const)("refuses %s ACP before sharing a tool-free review", (providerId) => {
+    const { coordinator, start, capabilityAdmissible } = fixture();
+    capabilityAdmissible.mockReturnValue(true);
+    const review = {
+      ...nativeProviderRunInput({
+        providerId, conversationId: isolatedProviderConversationId("chat", "review"),
+        cwd: process.cwd(), prompt: "Review this diff.", interactionMode: "plan", access: "supervised",
+      }),
+      readOnlyProfile: "watcher" as const, toolPolicy: "none" as const,
+    };
+    expect(coordinator.admissionProblem(review)).toContain("without tools");
+    expect(() => coordinator.run(review)).toThrow("without tools");
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it("settles the pre-persisted turn owner when capability admission refuses before launch", async () => {
     const runtime = await createTurnControllerTestRuntime();
     const value = fixture();

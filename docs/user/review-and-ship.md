@@ -10,6 +10,18 @@ Inertia keeps review next to the chat, so you can check an agent's work before i
 
 Diffs are syntax-highlighted by file type, and when a few lines are replaced one-for-one the changed words are emphasized. Use **Unified | Split** in the panel toolbar to read old and new code side by side; each chat remembers its choice. Split view needs a panel at least 720 pixels wide and shows unified below that. Selecting lines, review marks and **N** / **P** hunk navigation work the same in both views. Very large diffs (more than 4,000 lines, or lines over 2,000 characters) are shown as plain text to stay responsive.
 
+## Review with a team
+
+In **Changes**, open the repository's **More actions** menu and choose **Review with team…**. Save up to six reviewers per team. Each group has a role, provider, model, effort and count. Choose working changes, the latest commit or a comparison branch.
+
+For example, if your connected OpenCode catalog offers Claude Opus 5.6 and Gemini 4 Neon with High effort, add one group for each model and set both counts to three. If either choice becomes unavailable before launch, Inertia stops the whole team so you can update it.
+
+Check **Files shared with reviewers** before starting. Working changes include untracked files. Each reviewer receives the same diff through the selected provider, which can incur usage charges. Remove private data first. Inertia requires a complete text diff of at most 100 files and 128 KiB and disables tools for these reviews.
+
+Open **Original reports** to see who found each issue. Select findings and choose **Draft fixes for this chat** to add them to the composer. You decide when to send. If the diff has changed, review it again first.
+
+If Inertia cannot confirm that a reviewer stopped, it discards that reviewer's findings and keeps its slot reserved until cleanup is confirmed. If the slot stays blocked, restart Inertia. Interrupted reviews never restart automatically.
+
 ## Commit and push
 
 - The **Git** menu shows the branch, upstream, incoming and outgoing counts and changed-file totals. Its primary button follows the next available step: review a commit, pull incoming commits, or push.

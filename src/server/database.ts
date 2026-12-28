@@ -88,6 +88,7 @@ import {
 } from "./persistence/paired-launch-repository";
 import { RecoveryRepository } from "./persistence/recovery-repository";
 import { ReviewRepository } from "./persistence/review-repository";
+import { ReviewTeamRepository } from "./persistence/review-team-repository";
 import { UsageLimitsRepository } from "./persistence/usage-limits-repository";
 import { SettingsRepository } from "./persistence/settings-repository";
 import { SnapshotRepository, type RecentConversationLimits } from "./persistence/snapshot-repository";
@@ -146,6 +147,7 @@ export class RuntimeStore {
   private readonly pairedLaunchRepository: PairedLaunchRepository;
   private readonly recoveryRepository: RecoveryRepository;
   private readonly reviewRepository: ReviewRepository;
+  readonly reviewTeams: ReviewTeamRepository;
   readonly usageLimits: UsageLimitsRepository;
   private readonly settingsRepository: SettingsRepository;
   private readonly snapshotRepository: SnapshotRepository;
@@ -258,6 +260,7 @@ export class RuntimeStore {
       this.database,
       (conversationId) => this.requireConversation(conversationId),
     );
+    this.reviewTeams = new ReviewTeamRepository(this.database);
     this.reviewRepository = new ReviewRepository({
       database: this.database,
       requireConversation: (conversationId) => this.requireConversation(conversationId),
@@ -1173,5 +1176,10 @@ export class RuntimeStore {
   private requireProject(projectId: string): ProjectRow { return requireRow(this.database, "projects", projectId, "Project not found."); }
   private requireConversation(conversationId: string): ConversationRow { return requireRow(this.database, "conversations", conversationId, "Conversation not found."); }
   private requireAgentTurn(turnId: string): AgentTurnRow { return requireRow(this.database, "agent_turns", turnId, "Agent turn not found."); }
-  recoverInterruptedRuns(): void { this.orchestration.recover(() => this.recoveryRepository.recoverInterruptedRuns()); }
+  recoverInterruptedRuns(): void {
+    this.orchestration.recover(() => {
+      this.recoveryRepository.recoverInterruptedRuns();
+      this.reviewTeams.recoverInterrupted();
+    });
+  }
 }

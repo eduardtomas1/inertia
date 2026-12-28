@@ -284,6 +284,13 @@ export function detachedChatCommandRejection(
     case "review.selection.ask":
     case "review.selection.revise":
     case "review.summary.generate":
+    case "review.team.read":
+    case "review.team.save":
+    case "review.team.delete":
+    case "review.team.inspect":
+    case "review.team.start":
+    case "review.team.cancel":
+    case "review.team.draft":
     case "workspace.entries":
     case "workspace.file.read":
     case "workspace.file.write":

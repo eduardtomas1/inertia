@@ -1,5 +1,6 @@
-import type { Conversation, ConversationDetailViewState, ProviderMaintenanceProviderId } from "@shared/contracts";
+import type { AppSnapshot, Conversation, ConversationDetailViewState, ConversationShell, Project, ProviderMaintenanceProviderId } from "@shared/contracts";
 
+import type { ReviewTeamContext } from "../review-team/useReviewTeam";
 import type { useProviderMaintenance } from "../../hooks/useProviderMaintenance";
 
 export function conversationMaintenance(
@@ -19,4 +20,22 @@ export function conversationDetailLoading(
 ): boolean {
   return Boolean(conversation)
     && (detailState?.conversationId !== conversation?.id || detailState?.state === "loading");
+}
+
+export function reviewTeamContext(
+  project: Project,
+  conversation: ConversationShell | null,
+  snapshot: Pick<AppSnapshot, "providers" | "backendProfiles"> | null,
+  onSetup: () => void,
+  onDrafted: () => void,
+): ReviewTeamContext | undefined {
+  if (!conversation || conversation.projectId !== project.id || !snapshot) return;
+  return {
+    selection: conversation.modelSelection,
+    providers: snapshot.providers,
+    profiles: snapshot.backendProfiles ?? [],
+    claudeMaxBudgetUsd: project.preferences?.claudeMaxBudgetUsd ?? null,
+    onSetup,
+    onDrafted,
+  };
 }

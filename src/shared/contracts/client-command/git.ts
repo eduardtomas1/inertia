@@ -5,6 +5,7 @@ import { GIT_HISTORY_LIMITS } from "../git-history-limits";
 import { GIT_COMMIT_SHA_PATTERN, GIT_LOG_CURSOR_PATTERN } from "../git-history";
 import { pullRequestEvidenceSchema } from "../pull-request-evidence";
 import { MAX_PULL_REQUEST_BODY_BYTES, pullRequestBody, pullRequestBodyFits } from "../../pull-request-draft";
+import { reviewTeamCommandSchemas } from "./review-team";
 
 import {
   diffReviewSelectionSchema,
@@ -82,6 +83,7 @@ export const gitCommandSchemas = [
       z.object({ ...linkedPullRequest, action: z.literal("unfollow") }).strict(),
     ]),
   }).strict(),
+  ...reviewTeamCommandSchemas,
   z
     .object({
       ...requestBase,

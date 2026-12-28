@@ -162,6 +162,7 @@ interface ProviderRunRequest {
   autoCompactWindow?: number;
   autoCompactTokenLimit?: number;
   readOnlyProfile?: "watcher";
+  toolPolicy?: "none";
   /**
    * The chat leaves Etendo/Openbravo build, database update and deploy actions
    * to the user. Harnesses that see a shell command before it runs refuse
@@ -740,6 +741,8 @@ export interface ProviderRunIdentity {
   runId: string;
   turnId: string;
 }
+
+export const REVIEW_ROUTE_MISMATCH = "The reviewer reported a different model or effort. Its findings were discarded.";
 
 export interface ProviderRunResult extends ProviderRunIdentity {
   status: "completed" | "failed" | "cancelled";

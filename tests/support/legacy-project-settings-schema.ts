@@ -40,6 +40,8 @@ export function removeSubagentLineageFromFixture(database: Database.Database): v
     DROP TABLE IF EXISTS conversation_group_contexts;
     DROP TRIGGER IF EXISTS pull_request_follows_detach;
     DROP TABLE IF EXISTS pull_request_follows;
+    DROP TABLE IF EXISTS review_team_runs;
+    DROP TABLE IF EXISTS review_teams;
     DROP TABLE IF EXISTS project_profile_projects;
     DROP TABLE IF EXISTS project_profiles;
     DROP TABLE IF EXISTS conversation_erp_build_policies;

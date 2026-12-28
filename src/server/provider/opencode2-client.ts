@@ -54,10 +54,13 @@ export class OpenCode2Client {
         method, body: payload, redirect: "error", signal,
         headers: { Authorization: this.authorization, Accept: "application/json", ...(payload === undefined ? {} : { "Content-Type": "application/json" }) },
       });
-      if (!response.ok) { await response.body?.cancel(); throw new OpenCode2RequestError(response.status); }
-      if (response.status === 204) { await response.body?.cancel(); return undefined; }
+      if (signal.aborted || !response.ok) {
+        cancelBody(response.body);
+        throw new OpenCode2RequestError(signal.aborted ? null : response.status);
+      }
+      if (response.status === 204) return undefined;
       if (!/^application\/json(?:\s*;|$)/iu.test(response.headers.get("content-type") ?? "")) {
-        await response.body?.cancel(); throw new Error("OpenCode 2 returned a non-JSON response.");
+        cancelBody(response.body); throw new Error("OpenCode 2 returned a non-JSON response.");
       }
       if (!response.body) throw new Error("OpenCode 2 returned an empty response.");
       const { reader, release } = responseReader(response.body, signal);
@@ -84,18 +87,20 @@ export class OpenCode2Client {
   async events(onEvent: (event: JsonObject) => void): Promise<OpenCode2EventStream> {
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, ...(this.options.signal ? [this.options.signal] : [])]);
-    let timer = setTimeout(() => controller.abort(), boundedTimeout(this.options.timeoutMs, 30_000)); timer.unref();
+    const connectTimer = setTimeout(() => controller.abort(), boundedTimeout(this.options.timeoutMs, 30_000)).unref();
     let intentional = false;
-    let response: Response;
+    let subscription: ReturnType<typeof responseReader>;
     try {
-      response = await this.fetch(this.url("/api/event"), {
+      const response = await this.fetch(this.url("/api/event"), {
         redirect: "error", signal, headers: { Authorization: this.authorization, Accept: "text/event-stream" },
       });
-      if (!response.ok || !response.body || !/^text\/event-stream(?:\s*;|$)/iu.test(response.headers.get("content-type") ?? "")) {
-        await response.body?.cancel(); throw new Error("Invalid OpenCode 2 event response.");
+      if (signal.aborted || !response.ok || !response.body || !/^text\/event-stream(?:\s*;|$)/iu.test(response.headers.get("content-type") ?? "")) {
+        cancelBody(response.body); throw new Error("Invalid OpenCode 2 event response.");
       }
-    } catch { clearTimeout(timer); controller.abort(); throw new OpenCode2RequestError(null); }
-    const { reader, release } = responseReader(response.body, signal);
+      subscription = responseReader(response.body, signal);
+    } catch { controller.abort(); throw new OpenCode2RequestError(null); }
+    finally { clearTimeout(connectTimer); }
+    const { reader, release } = subscription;
     const decoder = new TextDecoder("utf-8", { fatal: true });
     let line = ""; let data: string[] = []; let frameBytes = 0; let total = 0; let count = 0; let afterCr = false;
     const lineEnded = (): void => {
@@ -113,11 +118,10 @@ export class OpenCode2Client {
       else if (line.startsWith("data:")) data.push(line.slice(line[5] === " " ? 6 : 5));
       line = "";
     };
+    const timer = setTimeout(() => controller.abort(), boundedTimeout(this.options.eventSilenceMs, 45_000)).unref();
     const done = (async () => {
       try {
         while (true) {
-          clearTimeout(timer);
-          timer = setTimeout(() => controller.abort(), boundedTimeout(this.options.eventSilenceMs, 45_000)); timer.unref();
           const next = await reader.read();
           signal.throwIfAborted();
           if (next.done) { decoder.decode(); if (!intentional) throw new Error("OpenCode 2 event stream ended."); break; }
@@ -132,6 +136,7 @@ export class OpenCode2Client {
             if (character === "\n" || character === "\r") lineEnded();
             else line += character;
           }
+          timer.refresh();
         }
       } catch { if (!intentional) throw new Error("OpenCode 2 event stream failed."); }
       finally { clearTimeout(timer); controller.abort(); release(); }
@@ -149,11 +154,14 @@ export class OpenCode2Client {
   }
 }
 
+function cancelBody(body: { cancel(): Promise<void> } | null): void {
+  void body?.cancel().catch(() => undefined);
+}
+
 function responseReader(body: NonNullable<Response["body"]>, signal: AbortSignal) {
   const reader = body.getReader();
-  const cancel = (): void => { void reader.cancel().catch(() => undefined); };
-  if (signal.aborted) cancel();
-  else signal.addEventListener("abort", cancel, { once: true });
+  const cancel = (): void => cancelBody(reader);
+  signal.addEventListener("abort", cancel, { once: true });
   return {
     reader,
     release() {

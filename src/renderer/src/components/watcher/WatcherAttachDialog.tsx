@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { accessModeUnavailableReason } from "@shared/access-modes";
@@ -59,6 +59,7 @@ import { captureModalFocus, trapModalFocus } from "../../utils/modalFocus";
 import { DialogPresence } from "../DialogPresence";
 import { DialogShell } from "../DialogShell";
 import { ModelChooser } from "../ModelChooser";
+import { CursorSdkContext } from "../cursor-sdk/CursorSdkContext";
 import { ACCESS_MODE_LABELS, INTERACTION_MODE_LABELS } from "../composer/config";
 import { LoadingMark, Switch } from "../ui";
 import type { WatcherAttachTarget } from "../../hooks/useWatcherSurface";
@@ -366,7 +367,8 @@ export function WatcherAttachDialog({
   const selectedChoice = selection
     ? choices.find((choice) => sameSelection(choice.route.selection, selection)) ?? null
     : null;
-  const routeReady = sdkRoute?.selectable === true || selectedChoice?.ready === true;
+  const sdkOnline = useContext(CursorSdkContext)?.status === "online";
+  const routeReady = sdkRoute ? sdkRoute.selectable && sdkOnline : selectedChoice?.ready === true;
   const selectedRoute = sdkRoute ?? (selection
     ? selectedModelSearchRoute(choices.map(({ route }) => route), selection)
     : null);
@@ -605,9 +607,11 @@ export function WatcherAttachDialog({
             <span>
               <strong>{choices.length === 0 ? "No watcher route" : selectedChoice?.title ?? "Model route unavailable"}</strong>
               <span>
-                {choices.length === 0
-                  ? "Check Settings → Agents."
-                  : selectedChoice?.detail ?? "Choose a ready route."}
+                {sdkRoute && !sdkOnline
+                  ? "Reconnect to use the selected Cursor SDK model."
+                  : choices.length === 0
+                    ? "Check Settings → Agents."
+                    : selectedChoice?.detail ?? "Choose a ready route."}
               </span>
             </span>
             {selectedChoice?.repair && (

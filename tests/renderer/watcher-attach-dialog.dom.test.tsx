@@ -333,12 +333,22 @@ describe("watcher attach dialog", () => {
       }),
     };
     const value = snapshot([ready("cursor", "Cursor", { canRun: false, available: false })], "cursor");
-    render(<CursorSdkContext.Provider value={transport}><Harness value={value} request={request} /></CursorSdkContext.Provider>);
+    const surface = (status: CursorSdkTransport["status"]) => (
+      <CursorSdkContext.Provider value={{ ...transport, status }}><Harness value={value} request={request} /></CursorSdkContext.Provider>
+    );
+    const { rerender } = render(surface("online"));
     fireEvent.click(screen.getByRole("button", { name: "Add a watcher…" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a watcher" });
     const chooser = await openChooser(dialog);
     fireEvent.click(await within(chooser).findByRole("button", { name: "Load Cursor SDK models" }));
     fireEvent.click(await within(chooser).findByRole("button", { name: /SDK Test · Cursor SDK/u }));
+    rerender(surface("offline"));
+    const attach = within(dialog).getByRole("button", { name: "Add watcher" });
+    expect(within(dialog).getByText(/Reconnect to use the selected Cursor SDK model/u)).toBeVisible();
+    expect(attach).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(attach);
+    expect(request).not.toHaveBeenCalled();
+    rerender(surface("online"));
     expect(within(dialog).getByRole("button", { name: "Add watcher" })).not.toHaveAttribute("aria-disabled");
     expect(within(dialog).getByText(/without shell or edit tools/u)).toBeVisible();
     fireEvent.click(within(dialog).getByRole("radio", { name: "Live" }));

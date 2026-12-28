@@ -321,7 +321,7 @@
     "@anthropic-ai/sdk": "1.25.0",
     "@babel/parser": "7.29.21",
     "@cursor/sdk": "1.7.0",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",

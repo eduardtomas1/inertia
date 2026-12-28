@@ -332,6 +332,26 @@ describe("project settings", () => {
       Reflect.deleteProperty(window, "inertia");
     }
   });
+  it.each(["linux", "win32", "darwin"])("starts computer use off and requires a supported platform on %s", async (platform) => {
+    Object.defineProperty(window, "inertia", { configurable: true, value: { getPlatform: () => platform } });
+    try {
+      const { container, request } = setup({ projects: [project] });
+      const row = container.querySelector<HTMLElement>('[data-setting-id="project-desktop-access"]')!;
+      const select = within(row).getByRole("combobox", { name: "Computer use" });
+      expect(select).toHaveValue("false");
+      if (platform === "linux") {
+        expect(select).toBeDisabled();
+        expect(row).toHaveTextContent("Windows or macOS");
+      } else {
+        expect(select).toBeEnabled();
+        expect(row).toHaveTextContent("Full Access");
+        fireEvent.change(select, { target: { value: "true" } });
+        await waitFor(() => expect(request).toHaveBeenCalledWith(expect.objectContaining({
+          type: "project.update", payload: expect.objectContaining({ preferences: expect.objectContaining({ desktopAccess: true }) }),
+        })));
+      }
+    } finally { Reflect.deleteProperty(window, "inertia"); }
+  });
   it("says why a project with running chats cannot be removed", () => {
     const { container } = setup({ conversations: [{ ...conversation("busy"), projectId: project.id, status: "running" }] });
     expect(container.querySelector('[data-setting-id="project-remove"]')).toHaveTextContent("Stop this project's running chats first.");

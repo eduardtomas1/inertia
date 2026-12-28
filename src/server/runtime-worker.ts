@@ -20,6 +20,7 @@ import {
   DatabaseRecoveryOperationQueue,
 } from "./runtime/database-recovery-queue.js";
 import { RuntimeSecureFileBrokerClient } from "./runtime/secure-file-broker-client.js";
+import { DesktopBridgeClient } from "./runtime/desktop-bridge-client";
 import {
   RuntimeAgentBrowserBrokerClient,
 } from "./runtime/agent-browser-broker-client.js";
@@ -107,6 +108,7 @@ const documents = new RuntimeDocumentPreparationClient(post);
 const prepareDocuments = createBrokeredDocumentPreparer(documents.runner);
 const secureFiles = new RuntimeSecureFileBrokerClient(post);
 const agentBrowser = new RuntimeAgentBrowserBrokerClient(post);
+const desktop = process.platform === "win32" || process.platform === "darwin" ? new DesktopBridgeClient(post) : undefined;
 const issueEvidence = new RuntimeIssueEvidenceBrokerClient(post);
 
 async function finishShutdown(
@@ -214,6 +216,10 @@ parentPort.on("message", (messageEvent) => {
   if (command.type === "runtime.document-preparation-result") { documents.handle(command); return; }
   if (command.type === "runtime.secure-file-result") {
     secureFiles.handle(command);
+    return;
+  }
+  if (command.type === "runtime.desktop-result") {
+    desktop?.handle(command);
     return;
   }
   if (command.type === "runtime.agent-browser-result") {
@@ -769,6 +775,7 @@ parentPort.on("message", (messageEvent) => {
     prepareDocumentAttachments: prepareDocuments,
     secureFiles,
     agentBrowser,
+    desktop,
     issueEvidence,
   }), async (startedRuntime) => {
     starting = false;

@@ -7,8 +7,17 @@ import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { forceKillPosixProcessTreeWithStatus } from "../../src/node/posix-process-tree";
 import { settleOperationBounded } from "./support/electron-app-lifecycle";
+import { desktopWindowScenario } from "./support/desktop-window";
 
 const require = createRequire(import.meta.url);
+for (const mode of ["supervised", "Full Access", "local Stop", "focus loss"] as const) {
+  test(`computer use on a Windows form with ${mode}`, async () => {
+    test.setTimeout(90_000);
+    test.skip(process.platform !== "win32", "Windows UI Automation and PrintWindow");
+    await desktopWindowScenario(mode);
+  });
+}
+
 test("Linux X11 global shortcut captures protected pixels and reviews images without accessibility", async () => {
   test.skip(process.platform !== "linux", "Native Linux X11 regression for issue #384");
   await mkdir(".cache", { recursive: true });

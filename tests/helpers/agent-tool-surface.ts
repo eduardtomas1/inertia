@@ -26,22 +26,27 @@ import type {
   AgentApprovalRequest,
 } from "../../src/server/provider/interactions";
 import type { RuntimeAgentBrowserBroker } from "../../src/server/runtime/agent-browser-broker-client";
+import type { DesktopBridge } from "../../src/node/desktop-protocol";
 import { AgentThreadManager } from "../../src/server/runtime/agent-thread-manager";
 import { CadService } from "../../src/server/cad/cad-service";
 import { defaultProjectPreferences } from "../../src/shared/project-preference-defaults";
 import { CadHostTools } from "../../src/server/runtime/cad-host-tools";
 import { AgentSecretService } from "../../src/server/runtime/agent-secrets/agent-secret-service";
-import type { RuntimeMutationEvent } from "../../src/shared/contracts";
+import type { ProviderId, RuntimeMutationEvent } from "../../src/shared/contracts";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { ConversationContextRequestCoordinator } from "../../src/server/runtime/conversation-context-request-coordinator";
 import type { AccessMode } from "../../src/shared/contracts";
 import { removeTemporaryDirectory } from "./temporary-directory";
 import { storeConversationCreation } from "../support/store-conversation-creation";
 
 export interface SurfaceRuntimeOptions {
+  providerId?: ProviderId;
   browser?: RuntimeAgentBrowserBroker;
   accessMode?: AccessMode;
   secretAnswer?: "deliver" | "none";
   cadAccess?: boolean;
+  desktop?: DesktopBridge;
+  desktopAccess?: boolean;
   subagent?: boolean;
 }
 
@@ -56,8 +61,10 @@ export async function createSurfaceRuntime(options: SurfaceRuntimeOptions = {}) 
   const store = new RuntimeStore(join(root, "inertia.sqlite"), workspace);
   const accessMode = options.accessMode ?? "supervised";
   const project = store.createProject("Surface project", workspace);
-  if (options.cadAccess) {
-    store.updateProject(project.id, { preferences: { ...defaultProjectPreferences(), cadAccess: true } });
+  if (options.cadAccess || options.desktopAccess) {
+    store.updateProject(project.id, { preferences: {
+      ...defaultProjectPreferences(), cadAccess: options.cadAccess ?? null, desktopAccess: options.desktopAccess,
+    } });
   }
   const parent = options.subagent
     ? store.createConversation(project.id, "Parent chat", { accessMode })
@@ -67,15 +74,17 @@ export async function createSurfaceRuntime(options: SurfaceRuntimeOptions = {}) 
         accessMode,
         lineage: { parentConversationId: parent.id, relationshipToParent: "subagent" },
       })
-    : store.createConversation(project.id, "Parent chat", { accessMode });
+    : store.createConversation(project.id, "Parent chat", {
+        accessMode, ...(options.providerId ? { modelSelection: providerNativeModelSelection({ providerId: options.providerId }) } : {}),
+      });
   const sourceTurn = store.beginAgentTurn({
     id: randomUUID(),
     conversationId: source.id,
     runId: randomUUID(),
     content: "Coordinate the work",
     activateConversation: false,
-    providerId: "codex",
-    harnessId: "codex-app-server",
+    providerId: source.providerId,
+    harnessId: source.modelSelection.harnessId,
     backendProfileId: source.modelSelection.backendProfileId,
     model: source.modelSelection.modelId,
     modelAlias: source.modelSelection.alias,
@@ -158,7 +167,7 @@ export async function createSurfaceRuntime(options: SurfaceRuntimeOptions = {}) 
   secrets.start();
   const manager = new AgentThreadManager({
     store,
-    providers: { resolveModelRoute: () => ({ providerId: "codex" }) } as never,
+    providers: { resolveModelRoute: () => ({ providerId: source.providerId }) } as never,
     backendProfileController: {
       validateSelection: (selection: unknown) => selection,
       readiness: async () => null,
@@ -172,10 +181,14 @@ export async function createSurfaceRuntime(options: SurfaceRuntimeOptions = {}) 
     },
     contextRequests,
     ...(options.browser ? { agentBrowser: options.browser } : {}),
+    ...(options.desktop ? { desktop: options.desktop } : {}),
     agentSecrets: secrets,
     // Production always wires the CAD pack; no CAD app is reachable from tests.
     cadTools: new CadHostTools(new CadService({ hosts: [], stateDirectory: join(root, "cad") })),
-    providerInfo: () => [{ id: "codex", version: "0.172.0", canRun: true, statusMessage: null, models: [] }] as never,
+    providerInfo: () => [{
+      id: source.providerId, version: "0.172.0", canRun: true, statusMessage: null,
+      models: options.providerId ? [{ id: source.modelSelection.modelId, isDefault: true, inputModalities: ["text", "image"] }] : [],
+    }] as never,
     broadcastSnapshot: vi.fn(),
     broadcastConversationShell: vi.fn(),
     broadcast: vi.fn(),

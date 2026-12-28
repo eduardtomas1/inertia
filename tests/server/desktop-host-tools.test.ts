@@ -1,0 +1,215 @@
+import { randomUUID } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { DesktopBridge, DesktopResult } from "../../src/node/desktop-protocol";
+import type { ProviderHostToolBridge, ProviderHostToolCall } from "../../src/server/provider/contracts";
+import { DESKTOP_TOOL_NAMES, desktopImagesAccepted } from "../../src/server/runtime/desktop-host-tools";
+import type { AgentTurn, ProviderId, ProviderInfo } from "../../src/shared/contracts";
+import { PROVIDER_IDS } from "../../src/shared/provider";
+import { providerNativeBackendProfile, providerNativeHarnessId } from "../../src/shared/model-routing";
+import { applyTurnHostToolExposure } from "../../src/server/runtime/turns/turn-provider-host-tools";
+import { createSurfaceRuntime, openToolTransport, type SurfaceRuntime } from "../helpers/agent-tool-surface";
+
+const runtimes: SurfaceRuntime[] = [];
+
+afterEach(async () => {
+  await Promise.all(runtimes.splice(0).map((runtime) => runtime.close()));
+});
+
+async function surface(enabled = true, full = false, providerId?: ProviderId) {
+  const desktop = {
+    perform: vi.fn<DesktopBridge["perform"]>(async () => ({ ok: true, text: JSON.stringify({ observationId: randomUUID() }) })),
+    close: vi.fn<DesktopBridge["close"]>(),
+  };
+  const runtime = await createSurfaceRuntime({ desktopAccess: enabled, desktop, providerId, accessMode: full ? "full" : "supervised" });
+  runtimes.push(runtime);
+  return { ...runtime, desktop };
+}
+
+function call(bridge: ProviderHostToolBridge, tool: string, args: unknown, options: Partial<ProviderHostToolCall> = {}) {
+  return bridge.invoke({
+    tool: "inertia_desktop_" + tool, arguments: args, toolCallId: randomUUID(),
+    providerTurnId: "turn", providerThreadId: "thread", signal: new AbortController().signal,
+    requestApproval: async () => "approve", ...options,
+  });
+}
+
+describe("desktop host tools", () => {
+  it("only advertises the pack to opted in projects", async () => {
+    const off = await surface(false);
+    const on = await surface();
+    const desktop = (runtime: SurfaceRuntime) => runtime.bridge.definitions.map(({ name }) => name).filter((name) => DESKTOP_TOOL_NAMES.has(name));
+    expect(desktop(off)).toEqual([]);
+    expect(desktop(on)).toEqual([...DESKTOP_TOOL_NAMES]);
+    expect((await call(off.bridge, "observe", {})).text).toContain("desktop_disabled");
+    expect(off.desktop.perform).not.toHaveBeenCalled();
+    expect(on.bridge.instructions?.map((item) => item.label)).toContain("inertia-desktop");
+  });
+
+  it.each(["deny", "cancel", "timeout"] as const)("respects %s without retrying in supervised chats", async (decision) => {
+    const { bridge, desktop } = await surface();
+    const requestApproval = vi.fn(async () => decision);
+    expect((await call(bridge, "observe", { control: true }, { requestApproval })).success).toBe(false);
+    expect((await call(bridge, "observe", {}, { requestApproval })).text).toContain("desktop_stopped");
+    expect(requestApproval).toHaveBeenCalledTimes(1);
+    expect(desktop.perform).not.toHaveBeenCalled();
+  });
+
+  it("uses Full Access for discovery, activation and subsequent control without another prompt", async () => {
+    const { bridge, desktop } = await surface(true, true);
+    const requestApproval = vi.fn(async () => "deny" as const);
+    for (const [tool, args] of [
+      ["windows", {}], ["windows", { pid: 42 }], ["observe", { pid: 42, title: "Test" }],
+      ["click", { observationId: randomUUID(), ref: "e1" }],
+    ] as const) {
+      const result = await call(bridge, tool, args, { requestApproval });
+      expect(result.success, result.text).toBe(true);
+    }
+    expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ kind: "start", control: true, fullAccess: true, initial: { kind: "windows" } });
+    expect(desktop.perform.mock.calls[2]![1]).toEqual({ kind: "observe", pid: 42, title: "Test" });
+    expect(requestApproval).not.toHaveBeenCalled();
+    expect((await call(bridge, "observe", { pid: 41 })).text).toContain("desktop_pinned");
+  });
+
+  it("derives Full Access from the turn and current setting, never from tool arguments", async () => {
+    const { source, bridge, store, desktop } = await surface();
+    store.updateConversation(source.id, { accessMode: "full" });
+    expect((await call(bridge, "observe", { fullAccess: true })).text).toContain("invalid_arguments");
+    expect((await call(bridge, "windows", {})).text).toContain("desktop_choose_locally");
+    expect((await call(bridge, "observe", { pid: 42 })).text).toContain("desktop_choose_locally");
+    expect(desktop.perform).not.toHaveBeenCalled();
+    const requestApproval = vi.fn(async () => "approve" as const);
+    expect((await call(bridge, "observe", { control: true }, { requestApproval })).success).toBe(true);
+    expect(requestApproval).toHaveBeenCalledOnce();
+    expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ fullAccess: false });
+  });
+
+  it("blocks further control if Full Access narrows during a turn", async () => {
+    const { source, bridge, store, desktop } = await surface(true, true);
+    expect((await call(bridge, "observe", {})).success).toBe(true);
+    store.updateConversation(source.id, { accessMode: "supervised" });
+    expect((await call(bridge, "observe", {})).text).toContain("desktop_stopped");
+    expect(desktop.perform).toHaveBeenCalledOnce();
+    expect(desktop.close).toHaveBeenCalledOnce();
+  });
+
+  it.each([{ accessMode: "supervised" }, { interactionMode: "plan" }] as const)(
+    "revokes a live grant immediately on a more restrictive configuration %o", async (change) => {
+      const { source, bridge, store, manager, desktop } = await surface(true, true);
+      expect((await call(bridge, "observe", {})).success).toBe(true);
+      manager.restrictDesktopAccess(source.id);
+      expect(desktop.close).not.toHaveBeenCalled();
+      store.updateConversation(source.id, change);
+      manager.restrictDesktopAccess(source.id);
+      expect(desktop.close).toHaveBeenCalledOnce();
+      expect((await call(bridge, "observe", {})).text).toContain("desktop_stopped");
+    },
+  );
+
+  it("does not upgrade a view-only grant, and revokes it on turn settlement", async () => {
+    const { bridge, desktop, manager, sourceTurn } = await surface();
+    expect((await call(bridge, "observe", {})).success).toBe(true);
+    expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ kind: "start", control: false, images: false });
+    expect((await call(bridge, "observe", { control: true })).text).toContain("desktop_view_only");
+    expect((await call(bridge, "keypress", { key: "Tab", observationId: randomUUID() })).text).toContain("desktop_view_only");
+    expect(desktop.perform).toHaveBeenCalledTimes(1);
+    await manager.onSourceTurnSettled({ ...sourceTurn, status: "completed" });
+    expect(desktop.close).toHaveBeenCalledWith(desktop.perform.mock.calls[0]![0]);
+  });
+
+  it("rechecks the project and originating turn after approval", async () => {
+    const { store, bridge, project, desktop } = await surface();
+    const result = await call(bridge, "observe", {}, { requestApproval: async () => {
+      const current = store.project(project.id).preferences!;
+      store.updateProject(project.id, { preferences: { ...current, desktopAccess: false } });
+      return "approve";
+    } });
+    expect(result.success).toBe(false);
+    expect(desktop.perform).not.toHaveBeenCalled();
+    expect((await call(bridge, "observe", {})).text).toContain("desktop_disabled");
+  });
+
+  it("serializes concurrent input and suppresses results after revocation", async () => {
+    const { bridge, project, manager, desktop } = await surface();
+    let deliver!: (result: DesktopResult) => void;
+    desktop.perform.mockReturnValueOnce(new Promise((resolve) => { deliver = resolve; }));
+    const first = call(bridge, "observe", { control: true });
+    await vi.waitFor(() => expect(desktop.perform).toHaveBeenCalledOnce());
+    expect((await call(bridge, "observe", {})).text).toContain("desktop_busy");
+    manager.revokeDesktopAccess(project.id);
+    deliver({ ok: true, text: "late observation" });
+    const result = await first;
+    expect(result.text).toContain("desktop_stopped");
+    expect(result.text).not.toContain("late observation");
+    expect(desktop.close).toHaveBeenCalledOnce();
+  });
+
+  it("closes after uncertain execution and never automatically replays input", async () => {
+    const { bridge, desktop } = await surface();
+    await call(bridge, "observe", { control: true });
+    desktop.perform.mockRejectedValueOnce(new Error("worker lost"));
+    const input = { ref: "e1", observationId: randomUUID() };
+    expect((await call(bridge, "click", input)).text).toContain("desktop_uncertain");
+    expect((await call(bridge, "click", input)).text).toContain("desktop_stopped");
+    expect(desktop.perform).toHaveBeenCalledTimes(2);
+    expect(desktop.close).toHaveBeenCalledOnce();
+  });
+
+  it.each(PROVIDER_IDS)("gates pixels on %s model and harness support", (id) => {
+    const harnessId = providerNativeHarnessId(id);
+    const turn = { providerId: id, modelSelection: { harnessId, modelId: "vision" } } as AgentTurn;
+    const providers = [{ id, models: [{ id: "vision", inputModalities: ["text", "image"] }] }] as ProviderInfo[];
+    expect(desktopImagesAccepted(turn, providers)).toBe(!["cursor-sdk", "antigravity-cli"].includes(harnessId));
+    expect(desktopImagesAccepted(turn, [])).toBe(false);
+  });
+
+  it.each(PROVIDER_IDS)("discovers and invokes computer use through the %s turn surface", async (providerId) => {
+    const runtime = await surface(true, false, providerId);
+    const bridge = applyTurnHostToolExposure(runtime.bridge, {
+      providerId, harnessId: providerNativeHarnessId(providerId),
+      backendProfile: providerNativeBackendProfile(providerId), installedVersion: "0.172.0",
+    });
+    const tool = "inertia_desktop_observe";
+    const proxy = bridge.definitions.some(({ name }) => name === "inertia_tool_search");
+    const requestApproval = vi.fn(async () => "approve" as const);
+    if (proxy) {
+      const discovery = await call(bridge, "", { query: "desktop" }, { tool: "inertia_tool_search" });
+      expect(discovery.success).toBe(true);
+      for (const name of DESKTOP_TOOL_NAMES) expect(discovery.text).toContain(name);
+    } else {
+      expect(bridge.definitions.find(({ name }) => name === tool)?.exposure).toBe("deferred");
+    }
+    const result = await call(bridge, "observe", proxy ? { name: tool, arguments: {} } : {},
+      { tool: proxy ? "inertia_tool_call" : tool, requestApproval });
+    expect(result.success, result.text).toBe(true);
+    expect(requestApproval).toHaveBeenCalledOnce();
+    expect(runtime.desktop.perform).toHaveBeenCalledOnce();
+    expect(runtime.desktop.perform.mock.calls[0]![1]).toMatchObject({
+      provider: providerId, images: !["cursor-sdk", "antigravity-cli"].includes(providerNativeHarnessId(providerId)),
+    });
+  });
+
+  it("allows inspection but blocks control when a chat enters Plan mode", async () => {
+    const { source, store, bridge, desktop } = await surface();
+    store.updateConversation(source.id, { interactionMode: "plan" });
+    expect((await call(bridge, "observe", { control: true })).text).toContain("desktop_protected");
+    expect((await call(bridge, "observe", {})).success).toBe(true);
+    expect(desktop.perform).toHaveBeenCalledOnce();
+    expect(desktop.perform.mock.calls[0]![1]).toMatchObject({ control: false });
+  });
+
+  it.each(["codex", "claude", "mcp"] as const)("performs an approved loop on %s", async (transport) => {
+    const runtime = await surface();
+    const session = await openToolTransport(transport, runtime.bridge);
+    try {
+      const first = await session.call("inertia_desktop_observe", { control: true });
+      expect(first.success, first.text).toBe(true);
+      const observationId = (JSON.parse(first.text) as { observationId: string }).observationId;
+      const next = await session.call("inertia_desktop_click", { observationId, ref: "e1" });
+      expect(next.success, next.text).toBe(true);
+      expect(runtime.desktop.perform).toHaveBeenCalledTimes(2);
+      expect(runtime.desktop.perform.mock.calls[0]![0]).toEqual(runtime.desktop.perform.mock.calls[1]![0]);
+      expect((await session.call("inertia_desktop_stop", {})).success).toBe(true);
+      expect(runtime.desktop.close).toHaveBeenCalledTimes(1);
+    } finally { await session.close(); }
+  });
+});

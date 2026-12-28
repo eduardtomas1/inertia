@@ -104,6 +104,7 @@ export default defineConfig({
           "cursor-sdk-worker": resolve("src/server/provider/cursor-sdk-worker.ts"),
           "linux-file-icon-worker": resolve("src/main/linux-file-icon-worker.ts"),
           "snapshot-capture-worker": resolve("src/main/snapshot-capture-worker.ts"),
+          "desktop-worker": resolve("src/main/desktop/worker.ts"),
           "snapshot-binding-worker": resolve("src/main/snapshot-binding-worker.ts"),
           "snapshot-shortcut-worker": resolve("src/main/snapshot-shortcut-worker.ts"),
           "runtime-worker": resolve("src/server/runtime-worker.ts"),

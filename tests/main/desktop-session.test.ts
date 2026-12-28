@@ -1,0 +1,176 @@
+import { randomUUID } from "node:crypto";
+import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DesktopStart } from "../../src/node/desktop-protocol";
+
+const native = vi.hoisted(() => ({
+  fork: vi.fn(), register: vi.fn(() => true), unregister: vi.fn(), trusted: vi.fn(() => true),
+  screen: vi.fn(() => "denied"), show: vi.fn(async () => undefined), close: vi.fn(),
+  accept: (_token: string) => {}, stop: () => {},
+}));
+vi.mock("electron", async () => ({
+  app: { getPath: () => process.cwd() },
+  utilityProcess: { fork: native.fork },
+  globalShortcut: { register: native.register, unregister: native.unregister },
+  powerMonitor: new (await import("node:events")).EventEmitter(),
+  systemPreferences: { getMediaAccessStatus: native.screen, isTrustedAccessibilityClient: native.trusted },
+}));
+vi.mock("../../src/main/desktop/panel", () => ({
+  DesktopPanel: class {
+    constructor(_grant: DesktopStart, accept: typeof native.accept, stop: typeof native.stop) {
+      native.accept = accept;
+      native.stop = stop;
+    }
+    show = native.show;
+    close = native.close;
+  },
+}));
+import { powerMonitor } from "electron";
+import { DesktopSession } from "../../src/main/desktop/session";
+
+class Worker extends EventEmitter {
+  postMessage = vi.fn();
+  kill = vi.fn(() => { this.emit("exit", 1); return true; });
+  send(event: unknown) { this.emit("message", event); }
+}
+
+const grant: DesktopStart = { kind: "start", provider: "pi", control: true, images: false, fullAccess: false, initial: { kind: "observe" } };
+const sharing = { kind: "sharing", token: null, app: "Workshop", title: "Test" };
+const choose = { ...sharing, kind: "choose", token: randomUUID() };
+const result = { kind: "result", result: { ok: true, text: "{}" } };
+const ended = vi.fn();
+const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+let session: DesktopSession;
+let child: Worker;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  Object.defineProperty(process, "platform", { value: "win32" });
+  child = new Worker();
+  native.fork.mockReturnValue(child);
+  session = new DesktopSession(ended);
+});
+
+afterEach(async () => {
+  child.emit("exit", 0);
+  await session.close();
+  Object.defineProperty(process, "platform", platform);
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+async function supervised() {
+  const request = session.perform(grant);
+  child.emit("spawn");
+  child.send(choose);
+  native.accept(choose.token);
+  child.send(sharing);
+  child.send(result);
+  expect(await request).toEqual(result.result);
+}
+
+describe("desktop utility process", () => {
+  it("fails closed without a stop shortcut or required OS access", async () => {
+    native.register.mockReturnValueOnce(false);
+    expect(await session.perform(grant)).toEqual({ ok: false, code: "unavailable" });
+    expect(native.unregister).not.toHaveBeenCalled();
+    for (const os of ["darwin", "linux"]) {
+      Object.defineProperty(process, "platform", { value: os });
+      const instance = new DesktopSession(ended);
+      expect(await instance.perform({ ...grant, images: true })).toEqual({ ok: false, code: "unavailable" });
+    }
+    expect(native.fork).not.toHaveBeenCalled();
+  });
+
+  it("requires a fresh local token and rejects premature window data", async () => {
+    const pending = session.perform(grant);
+    child.emit("spawn");
+    child.send(choose);
+    child.send({ ...choose, token: randomUUID() });
+    native.accept(choose.token);
+    expect(child.postMessage).toHaveBeenCalledOnce();
+    child.send(sharing);
+    child.send(result);
+    expect(await pending).toEqual({ ok: false, code: "unavailable" });
+    expect(child.kill).toHaveBeenCalledOnce();
+  });
+
+  it("rejects malformed or oversized panel labels before rendering", async () => {
+    const pending = session.perform(grant);
+    child.send({ ...choose, title: "x".repeat(201) });
+    expect(await pending).toEqual({ ok: false, code: "unavailable" });
+    expect(native.show).not.toHaveBeenCalled();
+  });
+
+  it("blocks approval replay and immediate takeover interrupts a pending confirmation", async () => {
+    await supervised();
+    native.accept(choose.token);
+    expect(child.postMessage).toHaveBeenCalledTimes(2);
+    const pending = session.perform({ kind: "click", ref: "e3", observationId: randomUUID() });
+    const token = randomUUID();
+    child.send({ ...sharing, kind: "confirm", token, label: "Submit" });
+    native.stop();
+    native.accept(token);
+    expect(await pending).toEqual({ ok: false, code: "stopped" });
+    expect(child.postMessage).toHaveBeenCalledTimes(3);
+    expect(native.unregister).toHaveBeenCalledWith("Control+Alt+U");
+    expect(native.close).toHaveBeenCalledOnce();
+    expect(ended).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["suspend", "lock-screen"] as const)("releases the worker on %s and removes listeners", async (event) => {
+    await supervised();
+    powerMonitor.emit(event);
+    expect(ended).toHaveBeenCalledOnce();
+    expect(powerMonitor.listenerCount("suspend")).toBe(0);
+    expect(powerMonitor.listenerCount("lock-screen")).toBe(0);
+    expect(await session.perform({ kind: "observe" })).toEqual({ ok: false, code: "stopped" });
+  });
+
+  it("refuses an image on a text-only grant", async () => {
+    await supervised();
+    const pending = session.perform({ kind: "observe" });
+    const image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    child.send({ kind: "result", result: { ...result.result, image } });
+    expect(await pending).toEqual({ ok: false, code: "unavailable" });
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it("stops on a native crash after input", async () => {
+    await supervised();
+    const pending = session.perform({ kind: "type", observationId: randomUUID(), ref: "e1", text: "Ada" });
+    child.emit("exit", 1);
+    expect(await pending).toEqual({ ok: false, code: "uncertain" });
+    expect(ended).toHaveBeenCalledOnce();
+    expect(await session.close()).toBe(true);
+  });
+
+  it("can discover windows with Full Access, then stops idle sharing after five minutes", async () => {
+    const pending = session.perform({ ...grant, fullAccess: true, initial: { kind: "windows" } });
+    child.emit("spawn");
+    child.send({ ...sharing, kind: "ready" });
+    child.send(result);
+    expect(await pending).toEqual(result.result);
+    const observation = session.perform({ kind: "observe", pid: 82 });
+    child.send(sharing);
+    child.send(result);
+    expect(await observation).toEqual(result.result);
+    vi.advanceTimersByTime(300_001);
+    expect(ended).toHaveBeenCalledOnce();
+    expect(child.kill).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds hung operations and unconfirmed native cleanup", async () => {
+    await supervised();
+    child.kill.mockReturnValue(false);
+    const pending = session.perform({ kind: "keypress", key: "Space", observationId: randomUUID() });
+    vi.advanceTimersByTime(12_001);
+    expect(await pending).toEqual({ ok: false, code: "uncertain" });
+    const closing = session.close();
+    vi.advanceTimersByTime(3_001);
+    expect(await closing).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

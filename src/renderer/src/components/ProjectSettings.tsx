@@ -86,7 +86,9 @@ function ProjectEditor({ project, conversations, providers, backendDefaults, bac
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const unavailable = disabled || !request;
-  const cadUnsupported = window.inertia?.getPlatform() === "linux";
+  const platform = window.inertia?.getPlatform();
+  const cadUnsupported = platform === "linux";
+  const desktopSupported = platform === "win32" || platform === "darwin";
   const blocked = unavailable || saving;
   const busy = saving || undefined;
   const actionsFull = preferences.actions.length >= 20 || undefined;
@@ -171,6 +173,13 @@ function ProjectEditor({ project, conversations, providers, backendDefaults, bac
         <ProjectSelect label="Agent browser access" value={preferences.browserAccess === null ? "inherit" : String(preferences.browserAccess)} disabled={unavailable} inactive={saving}
           options={{ inherit: "Default (On)", true: "On", false: "Off" }}
           onChange={(value) => void setPreference("project-browser-access", "browserAccess", value === "inherit" ? null : value === "true")} />
+      </SettingRow>
+      <SettingRow id="project-desktop-access" title="Computer use" description={desktopSupported
+        ? "Full Access can find, view and control an app window without asking. Other modes ask you to share a window. Applies to new chats."
+        : "Window sharing requires Windows or macOS."} notice={notice("project-desktop-access")}>
+        <ProjectSelect label="Computer use" value={desktopSupported && preferences.desktopAccess === true ? "true" : "false"} disabled={unavailable || !desktopSupported} inactive={saving}
+          options={{ false: "Off", true: "On" }}
+          onChange={(value) => void setPreference("project-desktop-access", "desktopAccess", value === "true")} />
       </SettingRow>
       <SettingRow id="project-cad-access" title="Agent CAD tools" description={cadUnsupported ? "Unavailable on Linux: AutoCAD and SketchUp run only on Windows and macOS." : "Lets agents read the AutoCAD drawings and SketchUp models open on this computer and edit them when you ask. New chats pick up a change."} notice={notice("project-cad-access")}>
         <ProjectSelect label="Agent CAD tools" value={preferences.cadAccess === true && !cadUnsupported ? "true" : "false"} disabled={unavailable || cadUnsupported} inactive={saving}

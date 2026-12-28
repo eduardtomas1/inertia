@@ -182,6 +182,7 @@ export function createTurnRuntime(
     messageQueue: () => queuedMessages,
     conversationAttachments: initializedConversationAttachments,
     agentBrowser: options.agentBrowser, watcherPolicy, delegation: delegation.service,
+    desktop: options.desktop,
     scheduledTasks: () => scheduledTasks?.service,
     backendCredentials: options.backendCredentials, lifetime: runtimeLifetimeAbort.signal,
   });

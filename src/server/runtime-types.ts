@@ -53,6 +53,7 @@ export interface RuntimeOptions {
   agentHarnessRegistry?: AgentHarnessRegistry;
   secureFiles?: RuntimeSecureFileBroker;
   agentBrowser?: RuntimeAgentBrowserBroker;
+  desktop?: import("../node/desktop-protocol").DesktopBridge;
   issueEvidence?: import("./runtime/issue-evidence-broker-client.js").RuntimeIssueEvidenceSource;
   recoveryImportFault?: {
     phase: "after-staging-publish" | "during-message-import";

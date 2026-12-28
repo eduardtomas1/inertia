@@ -79,6 +79,7 @@ export interface ProjectWorkspaceCommandDependencies {
   duoLaunches?: Pick<DuoLaunchCoordinator, "reconcileProjectDeletion">;
   watchers?: { beforeProjectRemove?(projectId: string): () => void };
   agentSecrets?: { revokeForConversation(conversationId: string): void };
+  revokeDesktopAccess?(projectId: string): void;
   terminals: TerminalManager;
   secureFiles: RuntimeSecureFileBroker;
   secureFileAuthorities: SecureFileAuthorityRegistry;
@@ -346,6 +347,9 @@ export function createProjectWorkspaceCommandHandler(
         dependencies.store.updateProject(projectId, appearance
           ? { ...update, preferences: applyProjectAppearance(update.preferences ?? current.preferences, appearance) }
           : update);
+        if (current.preferences?.desktopAccess && update.preferences && update.preferences.desktopAccess !== true) {
+          dependencies.revokeDesktopAccess?.(projectId);
+        }
         return "mutation";
       }
       case "workspace.entries": {

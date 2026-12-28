@@ -1,0 +1,155 @@
+import { randomUUID } from "node:crypto";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { join } from "node:path";
+import { _electron as electron, expect, type ElectronApplication, type Page } from "@playwright/test";
+import { RuntimeStore } from "../../../src/server/database";
+import { createAppFixture } from "./app-fixture";
+import { desktopAppServer } from "./desktop-provider";
+import { openSettingsCategory } from "./settings-navigation";
+import { approvalStatus, decideApproval, setStatusExpanded } from "./status-surface";
+
+async function openForm(root: string, title: string): Promise<ElectronApplication> {
+  const script = join(root, "workshop.cjs");
+  const html = `<!doctype html><title>${title}</title><style>
+    body{font:16px "Segoe UI",sans-serif;background:#f6f7fa;color:#17223c;padding:28px 40px}
+    h2{margin-bottom:6px}label{display:block;font-weight:600;margin-top:16px;font-size:14px}
+    input,button{padding:10px 14px;font:inherit;border:1px solid #d5d9e3;border-radius:7px}
+    input{box-sizing:border-box;display:block;width:100%;margin-top:7px}button{background:#3248c4;color:white;border:0}
+    p{margin:4px 0 18px;color:#516078}#status{margin-top:24px;color:#00724e;font-weight:600}
+  </style><h2>Workshop registration</h2><p>Check your details before registering.</p>
+  <label>Display name<input id="name" aria-label="Display name"></label>
+  <label>Access password<input type="password" value="fixture-private"></label>
+  <p id="status">Enter your name</p>
+  <button onclick="const next = this.textContent === 'Preview'; document.querySelector('#status').textContent =
+    (next ? 'Ready for ' : 'Registered ') + document.querySelector('#name').value;
+    this.textContent = next ? 'Submit' : 'Done'">Preview</button>`;
+  await writeFile(script, `
+    const {app, BrowserWindow} = require("electron");
+    app.commandLine.appendSwitch("force-renderer-accessibility");
+    app.disableHardwareAcceleration();
+    app.whenReady().then(async () => {
+      app.setAccessibilitySupportEnabled(true);
+      const window = new BrowserWindow({width:530,height:480,autoHideMenuBar:true,webPreferences:{sandbox:true}});
+      await window.loadURL(${JSON.stringify("data:text/html;charset=utf-8," + encodeURIComponent(html))});
+      window.focus();
+    });
+  `);
+  return electron.launch({ args: [script, "--user-data-dir=" + join(root, "workshop-profile")] });
+}
+
+async function evidence(page: Page, name: string): Promise<void> {
+  const directory = process.env.INERTIA_CAPTURE_DIR;
+  if (!directory) return;
+  await mkdir(directory, { recursive: true });
+  await page.screenshot({ path: join(directory, name + ".png"), animations: "disabled" });
+}
+
+export async function desktopWindowScenario(mode: "supervised" | "Full Access" | "local Stop" | "focus loss"): Promise<void> {
+  const full = mode === "Full Access";
+  const app = await createAppFixture({
+    name: "desktop-window", initialState: "conversation", codexAppServerSource: desktopAppServer,
+    beforeLaunch: ({ testDirectory, workspaceDirectory }) => {
+      const store = new RuntimeStore(join(testDirectory, "data", "inertia.sqlite"), workspaceDirectory, { recoverInterruptedRuns: false });
+      try {
+        const { projects, conversations } = store.snapshot();
+        store.updateSettings({ theme: "dark" });
+        store.updateProject(projects[0]!.id, { name: "Workshop" });
+        store.updateConversation(conversations[0]!.id, { title: "Test workshop registration", accessMode: full ? "full" : "supervised" });
+      } finally { store.close(); }
+    },
+  });
+  let form: ElectronApplication | undefined;
+  try {
+    await app.resizeWindow(1352, 840);
+    const { page } = app;
+    await page.getByRole("complementary", { name: "Project navigation" }).getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsCategory(page, "Projects");
+    await page.getByRole("button", { name: "Choose project", exact: true }).click();
+    await page.getByRole("option", { name: "Workshop", exact: true }).click();
+    const computerUse = page.getByRole("combobox", { name: "Computer use", exact: true });
+    await expect(computerUse).toHaveValue("false");
+    await computerUse.selectOption("true");
+    await expect(computerUse).toHaveValue("true");
+    await computerUse.scrollIntoViewIfNeeded();
+    await evidence(page, "settings");
+    await page.getByRole("button", { name: "Workspace", exact: true }).click();
+    const send = async (prompt: string) => {
+      const composer = page.getByRole("region", { name: "Message composer" });
+      await composer.getByRole("textbox", { name: "Message", exact: true }).fill(prompt);
+      await composer.getByRole("button", { name: "Send message" }).click();
+    };
+    const ask = async (prompt: string) => {
+      await send(prompt);
+      const approval = approvalStatus(page);
+      await expect(approval).toBeVisible();
+      await setStatusExpanded(approval, true);
+      await expect(approval).toContainText("Allow control of one app window?");
+      return approval;
+    };
+    const title = "Workshop " + randomUUID().slice(0, 8);
+    const prompt = "Use the workshop test window to preview and submit a registration for Ada.";
+    let panel: Page;
+    if (full) {
+      form = await openForm(app.testDirectory, title);
+      await expect(await form.firstWindow()).toHaveTitle(title);
+      const pid = await form.evaluate(() => process.pid);
+      await writeFile(join(app.workspaceDirectory, ".git", "selected-window.json"), JSON.stringify({ pid, title }));
+      const opened = app.electronApp.waitForEvent("window");
+      await send(prompt);
+      panel = await opened;
+      await expect(panel.getByText(title, { exact: true })).toBeVisible();
+      await expect(panel.locator("header")).toContainText("Full Access");
+      await expect(approvalStatus(page)).toHaveCount(0);
+      await evidence(panel, "full-access");
+    } else {
+      if (mode === "supervised") {
+        await decideApproval(await ask("Test registration in the workshop app."), "deny");
+        await expect(page.getByText("I left the window unshared.", { exact: true })).toBeVisible();
+      }
+      const approval = await ask(prompt);
+      if (mode === "supervised") await evidence(page, "approval");
+      const opened = app.electronApp.waitForEvent("window");
+      await decideApproval(approval, "approve");
+      panel = await opened;
+      form = await openForm(app.testDirectory, title);
+      const workshop = await form.firstWindow();
+      await expect(workshop).toHaveTitle(title);
+      await form.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.focus());
+      const choice = panel.locator("body").filter({ has: panel.getByText(title, { exact: true }) });
+      const selection = await choice.getByRole("link", { name: /Share window/u }).elementHandle();
+      if (mode === "supervised") await evidence(panel, "select-window");
+      await selection.click();
+      await expect(panel.locator("h1")).toHaveText("Allow this action?");
+      await expect(panel.locator("p")).toHaveText("Submit");
+      await expect(workshop.locator("#status")).toHaveText("Ready for Ada");
+      if (mode === "local Stop" || mode === "focus loss") {
+        if (mode === "local Stop") await panel.getByRole("link", { name: /Stop sharing/u }).click();
+        else await form.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.minimize());
+        const code = mode === "local Stop" ? "desktop_stopped" : "desktop_changed";
+        await expect(page.getByText("Stopped with " + code, { exact: true })).toBeVisible();
+        await expect.poll(() => panel.isClosed()).toBe(true);
+        await expect(workshop.locator("#status")).toHaveText("Ready for Ada");
+        return;
+      }
+      await evidence(panel, "confirm");
+      await panel.getByRole("link", { name: /Allow once/u }).click();
+    }
+    const workshop = await form.firstWindow();
+    await expect(workshop.locator("#status")).toHaveText("Registered Ada");
+    await expect(page.getByText("Verified registration and released the window.", { exact: true })).toBeVisible();
+    await expect.poll(() => panel.isClosed()).toBe(true);
+    await evidence(workshop, "verified");
+    const observed = join(app.workspaceDirectory, ".git", "observed.png");
+    const image = await loadImage(observed);
+    const context = createCanvas(image.width, image.height).getContext("2d");
+    context.drawImage(image, 0, 0);
+    const masks = Array.from({ length: image.height }, (_, y) => context.getImageData(Math.floor(image.width / 2), y, 1, 1).data)
+      .map((pixel) => pixel.slice(0, 3).every((value) => value === 36) ? "x" : " ").join("");
+    expect(masks.match(/x{15,}/gu)).toHaveLength(2);
+    if (process.env.INERTIA_CAPTURE_DIR) await copyFile(observed, join(process.env.INERTIA_CAPTURE_DIR, "observed.png"));
+  } finally {
+    await form?.close();
+    await app.close();
+  }
+}

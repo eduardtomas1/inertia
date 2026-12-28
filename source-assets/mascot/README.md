@@ -2,7 +2,7 @@
 
 ## 3D characters
 
-[Desktop capture](../../docs/screenshots/mascot/companions.gif) · [Dark settings](../../docs/screenshots/mascot/characters-dark.png) · [Light settings](../../docs/screenshots/mascot/characters-light.png)
+[Original trio in action](../../docs/screenshots/mascot/companions.gif) · [Six new characters in action](../../docs/screenshots/mascot/friends.gif) · [Dark settings](../../docs/screenshots/mascot/characters-dark.png) · [Light settings](../../docs/screenshots/mascot/characters-light.png)
 
 | Blender file | Character collections |
 | --- | --- |

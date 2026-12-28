@@ -1,6 +1,6 @@
 // @inertia-test-suite portable
 import { createServer, type ServerResponse } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenCode2Client } from "../../src/server/provider/opencode2-client";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -63,6 +63,38 @@ describe("OpenCode 2 bounded HTTP protocol", () => {
     await expect.poll(() => events.length).toBe(1);
     expect(events).toEqual([{ type: "session.text.delta", data: { text: "a\u2028b🙂" } }]);
     await stream.close(); expect(requests).toBe(1);
+  });
+
+  it("rejects a timed-out body even when its partial JSON parses and fetch no longer handles abort", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(new TextEncoder().encode('{"id":"partial"}')); },
+      cancel,
+    });
+    const client = new OpenCode2Client("http://127.0.0.1:1234", password, {
+      timeoutMs: 20,
+      fetch: async () => new Response(body, { headers: { "content-type": "application/json" } }),
+    });
+    await expect(client.request("GET", "/api/info")).rejects.toThrow("OpenCode 2 request failed.");
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(body.locked).toBe(false);
+  });
+
+  it.each(["silence", "abort", "close"])("releases a stalled reader on %s after fetch hands off the stream", async (reason) => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ cancel });
+    const controller = new AbortController();
+    const client = new OpenCode2Client("http://127.0.0.1:1234", password, {
+      signal: controller.signal,
+      eventSilenceMs: reason === "silence" ? 20 : undefined,
+      fetch: async () => new Response(body, { headers: { "content-type": "text/event-stream" } }),
+    });
+    const stream = await client.events(() => {});
+    if (reason === "abort") controller.abort();
+    if (reason === "close") await expect(stream.close()).resolves.toBeUndefined();
+    else await expect(stream.done).rejects.toThrow("OpenCode 2 event stream failed.");
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(body.locked).toBe(false);
   });
 
   it("fails a disconnected, malformed, oversized or silent stream without reconnecting", async () => {

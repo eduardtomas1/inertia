@@ -1,4 +1,31 @@
-# Editable mascot pickup
+# Desktop mascots
+
+## 3D characters
+
+[Original trio in action](../../docs/screenshots/mascot/companions.gif) · [Six new characters in action](../../docs/screenshots/mascot/friends.gif) · [Dark settings](../../docs/screenshots/mascot/characters-dark.png) · [Light settings](../../docs/screenshots/mascot/characters-light.png)
+
+| Blender file | Character collections |
+| --- | --- |
+| [inertia-companions.blend](inertia-companions.blend) | [Orbit, Sprout and Ember](../../docs/screenshots/mascot/companions.png) |
+| [inertia-friends.blend](inertia-friends.blend) | [Pip, Button and Inky](../../docs/screenshots/mascot/pocket.png) · [Wisp, Byte and Comet](../../docs/screenshots/mascot/night.png) |
+
+Each file has a Cycles studio and one editable collection per character. Enable one character collection at a time for both viewport and render. Timeline markers identify each pose or loop at 24 fps. The chest and laptop badges reuse the front cursor shell from Inertia study 06 below.
+
+Render both files into the same fresh directory with Blender 5.2. Add `--optix` after the output directory to use a compatible NVIDIA GPU. Then encode with Python 3 and Pillow with WebP animation support.
+
+```sh
+blender --background --disable-autoexec source-assets/mascot/inertia-companions.blend \
+  --python-exit-code 1 --python scripts/mascot/render-companions.py -- /tmp/inertia-companions
+blender --background --disable-autoexec source-assets/mascot/inertia-friends.blend \
+  --python-exit-code 1 --python scripts/mascot/render-companions.py -- /tmp/inertia-companions
+python3 scripts/mascot/encode-companions.py /tmp/inertia-companions
+```
+
+The encoder checks the transparent margins and writes 192 × 192 WebP images to `src/renderer/public/mascot`. The overlay displays them at 96 CSS pixels. Idle and issue are stills. Thinking, working, question, approval and completion play at 12 fps. Pickup uses a 13-pose reversible lift and a 24 fps loop. Each animated pose also has a still for pause and reduced motion. The application loads only local images and does no 3D rendering.
+
+The pickup loop starts decoding on pointer down. Its first authored pose matches the end of the lift. The encoder places that pose near 450 ms into playback to coincide with the middle of the overlay’s 400–500 ms crossfade. The pickup poster keeps the original pose.
+
+## Classic pickup
 
 `inertia-mascot-pickup.blend` is an editable copy of the original **Inertia study
 06** model. It retains all 25 original meshes, the 18-bone rest skeleton, the
@@ -25,7 +52,7 @@ created by `source/build-mascot-v6.py` in that asset study. Original SHA-256:
 This separate authoring copy is excluded from the application package by the
 existing `out/**/*` allowlist.
 
-## Regeneration and inspection
+### Regeneration and inspection
 
 Use Blender 5.2, Python 3 + Pillow, and libwebp's `img2webp` on PATH:
 

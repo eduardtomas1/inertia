@@ -1,6 +1,6 @@
-import { lstatSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { Rectangle } from "electron";
 import { parseMascotPreferences, type MascotPreferences } from "../shared/mascot.js";
+import { readSecureAtomicState, writeSecureAtomicState } from "./secure-atomic-state.js";
 import type { WindowBoundsDisplay } from "./window-bounds.js";
 
 export const MASCOT_SIZE = { width: 240, height: 334 };
@@ -9,6 +9,7 @@ export const MASCOT_ARTWORK = { x: 89, y: 232, width: 60, height: 88 };
 export const MASCOT_BUBBLE_BOTTOM = 210;
 const LEGACY_HEIGHT = 240;
 const POSITION_LIMIT = 8;
+const MAX_STATE_BYTES = 1_024;
 
 type MascotDisplay = WindowBoundsDisplay & { id?: number };
 
@@ -45,9 +46,9 @@ function parsePositions(value: unknown): MascotPosition[] | null {
 export function readMascotWindowState(path: string): MascotWindowState {
   const fallback = { preferences: { enabled: false, motion: true }, positions: [] };
   try {
-    const stat = lstatSync(path);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1_024) return fallback;
-    const value = JSON.parse(readFileSync(path, "utf8")) as Partial<MascotWindowState> & { position?: { x?: unknown; y?: unknown } | null };
+    const content = readSecureAtomicState(path, MAX_STATE_BYTES);
+    if (!content) return fallback;
+    const value = JSON.parse(content) as Partial<MascotWindowState> & { position?: { x?: unknown; y?: unknown } | null };
     const legacy = value.position && Number.isSafeInteger(value.position.x) && Number.isSafeInteger(value.position.y)
       ? [{ display: null, x: value.position.x as number, y: (value.position.y as number) - (MASCOT_SIZE.height - LEGACY_HEIGHT) }] : [];
     return {
@@ -58,10 +59,7 @@ export function readMascotWindowState(path: string): MascotWindowState {
 }
 
 export function writeMascotWindowState(path: string, state: MascotWindowState): void {
-  // Atomic replacement avoids following a destination symlink or saving half a drag.
-  const temporary = `${path}.${process.pid}.tmp`;
-  writeFileSync(temporary, JSON.stringify(state), { mode: 0o600, flag: "wx" });
-  renameSync(temporary, path);
+  writeSecureAtomicState(path, JSON.stringify(state), MAX_STATE_BYTES);
 }
 
 /** Clamp the entire small overlay in DIP coordinates, including negative displays. */

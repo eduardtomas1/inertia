@@ -90,7 +90,12 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
     ],
     "Desktop mascot": [
       ["desktop-mascot", "Show mascot", ["desktop mascot", "mascot", "companion", "sprites", "custom sprites", "general"]],
+      ["mascot-character", "Character", [
+        "mascot", "companion", "appearance", "pose", "classic", "orbit", "sprout", "ember",
+        "pip", "button", "inky", "wisp", "byte", "comet", "custom",
+      ]],
       ["mascot-motion", "Animate mascot", ["mascot", "animation", "motion", "pause"]],
+      ["mascot-status-only", "Status only", ["mascot", "privacy", "hide messages", "compact", "screen sharing"]],
     ],
   }),
   section("keyboard", "Keyboard", {

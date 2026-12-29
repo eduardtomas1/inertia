@@ -20,6 +20,8 @@ export function NotificationsSettings({
   const MascotSettings = useLoadedSurface(loadMascotSettings, true, failedNotice("Mascot"));
   const showMascotAction = useSettingAction();
   const mascotMotionAction = useSettingAction();
+  const mascotCharacterAction = useSettingAction();
+  const mascotStatusAction = useSettingAction();
   return (
     <>
       <SettingsGroup title="Alerts" headingId="notifications-heading">
@@ -33,7 +35,12 @@ export function NotificationsSettings({
         <CompletionSoundSettings settings={settings.completionSound} disabled={disabled} onUpdate={onUpdate} />
       </SettingsGroup>
       <SettingsGroup title="Desktop mascot" headingId="desktop-mascot-heading">
-        {MascotSettings && <MascotSettings showAction={showMascotAction} motionAction={mascotMotionAction} />}
+        {MascotSettings && <MascotSettings
+          showAction={showMascotAction}
+          motionAction={mascotMotionAction}
+          characterAction={mascotCharacterAction}
+          statusAction={mascotStatusAction}
+        />}
       </SettingsGroup>
     </>
   );

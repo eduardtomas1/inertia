@@ -248,7 +248,15 @@ Press ⌘K (Ctrl+K elsewhere) to find commands, projects, chats and saved messag
 
 ## Optional desktop mascot
 
-Turn on the mascot in **Settings → Notifications** for a movable companion that previews progress, questions, approvals and results in a small bubble. Click the bubble to open the chat; right-click to pause or hide it. **Animate mascot** in the same place pauses or resumes its animation. The bubble shows the chat that needs you most and lists up to five other active or unread chats; click one to open it. Hiding lasts until you choose **Unhide** in Settings, **Show mascot** in the Window menu or the macOS Dock menu, or restart Inertia.
+In **Settings → Notifications → Desktop mascot**, choose a character and turn on **Show mascot**. **Classic** is the default. The nine 3D characters are **Orbit**, **Sprout**, **Ember**, **Pip**, **Button**, **Inky**, **Wisp**, **Byte** and **Comet**. Select **Custom** to return to an imported character.
+
+Use **Preview** to compare poses without changing the live status. The 3D characters show a question mark for input, a shield for approval, a warning triangle when work fails or stops unexpectedly, and a check mark when it finishes.
+
+The bubble shows the chat that needs you most and up to five other active or unread chats. Click the bubble or a row to open that chat. Choose **Auto** to pin a chat, then **Pinned → Most urgent chat** to return to automatic selection.
+
+For screen sharing, turn on **Status only** in Settings or the mascot’s right-click menu. The mascot follows the most urgent chat and shows a single line without names, messages or other chat previews. Clicking it still opens the full chat in Inertia. Turn the option off to return to your previous pin if that chat is still available.
+
+Drag the character to move it. Right-click to pause the animation or hide the mascot. To bring it back, choose **Unhide** in Settings, **Show mascot** in the Window menu or macOS Dock menu, or restart Inertia.
 
 ## Notifications
 

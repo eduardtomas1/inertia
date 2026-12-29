@@ -123,6 +123,17 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
     if (phase === "starting") editor.current?.focus({ preventScroll: true });
   }, [editor, phase]);
 
+  useEffect(() => {
+    if (phase === "idle") return;
+    const discard = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 || !active.current) return;
+      event.preventDefault();
+      end(active.current, true);
+    };
+    window.addEventListener("keydown", discard);
+    return () => window.removeEventListener("keydown", discard);
+  }, [end, phase]);
+
   const insert = (session: Session, text: string): void => {
     const input = editor.current;
     if (active.current !== session || !input) return;

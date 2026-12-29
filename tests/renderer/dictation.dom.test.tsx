@@ -181,6 +181,23 @@ describe("composer dictation", () => {
     expect(input().value).toBe("From history with new instructions.");
   });
 
+  it("discards recording from the transcript only when Escape is unhandled", async () => {
+    const { dictation, finish } = await fixture();
+    fireEvent.change(input(), { target: { value: "Keep my draft" } });
+    await begin();
+    input().blur();
+    const consumed = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    consumed.preventDefault();
+    fireEvent(document.body, consumed);
+    fireEvent.keyDown(document.body, { key: "Escape", isComposing: true });
+    expect(button("Stop and transcribe")).toBeEnabled();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(button("Start dictation")).toBeEnabled();
+    expect(dictation).toHaveBeenCalledWith({ type: "cancel", id: expect.any(String) });
+    expect(finish).not.toHaveBeenCalled();
+    expect(input().value).toBe("Keep my draft");
+  });
+
   it.each(["Finish", "Stop and transcribe"])("returns focus from %s before transcription so Escape can discard", async (label) => {
     const { speak } = await fixture();
     await begin();

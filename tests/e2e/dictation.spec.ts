@@ -153,7 +153,8 @@ if (wav && !unsupported) {
       await app.page.keyboard.press("Escape");
       expect(await requestWithoutGrant()).toBe("NotAllowedError");
       await begin();
-      await input().press("Escape");
+      await input().blur();
+      await app.page.keyboard.press("Escape");
       await expect(mic()).toBeVisible();
       await expect(input()).toHaveValue("");
       expect(await requestWithoutGrant()).toBe("NotAllowedError");

@@ -1,11 +1,11 @@
-import { LoaderCircle, Mic, Settings2, Square, X } from "lucide-react";
+import { Mic, Settings2, Square, X } from "lucide-react";
 import {
   Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState,
   type KeyboardEvent, type Ref, type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { DICTATION_MODELS, type DictationReply } from "@shared/dictation";
-import { IconButton } from "../ui";
+import { IconButton, LoadingMark } from "../ui";
 import { lazySurface } from "../lazySurface";
 import { failedControl } from "../surfaceFailure";
 import { insertTranscript, type DictationSelection } from "./insertTranscript";
@@ -279,7 +279,7 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
         event.preventDefault();
         if (!active.current && !downloading) setDialog({});
       }}>
-      {recording ? <Square size={13} fill="currentColor" /> : phase === "idle" && !downloading ? <Mic size={16} /> : <LoaderCircle className="dictation-spinner" size={16} />}
+      {recording ? <Square size={14} fill="currentColor" /> : phase === "idle" && !downloading ? <Mic size={16} /> : <LoadingMark aria-hidden="true" />}
     </IconButton>
     {dialog && <Suspense fallback={null}><DictationDialog initialError={dialog.initialError} onClose={() => setDialog(null)}
       onStart={disabled ? undefined : () => void start()} /></Suspense>}
@@ -290,7 +290,7 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
         <progress aria-label="Model download" max={recommended.bytes} value={progress} />
       </> : ready ? <span role="status">Voice input is ready. Click the microphone to start.</span>
         : error ? <><div role="alert">{error}{overflow && <textarea readOnly value={overflow} aria-label="Transcript" onFocus={(event) => event.currentTarget.select()} />}</div>
-        <IconButton label="Dictation settings" onClick={() => setDialog({})}><Settings2 size={15} /></IconButton></>
+        <IconButton label="Dictation settings" onClick={() => setDialog({})}><Settings2 size={16} /></IconButton></>
         : recording ? <>
           <span className="dictation-live" role="status">Recording</span>
           <span className="dictation-time">{time}</span>
@@ -300,7 +300,7 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
             onClick={toggle}>Finish</button>
         </> : <span role="status">{phase === "starting" ? "Preparing microphone…" : "Transcribing on this device…"}</span>}
       <IconButton label={downloading ? "Cancel download" : error || ready ? "Dismiss dictation message" : "Discard dictation"}
-        shortcut="Esc" onClick={cancel}><X size={15} /></IconButton>
+        shortcut="Esc" onClick={cancel}><X size={16} /></IconButton>
     </div>, host.current)}
   </>;
 }

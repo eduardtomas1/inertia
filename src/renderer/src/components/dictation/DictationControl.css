@@ -97,11 +97,17 @@
 .dictation-finish:hover {
   background: var(--fill-strong);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .dictation-spinner {
-    animation: dictation-spin 900ms linear infinite;
+@container (max-width: 320px) {
+  .dictation-strip:has(progress, .dictation-live) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px 8px;
   }
-}
-@keyframes dictation-spin {
-  to { transform: rotate(360deg); }
+  .dictation-live {
+    grid-column: span 2;
+  }
+  .dictation-strip progress {
+    grid-area: 2 / 1 / 3 / -1;
+    width: 100%;
+  }
 }

@@ -9,6 +9,18 @@ import { focusAppWindow } from "./support/window-focus";
 const unsupported = process.platform === "win32" && process.arch === "arm64";
 const shortcut = process.platform === "darwin" ? "Meta+Shift+d" : "Control+Shift+d";
 
+async function expectNarrowControls(page: Page): Promise<void> {
+  const overflow = await page.locator(".dictation-strip").evaluate((strip) => {
+    const composer = strip.closest<HTMLElement>(".composer")!;
+    const previous = composer.style.maxWidth;
+    composer.style.maxWidth = "220px";
+    const extra = strip.scrollWidth - strip.clientWidth;
+    composer.style.maxWidth = previous;
+    return extra;
+  });
+  expect(overflow).toBe(0);
+}
+
 test("dictation setup preserves the draft and rejects an invalid or interrupted model download", async () => {
   const app = await createAppFixture({ name: "dictation-setup", initialState: "conversation" });
   try {
@@ -45,6 +57,7 @@ test("dictation setup preserves the draft and rejects an invalid or interrupted 
     const progress = page.getByRole("progressbar", { name: "Model download" });
     await expect(progress).toBeVisible();
     await expect(progress).toHaveAttribute("value", "1");
+    await expectNarrowControls(page);
     await expect(dialog).toBeHidden();
     await page.getByRole("button", { name: "Cancel download", exact: true }).click();
     await mic.click();
@@ -168,6 +181,7 @@ if (wav && !unsupported) {
       await begin(true);
       await expect(app.page.locator(".dictation-time")).toHaveText(/^0:0[4-9]$/u);
       await capture("recording");
+      await expectNarrowControls(app.page);
       await expect(app.page.locator(".dictation-time")).toHaveText(/^0:0[6-9]$/u);
       const started = Date.now();
       await start().click();

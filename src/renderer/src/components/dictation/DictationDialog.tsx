@@ -126,8 +126,8 @@ export function DictationDialog({ initialError, onClose, onStart }: {
         {confirm && <button type="button" ref={actionRef} className="secondary-button" onClick={() => setConfirm(false)}>Keep</button>}
         {state && !downloading && <button type="button" ref={confirm || busy ? undefined : actionRef}
           className={confirm ? "danger-button" : "primary-button"} disabled={busy} onClick={submit}>
-          {confirm ? "Remove model" : !installed ? <><Download size={15} /> Download {size(model.bytes)}</>
-            : !current ? "Use model" : onStart ? <><Mic size={15} /> Start dictation</> : "Done"}
+          {confirm ? "Remove model" : !installed ? <><Download size={16} /> Download {size(model.bytes)}</>
+            : !current ? "Use model" : onStart ? <><Mic size={16} /> Start dictation</> : "Done"}
         </button>}
       </>}
   >
@@ -156,7 +156,7 @@ export function DictationDialog({ initialError, onClose, onStart }: {
         </label>
         : <span>{current ? "Language detected automatically" : size(model.bytes) + " on disk"}</span>}
       <IconButton label={`Remove ${model.name} (${size(model.bytes)})`} disabled={busy}
-        onClick={() => setConfirm(true)}><Trash2 size={15} /></IconButton>
+        onClick={() => setConfirm(true)}><Trash2 size={16} /></IconButton>
     </div>}
     {confirm && <p role="alert">Remove {model.name} and free {size(model.bytes)}? You can download it again later.</p>}
     {selected === "parakeet" && !confirm && <p className="dictation-credit">NVIDIA Parakeet TDT 0.6B v3 · CC BY 4.0 · GGUF by Handy</p>}

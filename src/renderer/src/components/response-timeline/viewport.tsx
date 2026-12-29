@@ -356,10 +356,11 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     : null;
   const exactLayoutRef = useRef(exactLayout);
   exactLayoutRef.current = exactLayout;
+  const [virtualWindowElement, setVirtualWindowElement] = useState<HTMLDivElement | null>(null);
   const [virtualizer, measureVirtualRow, remeasureRows] = useViewportSyncedVirtualizer({
     count: timeline.length,
     enabled: virtualized,
-    getScrollElement: () => props.scrollElementRef?.current ?? null,
+    getScrollElement: () => props.scrollElementRef?.current ?? virtualWindowElement?.closest<HTMLDivElement>(".message-scroll") ?? null,
     getItemKey,
     estimateSize,
     overscan: 4,
@@ -1080,6 +1081,7 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
       {virtualized
         ? (
           <div
+            ref={setVirtualWindowElement}
             className="response-virtual-window"
             role="feed"
             aria-label={`${timeline.length} conversation turns`}

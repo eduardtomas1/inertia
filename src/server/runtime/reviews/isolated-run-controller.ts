@@ -20,6 +20,7 @@ import {
   routeSupportsNativeFastModeIdentity,
 } from "../../../shared/model-routing";
 import type { RuntimeStore } from "../../database";
+import { MAX_TEAM_REVIEWERS } from "../../../shared/review-teams";
 import type {
   OwnedProviderStopResult,
   ProviderRunCallbacks,
@@ -33,6 +34,8 @@ import {
   isUnreceiptedProviderRunRefusal,
   isolatedProviderConversationId,
   providerRunIdentity,
+  REVIEW_ROUTE_MISMATCH,
+  type ProviderRunIdentity,
   type ProviderTextEvent,
 } from "../../provider/contracts";
 import { assembleTurnRequest } from "../turns/request-context";
@@ -45,7 +48,7 @@ const MAX_ISOLATED_RUN_TIMEOUT_MS = 10 * 60_000;
 const MAX_ISOLATED_RUN_OUTPUT_LIMIT = 4 * 1024 * 1024;
 const MAX_ISOLATED_EXECUTION_PROMPT = 4 * 1024 * 1024;
 
-type IsolatedRunKind = "selection-ask" | "diff-summary";
+type IsolatedRunKind = "selection-ask" | "diff-summary" | "team-review";
 type IsolatedRunToolPolicy = "none" | "read-only";
 type IsolatedRunInteractionPolicy = "fail-closed";
 type IsolatedRunStopReason =
@@ -94,6 +97,11 @@ interface IsolatedRunRequest<Owner, Value> {
   interactionPolicy: IsolatedRunInteractionPolicy;
   timeoutMs?: number;
   outputLimitChars?: number;
+  team?: {
+    id: string;
+    maxBudgetUsd?: number;
+    beforeStart(input: ProviderRunInput, signal: AbortSignal): Promise<void>;
+  };
   onStarted?(context: IsolatedRunResultContext): void;
   onResult(output: IsolatedProviderOutput, context: IsolatedRunResultContext): Value | Promise<Value>;
 }
@@ -170,6 +178,7 @@ interface StopOutcome {
 
 interface ActiveIsolatedRun<Owner> {
   kind: IsolatedRunKind;
+  teamId?: string;
   taskId: string;
   runId: string;
   turnId: string;
@@ -178,7 +187,7 @@ interface ActiveIsolatedRun<Owner> {
   owner: Owner;
   workspaceRunId: string;
   providerStarted: boolean;
-  providerPromise: Promise<ProviderRunResult> | null;
+  providerIdentity?: ProviderRunIdentity;
   providerStopPromise: Promise<OwnedProviderStopResult> | null;
   stop: Deferred<StopOutcome>;
   stopOutcome: StopOutcome | null;
@@ -187,6 +196,7 @@ interface ActiveIsolatedRun<Owner> {
   temporaryDirectory: string | null;
   workspaceSettled: boolean;
   cleanupPromise: Promise<void> | null;
+  retainedOutcome?: StopOutcome;
   finished: Deferred<void>;
 }
 
@@ -257,7 +267,6 @@ export class IsolatedRunError extends Error {
  * the duration of this controller-owned operation.
  */
 export class IsolatedRunController<Owner extends object> {
-  private readonly activeByConversation = new Map<string, ActiveIsolatedRun<Owner>>();
   private readonly activeByWorkspaceRun = new Map<string, ActiveIsolatedRun<Owner>>();
   private readonly id: () => string;
   private readonly defaultTimeoutMs: number;
@@ -270,7 +279,7 @@ export class IsolatedRunController<Owner extends object> {
   // Quiescence waits for command results before dispose(), so request their owned stops at abort.
   private readonly stopForRuntimeShutdown = (): void => {
     this.closing = true;
-    for (const active of this.activeByConversation.values()) {
+    for (const active of this.activeByWorkspaceRun.values()) {
       this.requestStop(active, "runtime-shutdown");
     }
   };
@@ -313,15 +322,40 @@ export class IsolatedRunController<Owner extends object> {
   }
 
   has(conversationId: string): boolean {
-    return this.activeByConversation.has(conversationId);
+    return [...this.activeByWorkspaceRun.values()].some((run) => run.conversationId === conversationId);
   }
 
   activeCount(): number {
-    return this.activeByConversation.size;
+    return this.activeByWorkspaceRun.size;
+  }
+
+  activeReviewers(): number {
+    return [...this.activeByWorkspaceRun.values()].filter((run) => run.kind === "team-review").length;
+  }
+
+  hasRetainedReviewer(conversationId?: string): boolean {
+    for (const run of this.activeByWorkspaceRun.values()) {
+      if (run.kind === "team-review" && run.retainedOutcome && (conversationId === undefined || run.conversationId === conversationId)) return true;
+    }
+    return false;
   }
 
   ownsWorkspaceRun(workspaceRunId: string): boolean {
     return this.activeByWorkspaceRun.has(workspaceRunId);
+  }
+
+  providerCleanupConfirmedLate(identity: ProviderRunIdentity): void {
+    for (const active of this.activeByWorkspaceRun.values()) {
+      if (!active.providerIdentity || !hasExactProviderRunIdentity(identity, active.providerIdentity)) continue;
+      active.providerStarted = false;
+      if (active.retainedOutcome && !this.closing) {
+        const { reason, message } = active.retainedOutcome;
+        void active.finished.promise.then(() => {
+          if (!this.closing && !active.workspaceSettled) return this.settleAndCleanup(active, reason, message);
+        }).catch(() => undefined);
+      }
+      return;
+    }
   }
 
   async run<Value>(request: IsolatedRunRequest<Owner, Value>): Promise<IsolatedRunCompletion<Value>> {
@@ -332,7 +366,12 @@ export class IsolatedRunController<Owner extends object> {
         "End the resumed provider terminal before starting another agent task for this chat.",
       );
     }
-    if (this.activeByConversation.has(request.conversationId)) {
+    if ((request.kind === "team-review") !== Boolean(request.team)
+      || (request.team && (!request.team.id || request.toolPolicy !== "none" || this.activeReviewers() >= MAX_TEAM_REVIEWERS))) {
+      throw new IsolatedRunError("setup-failed", "The review team exceeds the read-only reviewer limit.");
+    }
+    if ([...this.activeByWorkspaceRun.values()].some((run) => run.conversationId === request.conversationId
+      && (!request.team || request.team.id !== run.teamId || request.owner !== run.owner))) {
       throw new IsolatedRunError("setup-failed", "An isolated agent task is already running for this thread.");
     }
     if (
@@ -354,6 +393,7 @@ export class IsolatedRunController<Owner extends object> {
     const providerConversationId = isolatedProviderConversationId(request.conversationId, taskId);
     const active: ActiveIsolatedRun<Owner> = {
       kind: request.kind,
+      teamId: request.team?.id,
       taskId,
       runId,
       turnId,
@@ -362,7 +402,6 @@ export class IsolatedRunController<Owner extends object> {
       owner: request.owner,
       workspaceRunId: taskId,
       providerStarted: false,
-      providerPromise: null,
       providerStopPromise: null,
       stop: deferred<StopOutcome>(),
       stopOutcome: null,
@@ -373,7 +412,6 @@ export class IsolatedRunController<Owner extends object> {
       cleanupPromise: null,
       finished: deferred<void>(),
     };
-    this.activeByConversation.set(active.conversationId, active);
     this.activeByWorkspaceRun.set(active.workspaceRunId, active);
     const timeoutMs = boundedInteger(
       request.timeoutMs,
@@ -451,11 +489,17 @@ export class IsolatedRunController<Owner extends object> {
         reasoningEffort: modelSelection.reasoningEffort || undefined,
         interactionMode: "plan",
         access: "supervised",
+        ...(request.team ? { readOnlyProfile: "watcher" as const, toolPolicy: "none" as const } : {}),
+        ...(request.team?.maxBudgetUsd !== undefined ? { maxBudgetUsd: request.team.maxBudgetUsd } : {}),
         ...(request.selection.supportedFastMode
           ? { supportedFastMode: request.selection.supportedFastMode }
           : {}),
       };
       const harnessId = this.providers.harnessIdFor(providerInput);
+      if (request.team) {
+        await this.awaitStage(active, request.team.beforeStart(providerInput, active.abort.signal));
+        this.assertActive(active);
+      }
       const outputLimit = boundedInteger(
         request.outputLimitChars,
         this.defaultOutputLimitChars,
@@ -495,11 +539,12 @@ export class IsolatedRunController<Owner extends object> {
         onActivity: (event) => {
           if (
             request.toolPolicy === "none"
-            && (event.kind === "tool" || event.kind === "command")
+            && (event.kind === "tool" || event.kind === "command" || (request.team && event.fileMutation))
           ) {
             this.requestStop(active, "unsupported-interaction");
           }
         },
+        ...(request.team ? { onSubagent: () => { this.requestStop(active, "unsupported-interaction"); } } : {}),
         onApproval: () => {
           this.requestStop(active, "unsupported-interaction");
         },
@@ -509,12 +554,12 @@ export class IsolatedRunController<Owner extends object> {
       };
 
       let providerPromise: Promise<ProviderRunResult>;
+      active.providerIdentity = providerRunIdentity(providerInput);
       try {
         providerPromise = this.providers.run(providerInput, callbacks);
-        active.providerPromise = providerPromise;
         active.providerStarted = true;
       } catch (error) {
-        const refusedIdentity = providerRunIdentity(providerInput);
+        const refusedIdentity = active.providerIdentity;
         if (isProviderRunRefusal(error, refusedIdentity)) {
           active.providerStarted = !isUnreceiptedProviderRunRefusal(error, refusedIdentity);
           throw new IsolatedRunError("provider-failed");
@@ -555,7 +600,7 @@ export class IsolatedRunController<Owner extends object> {
       if (
         !hasExactProviderRunIdentity(
           first.result,
-          providerRunIdentity(providerInput),
+          active.providerIdentity,
         )
         || !hasConsistentProviderTerminalOutcome(first.result)
       ) {
@@ -573,11 +618,16 @@ export class IsolatedRunController<Owner extends object> {
         active.providerStarted = false;
       }
       if (first.result.status === "cancelled") throw new IsolatedRunError("provider-cancelled");
-      if (first.result.status !== "completed") throw new IsolatedRunError("provider-failed");
+      if (first.result.status !== "completed") {
+        const mismatch = request.team && first.result.error === REVIEW_ROUTE_MISMATCH;
+        throw new IsolatedRunError("provider-failed", mismatch ? REVIEW_ROUTE_MISMATCH : undefined);
+      }
       if (first.result.cleanupConfirmed !== true) {
         throw new IsolatedRunError(
           "provider-failed",
-          "Provider process cleanup could not be confirmed.",
+          request.team
+            ? "Inertia could not confirm that the reviewer stopped. Its findings were discarded."
+            : "Provider process cleanup could not be confirmed.",
         );
       }
       if (first.result.textTruncated || outputExceeded) throw new IsolatedRunError("output-limit");
@@ -657,8 +707,12 @@ export class IsolatedRunController<Owner extends object> {
         this.requestStop(active, isolated.reason);
       }
     } finally {
-      this.secretOutput?.()?.discard(active.turnId);
-      await this.settleAndCleanup(active, finalReason, finalDetail);
+      try {
+        this.secretOutput?.()?.discard(active.turnId);
+        await this.settleAndCleanup(active, finalReason, finalDetail);
+      } finally {
+        active.finished.resolve();
+      }
     }
 
     if (completion) return completion;
@@ -669,10 +723,13 @@ export class IsolatedRunController<Owner extends object> {
   }
 
   stopConversation(conversationId: string, kind?: IsolatedRunKind): boolean {
-    const active = this.activeByConversation.get(conversationId);
-    return active && (!kind || active.kind === kind)
-      ? this.requestStop(active, "cancelled")
-      : false;
+    let stopped = false;
+    for (const active of this.activeByWorkspaceRun.values()) {
+      if (active.conversationId === conversationId && (!kind || active.kind === kind)) {
+        if (this.requestStop(active, "cancelled")) stopped = true;
+      }
+    }
+    return stopped;
   }
 
   stopWorkspaceRun(workspaceRunId: string): boolean {
@@ -682,7 +739,7 @@ export class IsolatedRunController<Owner extends object> {
 
   stopOwned(owner: Owner): number {
     let stopped = 0;
-    for (const active of this.activeByConversation.values()) {
+    for (const active of this.activeByWorkspaceRun.values()) {
       if (active.owner !== owner) continue;
       if (this.requestStop(active, "disconnected")) stopped += 1;
     }
@@ -691,21 +748,16 @@ export class IsolatedRunController<Owner extends object> {
 
   async dispose(cause: "runtime-shutdown" | "runtime-crash" = "runtime-shutdown"): Promise<void> {
     this.lifetimeSignal?.removeEventListener("abort", this.stopForRuntimeShutdown);
-    if (this.closing) {
-      if (this.activeByConversation.size > 0) {
-        throw new Error("Isolated provider cleanup remains unconfirmed.");
-      }
-      return;
-    }
     this.closing = true;
-    const active = [...this.activeByConversation.values()];
+    const active = [...this.activeByWorkspaceRun.values()];
     for (const task of active) this.requestStop(task, cause);
-    await Promise.allSettled(active.map((task) => this.settleAndCleanup(
+    await Promise.all(active.map((task) => task.finished.promise));
+    await Promise.allSettled([...this.activeByWorkspaceRun.values()].map((task) => this.settleAndCleanup(
       task,
-      task.stopOutcome?.reason ?? cause,
-      task.stopOutcome?.message ?? stopMessage(cause),
+      task.retainedOutcome?.reason ?? task.stopOutcome?.reason ?? cause,
+      task.retainedOutcome?.message ?? task.stopOutcome?.message ?? stopMessage(cause),
     )));
-    if (this.activeByConversation.size > 0) {
+    if (this.activeByWorkspaceRun.size > 0) {
       throw new Error("Isolated provider cleanup remains unconfirmed.");
     }
   }
@@ -714,7 +766,14 @@ export class IsolatedRunController<Owner extends object> {
     active: ActiveIsolatedRun<Owner>,
     reason: Exclude<IsolatedRunStopReason, "completed" | "provider-failed" | "provider-cancelled" | "result-rejected" | "setup-failed">,
   ): boolean {
-    if (active.stopOutcome || !this.activeByConversation.has(active.conversationId)) return false;
+    if (active.workspaceSettled || this.activeByWorkspaceRun.get(active.workspaceRunId) !== active) return false;
+    if (active.retainedOutcome) {
+      if (this.closing || active.cleanupPromise) return false;
+      const { reason, message } = active.retainedOutcome;
+      void this.settleAndCleanup(active, reason, message).catch(() => undefined);
+      return true;
+    }
+    if (active.stopOutcome) return false;
     const outcome = { reason, message: stopMessage(reason) };
     active.stopOutcome = outcome;
     active.abort.abort(outcome);
@@ -727,7 +786,7 @@ export class IsolatedRunController<Owner extends object> {
     if (active.stopOutcome) {
       throw new IsolatedRunError(active.stopOutcome.reason, active.stopOutcome.message);
     }
-    if (this.activeByConversation.get(active.conversationId) !== active) {
+    if (this.activeByWorkspaceRun.get(active.workspaceRunId) !== active) {
       throw new IsolatedRunError("cancelled");
     }
   }
@@ -738,7 +797,7 @@ export class IsolatedRunController<Owner extends object> {
       active.providerConversationId,
       { runId: active.runId, turnId: active.turnId },
       this.stopGraceMs,
-    );
+    ).catch(() => "force-detached" as const);
     return active.providerStopPromise;
   }
 
@@ -770,10 +829,10 @@ export class IsolatedRunController<Owner extends object> {
     const cleanup = (async () => {
       if (active.timeout) clearTimeout(active.timeout);
       if (reason !== "completed" && active.providerStarted) {
-        const providerStop = await this.stopProvider(active)
-          .catch(() => "force-detached" as const);
-        if (providerStop !== "settled") {
-          active.providerStopPromise = null;
+        const providerStop = await this.stopProvider(active);
+        if (providerStop !== "settled" && active.providerStarted) {
+          active.retainedOutcome = { reason, message: detail };
+          if (!this.closing) active.providerStopPromise = null;
           return;
         }
       }
@@ -793,13 +852,9 @@ export class IsolatedRunController<Owner extends object> {
       if (active.temporaryDirectory) {
         await this.fileSystem.remove(active.temporaryDirectory).catch(() => undefined);
       }
-      if (this.activeByConversation.get(active.conversationId) === active) {
-        this.activeByConversation.delete(active.conversationId);
-      }
       if (this.activeByWorkspaceRun.get(active.workspaceRunId) === active) {
         this.activeByWorkspaceRun.delete(active.workspaceRunId);
       }
-      active.finished.resolve();
       released = true;
     })();
     active.cleanupPromise = cleanup;

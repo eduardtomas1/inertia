@@ -9,7 +9,7 @@ import {
 import type { OpenCodexTurnOptions } from "./app-server-open-turn-options";
 import { codexGoalMayContinue } from "./app-server-orphan-goal-turns";
 import { boundedText, type JsonObject } from "./protocol";
-import { codexWatcherThreadConfig } from "./read-only-thread-config";
+import { codexToolFreeThreadOptions, codexWatcherThreadConfig, isIsolatedCodexThread } from "./read-only-thread-config";
 import { injectCodexHistory } from "./app-server-history-injection";
 import { CodexErrorResponse, isCodexActiveWriterError } from "./app-server-request-errors";
 import {
@@ -148,8 +148,16 @@ export async function openCodexTurn({
   const effectiveConfig = options.readOnlyProfile === "watcher" || modelProvider?.credentialEnvironmentKey
     ? await request("config/read", { includeLayers: false, cwd: options.cwd })
     : null;
+  if (options.toolPolicy === "none") {
+    const config = plainObjectOrNull(effectiveConfig?.config);
+    if (options.readOnlyProfile !== "watcher" || options.sessionId !== undefined || options.hostTools || !config
+      || (config.mcp_servers != null && !plainObjectOrNull(config.mcp_servers))) {
+      throw new Error("Codex could not prepare an isolated review without tools.");
+    }
+  }
+  const isolated = options.toolPolicy === "none" && effectiveConfig ? codexToolFreeThreadOptions(effectiveConfig) : null;
   const watcherConfig = options.readOnlyProfile === "watcher" && effectiveConfig
-    ? codexWatcherThreadConfig(effectiveConfig)
+    ? isolated?.config ?? codexWatcherThreadConfig(effectiveConfig)
     : null;
   const providerConfig = modelProvider
     ? codexModelProviderThreadConfig(modelProvider, effectiveConfig)
@@ -181,6 +189,7 @@ export async function openCodexTurn({
   );
   if (!sessionInstructionApplied) deferSessionInstruction?.();
   const threadConfig = {
+    ...isolated,
     cwd: options.cwd,
     approvalPolicy: accessPolicy.approvalPolicy,
     approvalsReviewer: "user",
@@ -263,6 +272,9 @@ export async function openCodexTurn({
   }
 
   const thread = plainObjectOrNull(opened.thread);
+  if (isolated && (!isIsolatedCodexThread(opened) || plainObjectOrNull(opened.sandbox)?.networkAccess === true)) {
+    throw new Error("Codex did not confirm an isolated, read-only review thread.");
+  }
   const openedThreadId = boundedText(thread?.id, 512);
   if (!openedThreadId) {
     throw new Error("Codex did not return a thread identifier.");

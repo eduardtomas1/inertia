@@ -29,6 +29,7 @@ import { agentSkill, workflowSkillsCapability } from "./agent-skill-schema";
 import { providerMaintenanceProviderIdSchema } from "../provider-maintenance-schemas";
 import { providerFastModeField } from "./provider-fast-mode-schema";
 import { validatePreMergeConfidence } from "./pre-merge-confidence-schema";
+import { reviewTeamResultValidators } from "./review-team-results-schema";
 import { COLOR_THEME_IDS } from "./app";
 import { projectPreferencesSchema } from "../project-preferences";
 import { chatMessageSchema as chatMessage, optionalTerminalAssistantMessageSchema as optionalTerminalAssistantMessage } from "./chat-message-schema";
@@ -1150,6 +1151,7 @@ const REQUEST_RESULT_VALIDATORS = {
     gitDiff(value.diff) && reversalOperation(value.operation),
   "review.selection.answer": (value) => reviewSelectionAnswer(value.answer),
   "review.summary": (value) => reviewSummary(value.summary),
+  ...reviewTeamResultValidators,
   "scheduled-tasks.list": (value) => Array.isArray(value.tasks) && value.tasks.length <= MAX_SCHEDULED_TASKS_TOTAL
     && arrayOf(value.tasks, (entry) => plainObject(entry) && scheduledTaskSchema.safeParse(entry.task).success
       && Array.isArray(entry.recentRuns) && entry.recentRuns.length <= MAX_SCHEDULED_TASK_RUN_HISTORY

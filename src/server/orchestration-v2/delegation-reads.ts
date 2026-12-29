@@ -509,7 +509,7 @@ function failureSummary(turn: DelegationTurnRow, failureKind: string | null): st
   return summary.slice(0, MAX_DELEGATED_FAILURE_SUMMARY_CHARS);
 }
 
-function executedModelMatches(requested: string, executed: string): boolean {
+export function executedModelMatches(requested: string, executed: string): boolean {
   const want = requested.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
   const ran = executed.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
   if (want === "provider-default" || want === "default" || want === ran) return true;

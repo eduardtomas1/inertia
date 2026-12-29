@@ -409,6 +409,10 @@ export class ProviderManager {
     return this.harnessRegistry.resolve(input).id;
   }
 
+  admissionProblem(input: ProviderRunInput): string | null {
+    return this.runCoordinator.admissionProblem(input);
+  }
+
   providerCapabilityAvailable(
     input: ProviderRunInput,
     capabilityId: ProviderCapabilityId,

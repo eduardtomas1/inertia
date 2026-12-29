@@ -7,7 +7,7 @@ import {
   type CodexControlClientOptions,
 } from "./control-client";
 import { boundedText, type JsonObject } from "./protocol";
-import { disabledCodexMcpServers } from "./read-only-thread-config";
+import { codexToolFreeThreadOptions, isIsolatedCodexThread } from "./read-only-thread-config";
 import { plainObjectOrNull } from "../../shared/plain-object";
 
 const TITLE_TIMEOUT_MS = 30_000;
@@ -31,37 +31,6 @@ const TITLE_OUTPUT_SCHEMA = {
   required: ["title"],
   additionalProperties: false,
 };
-
-const DISABLED_CONFIG_KEYS = [
-  "features.apps",
-  "features.code_mode",
-  "features.code_mode_only",
-  // Codex still reads the legacy connectors key as an alias for apps.
-  "features.connectors",
-  "features.context_management",
-  "features.current_time_reminder",
-  "features.deferred_executor",
-  "features.enable_fanout",
-  "features.goals",
-  "features.hooks",
-  "features.image_generation",
-  "features.memories",
-  "features.multi_agent",
-  "features.multi_agent_v2",
-  "features.plugins",
-  "features.request_permissions_tool",
-  "features.shell_snapshot",
-  "features.shell_tool",
-  "features.standalone_web_search",
-  "features.token_budget",
-  "features.tool_suggest",
-  "features.unified_exec",
-  "features.view_image",
-  "cloud.skills.enabled",
-  "skills.include_instructions",
-  "tools.experimental_request_user_input.enabled",
-  "tools.update_plan.enabled",
-];
 
 interface CodexThreadTitleOptions {
   executable: string;
@@ -163,24 +132,9 @@ function threadStartParams(options: CodexThreadTitleOptions, config: JsonObject)
     ...modelParams(options),
     cwd: options.cwd,
     sandbox: "read-only",
-    runtimeWorkspaceRoots: [],
-    ephemeral: true,
+    ...codexToolFreeThreadOptions(config),
     threadSource: "thread_title",
-    environments: [],
-    dynamicTools: [],
-    selectedCapabilityRoots: [],
-    config: {
-      ...Object.fromEntries(DISABLED_CONFIG_KEYS.map((key) => [key, false])),
-      web_search: "disabled",
-      default_permissions: ":read-only",
-      mcp_servers: disabledCodexMcpServers(config),
-    },
   };
-}
-
-function isIsolatedThread(opened: JsonObject): boolean {
-  return plainObjectOrNull(opened.thread)?.ephemeral === true
-    && plainObjectOrNull(opened.sandbox)?.type === "readOnly";
 }
 
 function parseTitle(text: string | undefined): string | undefined {
@@ -238,7 +192,7 @@ export async function generateCodexThreadTitle(
       const config = await client.request("config/read", { includeLayers: false, cwd: options.cwd });
       const opened = await client.request("thread/start", threadStartParams(options, config));
       const threadId = boundedText(plainObjectOrNull(opened.thread)?.id, 512);
-      if (!threadId || !isIsolatedThread(opened)) return undefined;
+      if (!threadId || !isIsolatedCodexThread(opened)) return undefined;
       watcher.threadId = threadId;
       turnStarted = true;
       const started = await client.request("turn/start", {

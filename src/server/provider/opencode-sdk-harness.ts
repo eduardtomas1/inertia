@@ -8,6 +8,7 @@ import {
   type Session,
 } from "@opencode-ai/sdk/v2";
 
+import { supportsToolFreeReview } from "../../shared/watcher-policy";
 import {
   terminateProcessTreeAndWait,
   type OwnedProcessTreeTermination,
@@ -28,6 +29,7 @@ import {
 } from "./agent-harness";
 import {
   providerRunTerminal,
+  ProviderRuntimeError,
   ProviderSteerDeliveryUnknownError,
   type ProviderRunFailure,
   type ProviderRunResult,
@@ -199,14 +201,14 @@ export function createOpenCodeSdkHarness(
       return native.execute(request, launch);
     } },
     supports: (input) => input.providerId === "opencode",
-    start: (startOptions) => trackNativeConversationRun(active, startOptions, (launch) => (launch.installationVersion ?? "").startsWith("2.")
-      ? startOpenCode2Run(launch, { runTimeoutMs: deadlines.runDeadlineMs, openServer: (settings) => openOwnedOpenCode2Server({ ...settings, terminateProcessTree: terminateOwnedProcessTree }) })
-      : startOpenCodeRun(
-      launch,
-      deadlines,
-      terminateOwnedProcessTree,
-      compactionTimestampNow,
-    )),
+    start: (startOptions) => {
+      if (startOptions.input.toolPolicy === "none" && !supportsToolFreeReview("opencode-sdk", startOptions.installationVersion)) {
+        throw new ProviderRuntimeError("invalid_input", "Team reviews require a verified OpenCode 1.x installation.");
+      }
+      return trackNativeConversationRun(active, startOptions, (launch) => (launch.installationVersion ?? "").startsWith("2.")
+        ? startOpenCode2Run(launch, { runTimeoutMs: deadlines.runDeadlineMs, openServer: (settings) => openOwnedOpenCode2Server({ ...settings, terminateProcessTree: terminateOwnedProcessTree }) })
+        : startOpenCodeRun(launch, deadlines, terminateOwnedProcessTree, compactionTimestampNow));
+    },
   };
 }
 
@@ -481,12 +483,15 @@ function startOpenCodeRun(
       if (terminalError) throw new Error(terminalError);
       client = createOwnedOpenCodeClient(started.url, options.input.cwd, credentials);
       replies = boundedOpenCodeInteractionReplies(client, deadlines.interactionReplyTimeoutMs, eventAbort.signal);
-      await waitForOpenCodeHealth(
+      const version = await waitForOpenCodeHealth(
         client,
         child,
         START_TIMEOUT_MS,
         eventAbort.signal,
       );
+      if (options.input.toolPolicy === "none" && version !== options.installationVersion) {
+        throw new Error("The OpenCode installation changed. Refresh the provider and review again.");
+      }
 
       const initialize = async <T>(
         label: string,
@@ -545,6 +550,8 @@ function startOpenCodeRun(
         throw new Error(`OpenCode does not advertise the selected reasoning variant '${options.input.reasoningEffort}'.`);
       }
 
+      const { access, interactionMode, readOnlyProfile, toolPolicy } = options.input;
+      const permission = openCodePermissions(access, interactionMode, readOnlyProfile, toolPolicy);
       let activeSession: Session;
       if (sessionId) {
         const resumed = await initialize(
@@ -569,7 +576,7 @@ function startOpenCodeRun(
             {
               sessionID: sessionId!,
               directory: options.input.cwd,
-              permission: openCodePermissions(options.input.access, options.input.interactionMode, options.input.readOnlyProfile),
+              permission,
             },
             { signal, throwOnError: true },
           ),
@@ -579,9 +586,10 @@ function startOpenCodeRun(
           "session creation",
           async (signal) => await client!.session.create({
             directory: options.input.cwd,
+            ...(toolPolicy === "none" ? { title: "Team review" } : {}),
             ...(selectedModel ? { model: { id: selectedModel.id, providerID: selectedModel.providerID, ...(options.input.reasoningEffort ? { variant: options.input.reasoningEffort } : {}) } } : {}),
             ...(agent ? { agent: agent.name } : {}),
-            permission: openCodePermissions(options.input.access, options.input.interactionMode, options.input.readOnlyProfile),
+            permission,
           }, { signal, throwOnError: true }),
         );
         const safeSessionId = hostTools?.redactPayload(created.data.id)
@@ -942,6 +950,7 @@ function startOpenCodeRun(
     return {
       ...providerRunTerminal(options.input, status, failure),
       ...(sessionId ? { sessionId } : {}),
+      ...(promptLifecycle.executedModel ? { executedModel: promptLifecycle.executedModel } : {}),
       text: canonical.text,
       textTruncated: canonical.truncated || text.truncated,
       exitCode: child?.exitCode ?? null,

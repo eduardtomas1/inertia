@@ -889,6 +889,47 @@ describe("IsolatedRunController", () => {
     expect(store.updates).toHaveLength(1);
   });
 
+  it.each(["tool", "command", "turn"] as const)("fails a reviewer closed on unexpected %s activity or file mutation", async (kind) => {
+    const provider = new FakeProvider();
+    const controller = new IsolatedRunController(new FakeStore(), provider, "/data", vi.fn(), { id: ids(), fileSystem: fakeFileSystem() });
+    const running = controller.run(request({}, {
+      kind: "team-review", team: { id: "review", beforeStart: async () => undefined }, toolPolicy: "none",
+    }));
+    await providerStarted(provider);
+    provider.callbacks[0]!.onActivity!({
+      ...providerRunIdentity(provider.inputs[0]!), type: "activity", kind, phase: "started", label: "Unexpected activity",
+      ...(kind === "turn" ? { fileMutation: true } : {}),
+    });
+    await expect(running).rejects.toMatchObject({ reason: "unsupported-interaction" });
+    expect(provider.stops).toHaveLength(1);
+    expect(controller.activeReviewers()).toBe(0);
+  });
+
+  it("stops a single team reviewer by its workspace run without affecting another reviewer", async () => {
+    const store = new FakeStore();
+    const provider = new FakeProvider();
+    const controller = new IsolatedRunController(store, provider, "/data", vi.fn(), { id: ids(), fileSystem: fakeFileSystem() });
+    const owner = {};
+    const team = { id: "review", beforeStart: vi.fn(async () => undefined) };
+    const review = request(owner, { kind: "team-review", team, toolPolicy: "none" });
+    const first = controller.run(review);
+    const second = controller.run(review);
+    await expect(controller.run({ ...review, owner: {} })).rejects.toThrow("already running");
+    await expect(controller.run({ ...review, team: { ...team, id: "another" } })).rejects.toThrow("already running");
+    await vi.waitFor(() => expect(provider.inputs).toHaveLength(2));
+    const [firstId] = store.runs.keys();
+    expect(controller.stopWorkspaceRun(firstId!)).toBe(true);
+    expect(controller.stopWorkspaceRun(firstId!)).toBe(false);
+    await expect(first).rejects.toMatchObject({ reason: "cancelled" });
+    expect(provider.stops).toHaveLength(1);
+    expect(provider.stops[0]).toMatchObject({ conversationId: provider.inputs[0]!.conversationId });
+    expect(controller.activeReviewers()).toBe(1);
+    provider.pending[1]!.resolve(resultFor(provider.inputs[1]!));
+    await expect(second).resolves.toMatchObject({ value: "Answer" });
+    expect(controller.activeReviewers()).toBe(0);
+    expect(controller.stopConversation("conversation-1", "team-review")).toBe(false);
+  });
+
   it("settles disconnect/cancel races once and removes only the socket owner's task", async () => {
     const store = new FakeStore();
     const provider = new FakeProvider();
@@ -1052,6 +1093,142 @@ describe("IsolatedRunController", () => {
       detail: expect.stringMatching(/interrupted/iu),
     });
     reopened.close();
+  });
+
+  it.each(["dispose", "disconnect then dispose", "disconnect then stop", "cancel then stop"] as const)(
+    "releases a retained reviewer only after later cleanup proof on %s",
+    async (recovery) => {
+      const store = new FakeStore();
+      const provider = new FakeProvider();
+      provider.settleStop = false;
+      const fileSystem = fakeFileSystem();
+      const controller = new IsolatedRunController(store, provider, "/data", vi.fn(), { id: ids(), fileSystem });
+      const owner = {};
+      const onResult = vi.fn(() => "unsafe");
+      const running = controller.run(request(owner, {
+        kind: "team-review", team: { id: "group", beforeStart: async () => {} }, toolPolicy: "none", onResult,
+      }));
+      await providerStarted(provider);
+      const [runId] = store.runs.keys();
+      const cancelled = recovery === "cancel then stop";
+      if (cancelled) {
+        expect(controller.stopWorkspaceRun(runId!)).toBe(true);
+      } else {
+        provider.pending[0]!.resolve({ ...resultFor(provider.inputs[0]!), cleanupConfirmed: false });
+      }
+      await expect(running).rejects.toMatchObject({ reason: cancelled ? "cancelled" : "provider-failed" });
+      if (recovery.startsWith("disconnect")) {
+        expect(controller.stopOwned(owner)).toBe(1);
+        expect(controller.stopOwned(owner)).toBe(0);
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(provider.stops).toHaveLength(2);
+      }
+      expect(controller.activeReviewers()).toBe(1);
+      expect(store.updates).toEqual([]);
+      expect(fileSystem.remove).not.toHaveBeenCalled();
+      provider.settleStop = true;
+      if (recovery.endsWith("stop")) {
+        expect(controller.stopWorkspaceRun(runId!)).toBe(true);
+        await vi.waitFor(() => expect(controller.activeReviewers()).toBe(0));
+      }
+      await controller.dispose();
+      expect(controller.activeReviewers()).toBe(0);
+      expect(store.updates).toHaveLength(1);
+      expect(store.updates[0]!.update.status).toBe(cancelled ? "cancelled" : "failed");
+      expect(fileSystem.remove).toHaveBeenCalledOnce();
+      expect(onResult).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["retained", "stopping", "shutdown"] as const)(
+    "releases only the exact isolated owner when cleanup is confirmed late while %s",
+    async (timing) => {
+      const store = new FakeStore();
+      const provider = new FakeProvider();
+      const stop = deferred<"force-detached">();
+      const stopping = vi.spyOn(provider, "stopOwned").mockReturnValue(stop.promise);
+      const fileSystem = fakeFileSystem();
+      const lifetime = new AbortController();
+      const controller = new IsolatedRunController(store, provider, "/data", vi.fn(), {
+        id: ids(), fileSystem, lifetimeSignal: lifetime.signal,
+      });
+      const onResult = vi.fn(() => "unsafe");
+      const running = controller.run(request({}, {
+        kind: "team-review", team: { id: "group", beforeStart: async () => {} }, toolPolicy: "none", onResult,
+      }));
+      await providerStarted(provider);
+      const input = provider.inputs[0]!;
+      const identity = providerRunIdentity(input);
+      const expected = expect(running).rejects.toMatchObject({
+        reason: timing === "shutdown" ? "runtime-shutdown" : "provider-failed",
+      });
+      if (timing === "shutdown") lifetime.abort();
+      else provider.pending[0]!.resolve({ ...resultFor(input), cleanupConfirmed: false });
+      await vi.waitFor(() => expect(stopping).toHaveBeenCalledOnce());
+      if (timing !== "stopping") {
+        stop.resolve("force-detached");
+        await expected;
+      }
+      controller.providerCleanupConfirmedLate({ ...identity, turnId: "different" });
+      controller.providerCleanupConfirmedLate({ ...identity, conversationId: "different" });
+      controller.providerCleanupConfirmedLate({ ...identity, runId: "different" });
+      controller.providerCleanupConfirmedLate({ ...identity, providerId: input.providerId === "codex" ? "claude" : "codex" });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(controller.activeReviewers()).toBe(1);
+      expect(fileSystem.remove).not.toHaveBeenCalled();
+      controller.providerCleanupConfirmedLate(identity);
+      controller.providerCleanupConfirmedLate(identity);
+      stop.resolve("force-detached");
+      await expected;
+      if (timing !== "shutdown") await vi.waitFor(() => expect(controller.activeReviewers()).toBe(0));
+      await controller.dispose();
+      expect(controller.activeReviewers()).toBe(0);
+      expect(store.updates).toHaveLength(1);
+      expect(store.updates[0]!.update.status).toBe(timing === "shutdown" ? "cancelled" : "failed");
+      expect(stopping).toHaveBeenCalledOnce();
+      expect(fileSystem.remove).toHaveBeenCalledOnce();
+      expect(onResult).not.toHaveBeenCalled();
+    },
+  );
+
+  it("shares one failed provider stop across concurrent and repeated shutdowns", async () => {
+    const provider = new FakeProvider();
+    provider.settleStop = false;
+    const fileSystem = fakeFileSystem();
+    const controller = new IsolatedRunController(new FakeStore(), provider, "/data", vi.fn(), { fileSystem });
+    const running = controller.run(request({}, {
+      kind: "team-review", team: { id: "group", beforeStart: async () => {} }, toolPolicy: "none",
+    }));
+    const stopped = expect(running).rejects.toMatchObject({ reason: "runtime-shutdown" });
+    await providerStarted(provider);
+    const dispose = () => expect(controller.dispose()).rejects.toThrow("Isolated provider cleanup remains unconfirmed.");
+    await Promise.all([dispose(), dispose(), stopped]);
+    await dispose();
+    expect(provider.stops).toHaveLength(1);
+    expect(controller.activeReviewers()).toBe(1);
+    expect(fileSystem.remove).not.toHaveBeenCalled();
+  });
+
+  it("waits for a team reviewer to leave the launch barrier when shutdown and disposal overlap", async () => {
+    const lifetime = new AbortController();
+    const provider = new FakeProvider();
+    const fileSystem = fakeFileSystem();
+    const controller = new IsolatedRunController(new FakeStore(), provider, "/data", vi.fn(), {
+      lifetimeSignal: lifetime.signal, fileSystem,
+    });
+    const gate = deferred<void>();
+    const beforeStart = vi.fn((_input: ProviderRunInput, _signal: AbortSignal) => gate.promise);
+    const running = controller.run(request({}, { kind: "team-review", team: { id: "group", beforeStart }, toolPolicy: "none" }));
+    const stopped = expect(running).rejects.toMatchObject({ reason: "runtime-shutdown" });
+    await vi.waitFor(() => expect(beforeStart).toHaveBeenCalledOnce());
+    lifetime.abort();
+    await expect(controller.dispose()).resolves.toBeUndefined();
+    await stopped;
+    expect(beforeStart.mock.calls[0]![1].aborted).toBe(true);
+    gate.resolve();
+    expect(provider.inputs).toEqual([]);
+    expect(fileSystem.remove).toHaveBeenCalledOnce();
+    expect(controller.activeReviewers()).toBe(0);
   });
 
   it("closes isolated admission when constructed after the runtime lifetime ended", async () => {

@@ -53,6 +53,7 @@ export interface CodexAppServerOptions {
   planMode: boolean;
   access: "supervised" | "auto-edit" | "full";
   readOnlyProfile?: "watcher";
+  toolPolicy?: "none";
   developerInstructions?: string;
   sessionDeveloperInstructions?: string;
   /** Exact-run Inertia tools; advertised only on new provider threads. */

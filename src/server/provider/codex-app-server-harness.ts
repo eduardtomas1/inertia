@@ -235,6 +235,7 @@ function startCodexRun(
       planMode: options.input.interactionMode === "plan" && options.input.readOnlyProfile !== "watcher",
       access: options.input.access,
       ...(options.input.readOnlyProfile ? { readOnlyProfile: options.input.readOnlyProfile } : {}),
+      ...(options.input.toolPolicy ? { toolPolicy: options.input.toolPolicy } : {}),
       ...(options.input.systemInstruction ? { developerInstructions: options.input.systemInstruction } : {}),
       ...(options.input.sessionInstruction ? { sessionDeveloperInstructions: options.input.sessionInstruction } : {}),
       onText: emitter.text,

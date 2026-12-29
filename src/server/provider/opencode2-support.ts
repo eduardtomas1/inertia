@@ -40,6 +40,7 @@ export function openCode2Selection(modelId: string, variant: string | undefined,
 }
 
 export function openCode2Permissions(options: AgentHarnessStartOptions, hostName?: string) {
+  if (options.input.toolPolicy === "none") return [{ action: "*", resource: "*", effect: "deny" as const }];
   const readonly = options.input.interactionMode === "plan" || options.input.readOnlyProfile !== undefined;
   const enabled = options.providerNativeToolsAvailable;
   const rules: { action: string; resource: string; effect: "allow" | "ask" | "deny" }[] = [

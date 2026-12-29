@@ -198,6 +198,7 @@ function inspectionArguments(args: readonly string[], disabledFilterDrivers?: re
     "--no-optional-locks",
     "-c",
     "core.fsmonitor=false",
+    ...(command === "diff" || command === "diff-tree" ? ["-c", "diff.suppressBlankEmpty=false", "-c", "core.quotePath=false"] : []),
     ...disabledFilterArguments(disabledFilterDrivers),
     ...commandArguments,
   ];

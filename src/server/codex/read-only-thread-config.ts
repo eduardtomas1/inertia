@@ -32,3 +32,38 @@ export function codexWatcherThreadConfig(config: JsonObject): JsonObject {
     mcp_servers: disabledCodexMcpServers(config),
   };
 }
+
+const DISABLED_TOOL_FEATURES = [
+  "features.code_mode",
+  "features.code_mode_only",
+  "features.context_management",
+  "features.current_time_reminder",
+  "features.deferred_executor",
+  "features.goals",
+  "features.shell_snapshot",
+  "features.shell_tool",
+  "features.token_budget",
+  "features.unified_exec",
+  "features.view_image",
+  "skills.include_instructions",
+  "tools.update_plan.enabled",
+];
+
+export function codexToolFreeThreadOptions(config: JsonObject) {
+  return {
+    runtimeWorkspaceRoots: [],
+    ephemeral: true,
+    environments: [],
+    dynamicTools: [],
+    selectedCapabilityRoots: [],
+    config: {
+      ...codexWatcherThreadConfig(config),
+      ...Object.fromEntries(DISABLED_TOOL_FEATURES.map((key) => [key, false])),
+    },
+  };
+}
+
+export function isIsolatedCodexThread(opened: JsonObject): boolean {
+  return plainObjectOrNull(opened.thread)?.ephemeral === true
+    && plainObjectOrNull(opened.sandbox)?.type === "readOnly";
+}

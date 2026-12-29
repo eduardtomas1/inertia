@@ -75,6 +75,15 @@ export function watcherReadOnlyEnforcement(harnessId: string): WatcherReadOnlyEn
   return Object.hasOwn(WATCHER_READ_ONLY_ENFORCEMENT, harnessId) ? WATCHER_READ_ONLY_ENFORCEMENT[harnessId]! : null;
 }
 
+export function reviewHarnessAllowed(harnessId: string): boolean {
+  return harnessId === "codex-app-server" || harnessId === "claude-agent-sdk" || harnessId === "opencode-sdk";
+}
+
+export function supportsToolFreeReview(harnessId: string, version: string | null | undefined, installedVersion?: string | null): boolean {
+  return reviewHarnessAllowed(harnessId) && (harnessId !== "opencode-sdk"
+    || (version?.startsWith("1.") === true && (!installedVersion || version === installedVersion)));
+}
+
 export function watcherHarnessAllowed(harnessId: string): harnessId is WatcherHarnessId {
   return (WATCHER_HARNESS_IDS as readonly string[]).includes(harnessId);
 }

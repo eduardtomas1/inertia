@@ -39,6 +39,7 @@ import { previewAnnotationImportDocument } from "./preview-picker.js";
 import { inertiaWindowInForeground } from "./desktop-notification-gate.js";
 import { registerSnapshotIpc } from "./snapshot-ipc.js";
 import { registerDictationIpc, type DictationService } from "./dictation-ipc.js";
+import { DictationError } from "./dictation-models.js";
 import { verifyDictationEngine } from "./dictation-runner.js";
 import { DesktopSession } from "./desktop/session.js";
 import type { SnapshotService } from "./snapshot-service.js";
@@ -926,7 +927,11 @@ async function bootstrap(safetyAssets: ReturnType<typeof resolveDesktopRuntimePr
           image: packageSmokeImageResult,
         }),
       ]);
-    }).catch(() => console.error("Packaged runtime or native binding verification failed.")).finally(() => app.quit());
+    }).catch((error: unknown) => {
+      console.error(error instanceof DictationError
+        ? "Packaged local dictation engine failed verification."
+        : "Packaged runtime or native binding verification failed.");
+    }).finally(() => app.quit());
   };
   const liveDarwinRecovery = new RuntimeLiveDarwinRecoveryCoordinator({
     dataDirectory,

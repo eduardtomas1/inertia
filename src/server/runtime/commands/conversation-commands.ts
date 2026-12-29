@@ -196,11 +196,12 @@ export function createConversationCommandHandler(
           group
             ? (created) => { dependencies.store.conversationGroups.attachCreated(created.id, group); }
             : undefined,
+          { returnOnSetupFailure: true },
         );
-        if (command.payload.useWorktree || command.payload.worktreePath) {
+        if (!conversation.worktreeSetup && (command.payload.useWorktree || command.payload.worktreePath)) {
           dependencies.queuedMessages?.onWorktreeSetupRetried?.(conversation.id);
         }
-        if (command.payload.activate !== false) return "mutation";
+        if (command.payload.activate !== false && !conversation.worktreeSetup) return "mutation";
         dependencies.broadcastSnapshot();
         dependencies.send(socket, {
           type: "request.result",
@@ -208,6 +209,7 @@ export function createConversationCommandHandler(
           result: {
             kind: "conversation.created",
             conversationId: conversation.id,
+            ...(conversation.worktreeSetup ? { worktreeSetupFailed: true } : {}),
           },
         });
         return "handled";
@@ -357,6 +359,9 @@ export function createConversationCommandHandler(
         return "handled";
       }
       case "conversation.context.create": {
+        if (dependencies.store.conversationShell(command.payload.targetConversationId)?.worktreeSetup) {
+          throw new RuntimeRequestError("Resolve worktree setup before adding context to this chat.");
+        }
         const service = new ConversationContextService(dependencies.store);
         const packet = service.createFromRenderer(command.payload);
         dependencies.send(socket, {

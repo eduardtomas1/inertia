@@ -383,6 +383,9 @@ const RUNTIME_COMMAND_POLICIES = {
     timeoutDelivery: "ambiguous",
   },
   "worktree.list": gitRead,
+  "worktree.setup.preview": gitRead,
+  "worktree.setup.configure": gitMutation,
+  "worktree.setup.resolve": gitMutation,
   "worktree.remove": gitMutation,
   "worktree.prune": gitMutation,
 } as const satisfies Readonly<

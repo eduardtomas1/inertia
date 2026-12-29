@@ -250,7 +250,7 @@ export type ServerEvent =
           }
         | { kind: "project.actions"; actions: ProjectAction[] }
         | { kind: "project.created"; projectId: string }
-        | { kind: "conversation.created"; conversationId: string }
+        | { kind: "conversation.created"; conversationId: string; worktreeSetupFailed?: true }
         | import("../conversation-groups").ConversationGroupChangeResult
         | import("../conversation-group-context-schemas").GroupContext
         | import("../conversation-group-context-schemas").GroupContextDraftResult
@@ -315,6 +315,7 @@ export type ServerEvent =
         | { kind: "usage.dashboard"; dashboard: UsageDashboard }
         | { kind: "daily.work"; dashboard: DailyWorkDashboard }
         | { kind: "worktree.list"; list: import("../worktrees").WorktreeList }
+        | { kind: "worktree.setup.preview"; approval: import("../worktree-setup").WorktreeSetupApproval }
         | { kind: "worktree.action"; outcome: import("../worktrees").WorktreeActionOutcome }
         | { kind: "agent.workflow"; workflow: AgentWorkflowState }
         | {

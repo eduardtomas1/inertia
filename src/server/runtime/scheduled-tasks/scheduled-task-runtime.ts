@@ -110,7 +110,7 @@ export function createScheduledTaskRuntime(
           ...(selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
           modelSelection: { ...selection, capabilities: [...selection.capabilities] },
         } : {}),
-      }, input.requestId);
+      }, input.requestId, undefined, { setupOrigin: "scheduled" });
       dependencies.broadcastConversationShell(created.id);
       dependencies.broadcastSnapshot();
       return created;

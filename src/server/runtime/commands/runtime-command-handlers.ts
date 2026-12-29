@@ -45,6 +45,7 @@ import { createTodoCommandHandler } from "./todo-commands";
 import { createLibraryCommandHandler } from "./library-commands";
 import { createSecretRequestCommandHandler } from "./secret-request-commands";
 import { createWorktreeCommandHandler } from "./worktree-commands";
+import { createWorktreeSetupCommandHandler } from "./worktree-setup-commands";
 import { createTerminalLinkCommandHandler } from "./terminal-link-commands";
 import { createScheduledTaskCommandHandler } from "./scheduled-task-commands";
 import type { ScheduledTaskService } from "../scheduled-tasks/scheduled-task-service";
@@ -218,6 +219,8 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
         ? (input) => rollbackConversationHistory({ store, providers, turns, providerTerminalResumes, terminals: services.terminals }, input, lifetimeSignal)
         : undefined,
     }),
+    createWorktreeSetupCommandHandler(services.agentThreads.creation.setup,
+      (id) => services.queuedMessages.onWorktreeSetupRetried(id), send),
     createWorktreeCommandHandler({
       store, workspaceRuns, providerTerminalResumes, nativeGoalReads: services.agentWorkflows.nativeGoalReads,
       dataDirectory, broadcastSnapshot: flushSnapshot, send,

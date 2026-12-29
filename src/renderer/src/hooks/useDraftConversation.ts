@@ -22,13 +22,14 @@ import { providerIdForHarness } from "../../../shared/model-routing";
 import {
   buildDraftConversation,
   buildNewConversationPayload,
+  preparesNewWorktree,
   withNewConversationModelSelection,
 } from "../lib/newConversation";
 import { defaultConversationPayloadForProject } from "../utils/defaultConversationSelection";
 import { projectNameFromPath } from "../lib/format";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
 import type { ConversationContextCommandRunner } from "../components/conversation-context/types";
-import { runtimeCommandDelivery } from "../utils/connectionMessages";
+import { RuntimeCommandError, runtimeCommandDelivery } from "../utils/connectionMessages";
 import { useStableActions } from "./useStableController";
 import { withWorkOpening } from "../utils/workOpenings";
 import { persistComposerDraft } from "../utils/composerDraftPersistence";
@@ -61,10 +62,12 @@ type ConversationUpdate = Partial<Pick<
 >>;
 
 const REFERENCE_DRAFT_CHANGED = "The new chat changed before its reference could be added.";
+const DRAFT_PROJECT_CHANGED = "The saved chat no longer matches this draft’s project. Reopen the chat to continue.";
 
 interface DraftConversationState {
   conversation: Conversation;
   payload: ConversationCreatePayload;
+  worktreeSetupFailed?: boolean;
   materialized: {
     acceptedTurnId: string | null;
     acceptedUserMessageId: string | null;
@@ -73,6 +76,32 @@ interface DraftConversationState {
     awaitingReconciliation: boolean;
     recoveryMode: boolean;
   } | null;
+}
+
+function draftShell(
+  conversations: AppSnapshot["conversations"] | undefined,
+  draft: Conversation,
+  conversationId = draft.id,
+) {
+  return conversations?.find(({ id, projectId }) => id === conversationId && projectId === draft.projectId);
+}
+
+function canAdoptDraft(snapshot: AppSnapshot | null, draft: DraftConversationState): boolean {
+  const shell = draftShell(snapshot?.conversations, draft.conversation);
+  return Boolean(shell && (!draft.payload.useWorktree || shell.worktreePath));
+}
+
+function ownsDraft(current: DraftConversationState | null, source: DraftConversationState): boolean {
+  return current?.conversation.id === source.conversation.id
+    && current.conversation.projectId === source.conversation.projectId;
+}
+
+function setupBlocksDraft(snapshot: AppSnapshot | null, draft: DraftConversationState): boolean {
+  const id = draft.materialized?.conversationId ?? draft.conversation.id;
+  const shell = snapshot?.conversations.find((chat) => chat.id === id);
+  if (shell && shell.projectId !== draft.conversation.projectId) throw new Error(DRAFT_PROJECT_CHANGED);
+  return Boolean(draft.worktreeSetupFailed || shell?.worktreeSetup
+    || (shell && !shell.worktreePath && draft.payload.useWorktree && draft.payload.draftConversationId === id));
 }
 
 export function useDraftConversation({
@@ -123,6 +152,7 @@ export function useDraftConversation({
   });
   const draftRef = useRef(draft);
   const snapshotRef = useRef(snapshot);
+  const creating = useRef(new Set<string>());
   snapshotRef.current = snapshot;
   const selectionWhenDraftOpenedRef = useRef(persistedConversationId);
   const independentDraftRef = useRef(false);
@@ -138,13 +168,54 @@ export function useDraftConversation({
     if (next && persist) writePersistedDraftConversation(next);
   }, []);
 
+  const attachDraft = useCallback((source: DraftConversationState, conversationId: string): DraftConversationState => {
+    const current = draftRef.current;
+    const attached = ownsDraft(current, source);
+    if (attached && current?.materialized?.conversationId === conversationId) return current;
+    const draftConversationId = source.conversation.id;
+    const shell = draftShell(snapshotRef.current?.conversations, source.conversation, conversationId);
+    const next: DraftConversationState = {
+      conversation: shell ? { ...shell, id: draftConversationId } : source.conversation,
+      payload: source.payload,
+      materialized: {
+        acceptedTurnId: null,
+        acceptedUserMessageId: null,
+        draftConversationId,
+        conversationId,
+        awaitingReconciliation: false,
+        recoveryMode: false,
+      },
+    };
+    if (attached) {
+      markPersistedDraftConversationMaterialized({
+        acceptedTurnId: null,
+        acceptedUserMessageId: null,
+        draftConversationId,
+        materializedConversationId: conversationId,
+        conversation: next.conversation,
+        payload: next.payload,
+      });
+      replaceDraft(next, false);
+    }
+    forgetPersistedDraftConversation(draftConversationId);
+    return next;
+  }, [replaceDraft]);
+
+  const restoreDraft = useCallback((stored: NonNullable<ReturnType<typeof readPersistedDraftConversation>>) => {
+    const restored = { conversation: stored.conversation, payload: stored.payload, materialized: null };
+    replaceDraft(restored, false);
+    if (!creating.current.has(restored.conversation.id) && canAdoptDraft(snapshotRef.current, restored)) {
+      attachDraft(restored, restored.conversation.id);
+    }
+  }, [attachDraft, replaceDraft]);
+
   const start = (projectId: string, independent = false, resume = false): void => {
     const stored = resume ? readPersistedDraftConversation() : null;
     if (stored && snapshot?.projects.some(({ id }) => id === stored.conversation.projectId)) {
       independentDraftRef.current = independent;
       selectionWhenDraftOpenedRef.current = persistedConversationId;
       writePersistedDraftConversation({ ...stored, resumeAfterSearch: false });
-      replaceDraft({ conversation: stored.conversation, payload: stored.payload, materialized: null }, false);
+      restoreDraft(stored);
       return;
     }
     discard();
@@ -165,6 +236,8 @@ export function useDraftConversation({
   const changeProject = (projectId: string): void => {
     const current = draftRef.current;
     if (!current || current.materialized || current.conversation.projectId === projectId
+      || creating.current.has(current.conversation.id) || current.payload.draftConversationId === current.conversation.id
+      || draftShell(snapshotRef.current?.conversations, current.conversation)
       || !snapshot?.projects.some(({ id }) => id === projectId)) return;
     const defaults = defaultConversationPayloadForProject(snapshot, settings, projectId);
     const payload = {
@@ -209,6 +282,10 @@ export function useDraftConversation({
   };
 
   const clear = useCallback((): void => {
+    const saved = draftRef.current?.materialized;
+    if (saved && saved.conversationId === saved.draftConversationId) {
+      forgetPersistedMaterializedDraftConversation(saved.conversationId, "detach");
+    }
     replaceDraft(null, false);
   }, [replaceDraft]);
 
@@ -222,16 +299,23 @@ export function useDraftConversation({
     if (current.materialized) {
       forgetPersistedMaterializedDraftConversation(
         current.materialized.conversationId,
+        "detach",
       );
     } else {
       forgetPersistedDraftConversation(current.conversation.id);
     }
-    persistComposerDraft(current.conversation.id, "");
+    const id = current.conversation.id;
+    if (!current.materialized && !creating.current.has(id) && current.payload.draftConversationId !== id
+      && !draftShell(snapshotRef.current?.conversations, current.conversation)) persistComposerDraft(id, "");
   }, [replaceDraft]);
 
   useEffect(() => {
     if (!snapshot) return;
-    const inMemory = draftRef.current;
+    const local = draftRef.current;
+    const inMemory = local && !local.materialized && !creating.current.has(local.conversation.id)
+      && canAdoptDraft(snapshot, local)
+      ? attachDraft(local, local.conversation.id)
+      : local;
     const materialized = inMemory?.materialized
       ? {
           acceptedTurnId: inMemory.materialized.acceptedTurnId,
@@ -245,9 +329,7 @@ export function useDraftConversation({
         }
       : readPersistedMaterializedDraftConversation();
     const materializedShell = materialized
-      ? snapshot.conversations.find(
-          ({ id }) => id === materialized.materializedConversationId,
-        )
+      ? draftShell(snapshot?.conversations, materialized.conversation, materialized.materializedConversationId)
       : null;
     if (materialized && materializedShell) {
       const current = draftRef.current;
@@ -279,6 +361,7 @@ export function useDraftConversation({
       if (accepted) {
         forgetPersistedMaterializedDraftConversation(
           materialized.materializedConversationId,
+          "clear",
         );
         if (
           current?.materialized
@@ -294,6 +377,8 @@ export function useDraftConversation({
       ) {
         replaceDraft({
           ...current,
+          worktreeSetupFailed: materializedShell.worktreeSetup?.state === "failed"
+            || (current.worktreeSetupFailed && !materializedShell.worktreePath),
           conversation: {
             ...materializedShell,
             id: current.conversation.id,
@@ -306,6 +391,8 @@ export function useDraftConversation({
       } else if (
         !current
         && snapshot.activeProjectId === materialized.conversation.projectId
+        && (!persistedConversationId || materialized.draftConversationId !== materialized.materializedConversationId
+          || persistedConversationId === materialized.materializedConversationId)
       ) {
         replaceDraft({
           conversation: {
@@ -331,6 +418,7 @@ export function useDraftConversation({
     ) {
       forgetPersistedMaterializedDraftConversation(
         materialized.materializedConversationId,
+        "clear",
       );
     }
     const current = draftRef.current;
@@ -350,7 +438,8 @@ export function useDraftConversation({
         )
         || snapshot.activeProjectId !== current.conversation.projectId
       )) {
-        replaceDraft(null, false);
+        if (current.materialized || current.payload.draftConversationId === current.conversation.id) discard();
+        else replaceDraft(null, false);
       }
       return;
     }
@@ -365,12 +454,14 @@ export function useDraftConversation({
       return;
     }
     if (!stored.resumeAfterSearch && snapshot.activeProjectId === stored.conversation.projectId) {
-      replaceDraft({ ...stored, materialized: null }, false);
+      restoreDraft(stored);
     }
   }, [
+    attachDraft,
     discard,
     persistedConversationId,
     replaceDraft,
+    restoreDraft,
     snapshot,
     draft?.materialized?.acceptedTurnId,
   ]);
@@ -454,8 +545,7 @@ export function useDraftConversation({
 
   const createDraftConversation = async (
     sendingDraft: DraftConversationState,
-    preserveDraftId: boolean,
-  ): Promise<string> => {
+  ): Promise<{ conversationId: string; worktreeSetupFailed?: true }> => {
     const creation = await run("conversation.create:draft", {
       type: "conversation.create",
       payload: {
@@ -467,60 +557,76 @@ export function useDraftConversation({
         interactionMode: sendingDraft.conversation.interactionMode,
         accessMode: sendingDraft.conversation.accessMode,
         activate: false,
-        ...(preserveDraftId ? { draftConversationId: sendingDraft.conversation.id } : {}),
       },
     });
+    if (creation.type === "request.error") {
+      throw new RuntimeCommandError(creation.message, creation.delivery ?? "rejected", creation.diagnosticId);
+    }
     if (
       creation.type !== "request.result"
       || creation.result.kind !== "conversation.created"
     ) {
       throw new Error("The local service returned an unexpected chat response.");
     }
-    return creation.result.conversationId;
+    return creation.result;
   };
 
   const materializeDraft = async (
     sendingDraft: DraftConversationState,
     preserveDraftId = false,
   ): Promise<DraftConversationState> => {
-    const conversationId = preserveDraftId && snapshotRef.current?.conversations.some(({ id, projectId }) => (
-      id === sendingDraft.conversation.id && projectId === sendingDraft.conversation.projectId
-    ))
-      ? sendingDraft.conversation.id
-      : await createDraftConversation(sendingDraft, preserveDraftId);
-    const stillOwnsDraft =
-      draftRef.current?.conversation.id === sendingDraft.conversation.id;
-    if (preserveDraftId && (conversationId !== sendingDraft.conversation.id || draftRef.current !== sendingDraft)) {
-      throw new Error(REFERENCE_DRAFT_CHANGED);
+    const { id, projectId } = sendingDraft.conversation;
+    if (sendingDraft.payload.draftConversationId && sendingDraft.payload.draftConversationId !== id) {
+      throw new Error("The saved draft has a different chat identity. Reopen the chat to continue.");
     }
-    const materializedState: DraftConversationState = {
-      conversation: sendingDraft.conversation,
-      payload: sendingDraft.payload,
-      materialized: {
-        acceptedTurnId: null,
-        acceptedUserMessageId: null,
-        draftConversationId: sendingDraft.conversation.id,
-        conversationId,
-        awaitingReconciliation: false,
-        recoveryMode: false,
-      },
-    };
-    markPersistedDraftConversationMaterialized({
-      acceptedTurnId: null,
-      acceptedUserMessageId: null,
-      draftConversationId: sendingDraft.conversation.id,
-      materializedConversationId: conversationId,
-      conversation: materializedState.conversation,
-      payload: materializedState.payload,
-    });
-    forgetPersistedDraftConversation(sendingDraft.conversation.id);
-    if (stillOwnsDraft) {
-      if (sendingDraft.conversation.id !== conversationId) {
-        onMaterialized?.(sendingDraft.conversation.projectId, sendingDraft.conversation.id, conversationId);
+    if (creating.current.has(id)) throw new Error("Wait for this chat to finish saving.");
+    const shell = snapshotRef.current?.conversations.find((chat) => chat.id === id);
+    if (shell) {
+      if (shell.projectId !== projectId) throw new Error(DRAFT_PROJECT_CHANGED);
+      if (sendingDraft.payload.useWorktree && !shell.worktreePath) throw new Error("Wait for the worktree to finish saving.");
+      const saved = attachDraft(sendingDraft, id);
+      return shell.worktreeSetup ? { ...saved, worktreeSetupFailed: true } : saved;
+    }
+    const project = snapshotRef.current?.projects.find((item) => item.id === projectId);
+    const pinned = preserveDraftId || preparesNewWorktree(project, sendingDraft.payload)
+      || sendingDraft.payload.draftConversationId === id;
+    const newlyPinned = pinned && sendingDraft.payload.draftConversationId !== id;
+    if (newlyPinned) {
+      sendingDraft = { ...sendingDraft, payload: { ...sendingDraft.payload, draftConversationId: id } };
+      replaceDraft(sendingDraft);
+    }
+    creating.current.add(id);
+    try {
+      const created = await createDraftConversation(sendingDraft);
+      const { conversationId } = created;
+      const current = draftRef.current;
+      const attached = ownsDraft(current, sendingDraft);
+      if (pinned && conversationId !== id) throw new Error("The local service returned a different chat for this draft.");
+      if (preserveDraftId && (!attached || (current !== sendingDraft && current?.materialized?.conversationId !== id))) {
+        throw new Error(REFERENCE_DRAFT_CHANGED);
       }
-      replaceDraft(materializedState, false);
+      if (attached && id !== conversationId) onMaterialized?.(projectId, id, conversationId);
+      const saved = attachDraft(sendingDraft, conversationId);
+      if (!created.worktreeSetupFailed) return saved;
+      const failed = { ...saved, worktreeSetupFailed: true };
+      if (attached) replaceDraft(failed, false);
+      return failed;
+    } catch (error) {
+      const current = draftRef.current;
+      if (pinned && current && !current.materialized && ownsDraft(current, sendingDraft)) {
+        const delivery = runtimeCommandDelivery(error);
+        if (canAdoptDraft(snapshotRef.current, current)) {
+          attachDraft(current, id);
+        } else if (newlyPinned && (delivery === "rejected" || delivery === "not-sent")) {
+          const payload = { ...current.payload };
+          delete payload.draftConversationId;
+          replaceDraft({ ...current, payload });
+        }
+      }
+      throw error;
+    } finally {
+      creating.current.delete(id);
     }
-    return materializedState;
   };
 
   const runConversationContextCommand: ConversationContextCommandRunner = async (key, command) => {
@@ -528,6 +634,9 @@ export function useDraftConversation({
     if (command.type === "conversation.context.create"
       && current?.conversation.id === command.payload.targetConversationId) {
       const saved = current.materialized ? current : await materializeDraft(current, true);
+      if (creating.current.has(current.conversation.id) || setupBlocksDraft(snapshotRef.current, saved)) {
+        throw new Error("Finish worktree setup before adding a reference.");
+      }
       if (saved.materialized!.conversationId !== current.conversation.id) {
         throw new Error("Reopen the saved chat before adding a reference.");
       }
@@ -544,7 +653,7 @@ export function useDraftConversation({
       if (draftRef.current?.conversation.id !== current.conversation.id) {
         throw new Error(REFERENCE_DRAFT_CHANGED);
       }
-      forgetPersistedMaterializedDraftConversation(saved.materialized!.conversationId);
+      forgetPersistedMaterializedDraftConversation(saved.materialized!.conversationId, "detach");
       replaceDraft(null, false);
     }
     return run(key, command);
@@ -558,8 +667,9 @@ export function useDraftConversation({
     const sendingDraft = draftRef.current;
     if (!sendingDraft) return null;
     const materializedState = await materializeDraft(sendingDraft);
+    if (materializedState.worktreeSetupFailed) throw new Error("Finish worktree setup before sending this message.");
     const conversationId = materializedState.materialized!.conversationId;
-    const stillOwnsDraft = draftRef.current?.conversation.id === sendingDraft.conversation.id;
+    const stillOwnsDraft = ownsDraft(draftRef.current, sendingDraft);
 
     try {
       const acceptance = await sendMessage(
@@ -639,6 +749,9 @@ export function useDraftConversation({
     context?: TurnRequestContext,
   ): Promise<TranscriptMessageSendAcceptance | null> => {
     const current = draftRef.current;
+    if (current && (creating.current.has(current.conversation.id) || setupBlocksDraft(snapshotRef.current, current))) {
+      throw new Error("Finish worktree setup before sending this message.");
+    }
     if (current?.materialized) {
       if (
         current.materialized.awaitingReconciliation
@@ -780,7 +893,7 @@ export function useDraftConversation({
   const materializedConversationId = draft?.materialized?.conversationId;
   const workspaceConversation = useMemo(
     () => draftConversation && materializedConversationId
-      ? snapshot?.conversations.find(({ id }) => id === materializedConversationId)
+      ? draftShell(snapshot?.conversations, draftConversation, materializedConversationId)
         ?? { ...draftConversation, id: materializedConversationId }
       : null,
     [draftConversation, materializedConversationId, snapshot?.conversations],

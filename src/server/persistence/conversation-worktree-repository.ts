@@ -4,6 +4,7 @@ import type Database from "better-sqlite3";
 
 import type { RegisteredWorktreeIdentity } from "../git";
 import { WorkspacePathAuthority } from "../workspace-path-authority";
+import { WorktreeSetupRepository } from "./worktree-setup-repository";
 import {
   serializeWorktreeFilesystemReceipt,
 } from "../worktree-filesystem-identity";
@@ -43,6 +44,7 @@ export interface ProjectWorktreeRecord {
 
 export class ConversationWorktreeRepository {
   private readonly pathAuthority: WorkspacePathAuthority;
+  readonly setup: WorktreeSetupRepository;
 
   constructor(
     private readonly database: Database.Database,
@@ -51,6 +53,7 @@ export class ConversationWorktreeRepository {
     ) => ConversationRow,
   ) {
     this.pathAuthority = new WorkspacePathAuthority(database);
+    this.setup = new WorktreeSetupRepository(database);
   }
 
   get(conversationId: string): StoredConversationWorktreeOwnership | null {
@@ -85,11 +88,16 @@ export class ConversationWorktreeRepository {
     );
   }
 
+  guardPreflight(conversationId: string): () => void {
+    return this.pathAuthority.guardWorktreePreflight(conversationId);
+  }
+
   beginCreation(
     conversationId: string,
     path: string,
     branch: string,
     ownershipToken: string,
+    setupDigest: string | null = null,
   ): void {
     const conversation = this.requireConversation(conversationId);
     if (
@@ -101,9 +109,9 @@ export class ConversationWorktreeRepository {
     this.database.prepare(`
       INSERT INTO conversation_worktree_ownership (
         conversation_id, path, branch, owns_worktree, creation_state,
-        ownership_token
-      ) VALUES (?, ?, ?, 1, 'creating', ?)
-    `).run(conversationId, path, branch, ownershipToken);
+        ownership_token, setup_digest, setup_state
+      ) VALUES (?, ?, ?, 1, 'creating', ?, ?, ?)
+    `).run(conversationId, path, branch, ownershipToken, setupDigest, setupDigest ? "pending" : null);
   }
 
   rejectCreation(conversationId: string): void {
@@ -253,10 +261,12 @@ export class ConversationWorktreeRepository {
       SET owns_worktree = 0, creation_state = 'external',
         ownership_token = NULL, worktree_id = NULL,
         repository_identity = NULL, filesystem_identity_json = NULL,
-        branch_head = NULL
+        branch_head = NULL, setup_state = NULL, setup_digest = NULL, setup_attempt = 0, setup_failure = NULL
       WHERE conversation_id = ?
         AND owns_worktree = 1
         AND creation_state = 'created'
+        AND (setup_state IS NULL OR setup_state NOT IN ('pending', 'running'))
+        AND setup_failure IS NOT 'cleanup'
         AND ownership_token = ?
     `).run(conversationId, ownershipToken);
     if (result.changes !== 1) {
@@ -277,6 +287,7 @@ export class ConversationWorktreeRepository {
       if (
         !source?.ownsWorktree
         || source.creationState !== "created"
+        || this.setup.blocksRemoval(sourceConversationId)
         || target?.ownsWorktree !== false
         || !pathsEqual(source.path, target.path)
       ) {

@@ -1052,6 +1052,26 @@ function expectOnlyOwnedScope(commands: (scope: WorkspaceScope) => ClientCommand
 }
 
 describe("detached chat workspace tool authority", () => {
+  it.each(["pending", "running", "failed"] as const)("keeps setup controls in the main window during %s setup", (phase) => {
+    const access = resources();
+    const state = access.snapshot();
+    const digest = "b".repeat(64);
+    state.projects[0]!.worktreeSetup = { digest, actionId: REQUEST, includeAgents: false, executable: "/private/setup" };
+    state.conversations[0]!.worktreeSetup = { digest, state: phase, attempt: 1, failure: phase === "failed" ? "failed" : null };
+    Object.assign(state.runs[0]!, { kind: "source-control", canStop: true });
+    const stop = { type: "activity.stop", requestId: REQUEST, payload: { runId: RUN } } as const;
+    expect(detachedChatCommandRejection(authority, stop, access)).toMatch(/main window/);
+    expect(detachedChatCommandRejection({ kind: "main" }, stop, access)).toBeNull();
+    const detached = projectDetachedChatSnapshot(state, CONVERSATION);
+    expect(detached.runs[0]?.canStop).toBe(false);
+    expect(detached.projects[0]?.worktreeSetup).toBeUndefined();
+    expect(state.runs[0]?.canStop).toBe(true);
+    expect(state.projects[0]?.worktreeSetup?.digest).toBe(digest);
+    delete state.conversations[0]!.worktreeSetup;
+    expect(detachedChatCommandRejection(authority, stop, access)).toBeNull();
+    expect(projectDetachedChatSnapshot(state, CONVERSATION).runs[0]?.canStop).toBe(true);
+  });
+
   it("scopes Git status, diffs, branches, remotes, commits, pull requests and review questions to the owned checkout", () => {
     expectOnlyOwnedScope(gitCommands);
   });

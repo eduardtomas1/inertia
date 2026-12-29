@@ -26,6 +26,8 @@ export interface PairedLaunchSidePlan {
 }
 
 interface StoredPairedLaunchSidePlan extends PairedLaunchSidePlan {
+  setupDigest: string | null;
+  setupState: string | null;
   cleanupWorktreeToken: string | null;
   cleanupWorktreeId: string | null;
   cleanupRepositoryIdentity: string | null;
@@ -54,6 +56,11 @@ export interface StoredPairedLaunch extends DuoLaunchStatus {
 
 export interface PairedLaunchComparisonPlan {
   plannedConversationId: string;
+}
+
+export function pairedSetupReady(launch: StoredPairedLaunch): boolean {
+  return launch.plans.every(({ setupDigest, setupState }) =>
+    setupDigest === null ? setupState === null : setupState === "succeeded" || setupState === "skipped");
 }
 
 export interface PairedLaunchTurnOwner {
@@ -126,9 +133,14 @@ export class PairedLaunchRepository {
     ).get(launchId) as PairedLaunchRow | undefined;
     if (!launch) return null;
     const sides = this.database.prepare(`
-      SELECT * FROM paired_launch_sides
-      WHERE launch_id = ? ORDER BY ordinal ASC
-    `).all(launchId) as PairedLaunchSideRow[];
+      SELECT side.*, ownership.setup_digest, ownership.setup_state
+      FROM paired_launch_sides AS side
+      LEFT JOIN conversation_worktree_ownership AS ownership
+        ON ownership.conversation_id = side.conversation_id
+        AND ownership.owns_worktree = 1 AND ownership.creation_state = 'created'
+        AND ownership.ownership_token = side.cleanup_worktree_token
+      WHERE side.launch_id = ? ORDER BY side.ordinal ASC
+    `).all(launchId) as Array<PairedLaunchSideRow & { setup_digest: string | null; setup_state: string | null }>;
     if (sides.length !== 2 || sides[0]?.ordinal !== 0 || sides[1]?.ordinal !== 1) {
       throw new Error("The durable Duo launch has an invalid side layout.");
     }
@@ -159,6 +171,8 @@ export class PairedLaunchRepository {
         dispatchState: side.dispatch_state,
       })) as StoredPairedLaunch["sides"],
       plans: sides.map((side) => ({
+        setupDigest: side.setup_digest,
+        setupState: side.setup_state,
         ordinal: side.ordinal,
         projectId: side.project_id,
         plannedConversationId: side.planned_conversation_id,
@@ -757,17 +771,30 @@ export class PairedLaunchRepository {
     turnIds: [string, string],
     now: string,
   ): void {
+    const launch = this.get(launchId);
+    const resuming = launch.state === "failed" && launch.plans.some((plan) => plan.setupDigest !== null)
+      && (!launch.comparison || (launch.comparison.state === "cancelled"
+        && launch.comparison.attempt === 0 && !launch.comparison.turnId && launch.comparison.conversationId !== null));
+    if (launch.cancelRequested || (launch.state !== "preparing" && !resuming) || !pairedSetupReady(launch)) {
+      throw new Error("The Duo launch is not ready to queue turns.");
+    }
     const update = this.database.prepare(`
       UPDATE paired_launch_sides SET turn_id = ?
       WHERE launch_id = ? AND ordinal = ?
-        AND conversation_id IS NOT NULL AND turn_id IS NULL
+        AND conversation_id IS NOT NULL AND turn_id IS NULL AND dispatch_state = 'pending'
     `);
     turnIds.forEach((turnId, ordinal) => {
       if (update.run(turnId, launchId, ordinal).changes !== 1) {
         throw new Error("The Duo turn identity was already adopted.");
       }
     });
-    this.touch(launchId, "prepared", null, now);
+    const attached = this.database.prepare(`
+      UPDATE paired_launches SET status = 'prepared', failure_message = NULL, updated_at = ?,
+        comparison_state = CASE WHEN status = 'failed' AND comparison_state = 'cancelled'
+          THEN 'waiting' ELSE comparison_state END
+      WHERE id = ? AND cancel_requested = 0 AND status = ?
+    `).run(now, launchId, launch.state);
+    if (attached.changes !== 1) throw new Error("The Duo launch changed before its turns could be queued.");
   }
 
   requestCancel(launchId: string, now: string): StoredPairedLaunch {

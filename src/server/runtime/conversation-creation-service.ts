@@ -21,6 +21,7 @@ import { RuntimeRequestError } from "../runtime-errors";
 import type { BackendProfileController } from "./backends/backend-profile-controller";
 import type { WorkspaceRunController } from "./workspace-run-controller";
 import { ScratchWorkspace } from "./scratch-workspace";
+import { WorktreeSetupService, type SetupOrigin } from "./worktree-setup-service";
 import {
   pinWorktreeSourceIdentity,
   verifyWorktreeSourceIdentity,
@@ -34,6 +35,8 @@ export type ConversationCreatePayload = Extract<
 export interface InternalConversationCreateOptions {
   lineage?: NewConversationOptions["lineage"];
   worktreeFrom?: { checkoutPath: string };
+  setupOrigin?: SetupOrigin | "scheduled";
+  returnOnSetupFailure?: boolean;
 }
 
 const COMMIT_SHA_PATTERN = /^[0-9a-f]{40,64}$/u;
@@ -109,6 +112,8 @@ export interface ConversationCreationDependencies {
     "trackSourceControl"
   >;
   dataDirectory: string;
+  lifetime?: AbortSignal;
+  onWorktreeReady?(conversationId: string): void;
   providerInfo?(): readonly ProviderInfo[];
   broadcastSnapshot(): void;
   testHooks?: {
@@ -122,7 +127,11 @@ export interface ConversationCreationDependencies {
  * route validation, checkout identity, and compensating persistence.
  */
 export class ConversationCreationService {
-  constructor(private readonly dependencies: ConversationCreationDependencies) {}
+  readonly setup: WorktreeSetupService;
+
+  constructor(private readonly dependencies: ConversationCreationDependencies) {
+    this.setup = new WorktreeSetupService(dependencies);
+  }
 
   ensureScratchProject() {
     return new ScratchWorkspace(this.dependencies.store, this.dependencies.dataDirectory).ensureProject();
@@ -214,6 +223,8 @@ export class ConversationCreationService {
       }
     }
     const useWorktree = Boolean(payload.useWorktree || internal?.worktreeFrom);
+    const origin = internal?.setupOrigin ?? (internal?.lineage || internal?.worktreeFrom ? "scheduled" : {});
+    const setupDigest = useWorktree && origin !== "scheduled" ? this.setup.plan(payload.projectId, origin) : null;
     const { providerId, selection } = this.canonicalSelection(payload);
     const repositoryPath = this.dependencies.store.projectPath(payload.projectId);
     if (useWorktree && payload.worktreePath) {
@@ -317,6 +328,7 @@ export class ConversationCreationService {
     );
     if (!useWorktree) return conversation;
 
+    const finishPreflight = this.dependencies.store.conversationWorktrees.guardPreflight(conversation.id);
     try {
       if (!worktreeSource) {
         throw new RuntimeRequestError(
@@ -366,6 +378,7 @@ export class ConversationCreationService {
                     target,
                     branch,
                     ownershipToken,
+                    setupDigest,
                   );
                 },
                 notAdded: () => {
@@ -380,6 +393,7 @@ export class ConversationCreationService {
                     branch,
                     identity,
                   );
+                  finishPreflight();
                 },
               },
             );
@@ -399,19 +413,33 @@ export class ConversationCreationService {
             },
           },
         );
-      return this.dependencies.store.updateConversation(conversation.id, {
+      const completed = this.dependencies.store.updateConversation(conversation.id, {
         worktreePath: createdStatus.root,
         branch: createdStatus.branch ?? branch,
       });
+      if (setupDigest && origin !== "scheduled") {
+        try {
+          await this.setup.prepare(payload.projectId, completed.id, setupDigest, origin);
+        } catch (error) {
+          const worktreeSetup = this.dependencies.store.conversationWorktrees.setup.status(payload.projectId, completed.id);
+          if (!internal?.returnOnSetupFailure || worktreeSetup?.state !== "failed") throw error;
+          return { ...completed, worktreeSetup };
+        }
+      }
+      this.dependencies.onWorktreeReady?.(completed.id);
+      return completed;
     } catch (error) {
       const ownership = this.dependencies.store.conversationWorktrees
         .get(conversation.id);
       if (!ownership?.ownsWorktree) {
         this.dependencies.store.deleteConversation(conversation.id);
-      } else {
-        this.dependencies.broadcastSnapshot();
+      } else if (setupDigest) {
+        this.setup.interruptPending(payload.projectId, conversation.id, setupDigest);
       }
+      this.dependencies.broadcastSnapshot();
       throw error;
+    } finally {
+      finishPreflight();
     }
   }
 }

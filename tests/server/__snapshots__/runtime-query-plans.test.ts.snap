@@ -49,13 +49,15 @@ exports[`hot query plans on a seeded runtime database > snapshots every app snap
     ],
   },
   {
-    "query": "SELECT conversations.*, ( conversations.provider_session_id IS NOT NULL OR conversations.continuation_identity_json IS NOT NULL OR EXISTS (SELECT 1 FROM message…",
+    "query": "SELECT conversations.*, CASE WHEN conversations.worktree_path IS NOT NULL THEN ( SELECT json_object('digest', setup_digest, 'attempt', setup_attempt, 'state', s…",
     "withStatistics": "same",
     "withoutStatistics": [
       "SCAN conversations",
       "CORRELATED SCALAR SUBQUERY 1",
-      "SEARCH messages USING COVERING INDEX messages_conversation_created_idx (conversation_id=?)",
+      "SEARCH conversation_worktree_ownership USING INDEX conversation_worktree_setup_incomplete_idx (conversation_id=?)",
       "CORRELATED SCALAR SUBQUERY 2",
+      "SEARCH messages USING COVERING INDEX messages_conversation_created_idx (conversation_id=?)",
+      "CORRELATED SCALAR SUBQUERY 3",
       "SEARCH agent_turns USING COVERING INDEX agent_turns_conversation_requested_idx (conversation_id=?)",
       "USE TEMP B-TREE FOR ORDER BY",
     ],
@@ -230,13 +232,15 @@ exports[`hot query plans on a seeded runtime database > snapshots every app snap
 exports[`hot query plans on a seeded runtime database > snapshots every history page plan with and without planner statistics 1`] = `
 [
   {
-    "query": "SELECT conversations.*, ( conversations.provider_session_id IS NOT NULL OR conversations.continuation_identity_json IS NOT NULL OR EXISTS (SELECT 1 FROM message…",
+    "query": "SELECT conversations.*, CASE WHEN conversations.worktree_path IS NOT NULL THEN ( SELECT json_object('digest', setup_digest, 'attempt', setup_attempt, 'state', s…",
     "withStatistics": "same",
     "withoutStatistics": [
       "SEARCH conversations USING INDEX sqlite_autoindex_conversations_1 (id=?)",
       "CORRELATED SCALAR SUBQUERY 1",
-      "SEARCH messages USING COVERING INDEX messages_conversation_created_idx (conversation_id=?)",
+      "SEARCH conversation_worktree_ownership USING INDEX conversation_worktree_setup_incomplete_idx (conversation_id=?)",
       "CORRELATED SCALAR SUBQUERY 2",
+      "SEARCH messages USING COVERING INDEX messages_conversation_created_idx (conversation_id=?)",
+      "CORRELATED SCALAR SUBQUERY 3",
       "SEARCH agent_turns USING COVERING INDEX agent_turns_conversation_requested_idx (conversation_id=?)",
     ],
   },

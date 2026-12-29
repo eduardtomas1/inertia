@@ -16,6 +16,11 @@ type ConversationCreateCommand = Extract<ClientCommand, { type: "conversation.cr
 
 export type NewConversationPayload = ConversationCreateCommand["payload"];
 
+export function preparesNewWorktree(project: Project | undefined, payload: NewConversationPayload): boolean {
+  return Boolean(project?.worktreeSetup && project.workspaceKind !== "scratch" && !payload.worktreePath
+    && (payload.useWorktree ?? (!payload.branch && project.preferences?.workspace === "worktree")));
+}
+
 export type NewConversationLocation =
   | { kind: "defaults" }
   | { kind: "branch"; branch: string }

@@ -308,6 +308,8 @@ export class WorktreeSetupIncompleteError extends WorkspacePathAuthorityError {
   }
 }
 
+const worktreePreflights = new WeakMap<Database.Database, Set<string>>();
+
 /**
  * Reports whether `conversationId` still has an incomplete isolated-worktree
  * setup (e.g. `creation_state = 'creating'`, or `owns_worktree = 1` with no
@@ -318,9 +320,11 @@ export function hasIncompleteWorktreeSetup(
   database: Database.Database,
   conversationId: string,
 ): boolean {
+  if (worktreePreflights.get(database)?.has(conversationId)) return true;
   const row = cachedStatement(database, `
     SELECT ownership.owns_worktree AS owns_worktree,
       ownership.creation_state AS creation_state,
+      ownership.setup_state AS setup_state,
       conversations.worktree_path AS worktree_path
     FROM conversation_worktree_ownership AS ownership
     LEFT JOIN conversations
@@ -329,11 +333,13 @@ export function hasIncompleteWorktreeSetup(
   `).get(conversationId) as {
     owns_worktree: number;
     creation_state: string;
+    setup_state: string | null;
     worktree_path: string | null;
   } | undefined;
   if (!row) return false;
   return row.creation_state === "creating"
-    || (row.owns_worktree === 1 && row.worktree_path === null);
+    || (row.owns_worktree === 1 && (row.worktree_path === null
+      || row.setup_state === "pending" || row.setup_state === "running" || row.setup_state === "failed"));
 }
 
 function authorityFailure(): WorkspacePathAuthorityError {
@@ -490,6 +496,13 @@ export class WorkspacePathAuthority {
     }
   }
 
+  guardWorktreePreflight(conversationId: string): () => void {
+    const pending = worktreePreflights.get(this.database) ?? new Set<string>();
+    pending.add(conversationId);
+    worktreePreflights.set(this.database, pending);
+    return () => { pending.delete(conversationId); };
+  }
+
   hasIncompleteWorktreeSetup(conversationId: string): boolean {
     return hasIncompleteWorktreeSetup(this.database, conversationId);
   }
@@ -498,8 +511,18 @@ export class WorkspacePathAuthority {
     if (this.hasIncompleteWorktreeSetup(row.id)) {
       throw new WorktreeSetupIncompleteError();
     }
-    const projectPath = this.resolveProject(project);
-    if (row.worktree_path === null) return projectPath;
+    if (row.worktree_path === null) return this.resolveProject(project);
+    return this.resolveLinkedCheckout(row, project);
+  }
+
+  resolveSetupCheckout(row: ConversationRow, project: ProjectRow, worktreeId: string): string {
+    if (!worktreeId || worktreeId === "." || worktreeId === ".." || /[\\/\0]/u.test(worktreeId)) throw authorityFailure();
+    return this.resolveLinkedCheckout(row, project, worktreeId);
+  }
+
+  private resolveLinkedCheckout(row: ConversationRow, project: ProjectRow, worktreeId?: string): string {
+    if (row.worktree_path === null || row.project_id !== project.id) throw authorityFailure();
+    this.resolveProject(project);
     try {
       const authority = this.conversationAuthority(row.id);
       if (
@@ -511,6 +534,11 @@ export class WorkspacePathAuthority {
       const projectAuthority = this.projectAuthority(project.id);
       const expectedRepository = projectAuthority.receipt.repository;
       const actualRepository = authority.receipt.repository;
+      if (worktreeId !== undefined && (!expectedRepository
+        || normalizeIdentityPath(gitDirectory(row.worktree_path))
+          !== normalizeIdentityPath(resolve(expectedRepository.commonDirectory, "worktrees", worktreeId)))) {
+        throw new Error("The linked worktree identity changed.");
+      }
       if (
         (expectedRepository === null) !== (actualRepository === null)
         || (

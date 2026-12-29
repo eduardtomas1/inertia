@@ -72,6 +72,8 @@ function duoPrepared(value: UnknownRecord): boolean {
 
 function duoStatus(value: UnknownRecord): boolean {
   return stringField(value, "launchId") && oneOf(value, "state", DUO_LAUNCH_STATES)
+    && (value.setupRecovery === undefined
+      || (value.state === "failed" && !value.cancelRequested && oneOf(value, "setupRecovery", ["waiting", "ready"])))
     && optionalBooleanField(value, "cancelRequested")
     && nullableStringField(value, "error")
     && Array.isArray(value.sides)

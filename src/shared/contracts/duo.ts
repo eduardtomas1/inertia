@@ -76,6 +76,7 @@ export interface DuoWorktreeRecoveryGuidance {
 }
 
 export interface DuoLaunchStatus {
+  setupRecovery?: "waiting" | "ready";
   launchId: string;
   state: DuoLaunchState;
   cancelRequested?: boolean;

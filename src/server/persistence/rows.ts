@@ -35,6 +35,7 @@ import type { ContinuationReasonCode } from "../../shared/continuation-policy";
 import type { PersistedProviderMetadata } from "../provider/metadata";
 
 export interface ProjectRow {
+  worktree_setup_json?: string | null;
   workspace_kind?: "scratch" | null;
   preferences_json?: string | null;
   id: string;
@@ -53,6 +54,7 @@ export interface ProjectRow {
 }
 
 export interface ConversationRow {
+  worktree_setup_json?: string | null;
   id: string;
   project_id: string;
   title: string;

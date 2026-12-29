@@ -11,6 +11,7 @@ const explicitScenarioResources = new Map<string, E2eResource>([
   ["pull-request-draft.spec.ts", "isolated"],
   ["pull-request-follows.spec.ts", "isolated"],
   ["review-teams.spec.ts", "isolated"],
+  ["worktree-setup.spec.ts", "isolated"],
 ]);
 
 export function scenarioResource(source: string, file: string): E2eResource {

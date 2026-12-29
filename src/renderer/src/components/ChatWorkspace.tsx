@@ -74,6 +74,7 @@ import { failedNotice, failedQuietly } from "./surfaceFailure";
 
 const SubagentNowLines = lazySurface(async () => ({ default: (await import("./orchestration/SubagentNowLines")).SubagentNowLines }), failedQuietly);
 const PullRequestNotice = lazySurface(() => import("./pull-request-follow/PullRequestNotice"), failedNotice("Pull request status"));
+const WorktreeSetupStatus = lazySurface(() => import("./worktree-setup/WorktreeSetupStatus"), failedNotice("Worktree setup"));
 const ProviderMaintenanceNotice = lazySurface(async () => ({ default: (await import("./ProviderMaintenanceNotice")).ProviderMaintenanceNotice }), failedNotice("The provider update notice"));
 const EMPTY_PROMPT_PRESETS: readonly PromptPreset[] = [];
 const EMPTY_CONTEXT_SOURCES: readonly ConversationContextSourceOption[] = [];
@@ -198,7 +199,7 @@ export function ChatWorkspace({
   onPreviewMedia,
   onClearPromptContext,
   onLatestContentVisibilityChange,
-  readOnlyBar, statusItems, sidePanel = false, delegatedAgentOpener = null, lineage = null,
+  readOnlyBar, statusItems, worktreeSetup, sidePanel = false, delegatedAgentOpener = null, lineage = null,
 }: ChatWorkspaceProps): React.JSX.Element {
   const ResponseTimeline = useLoadedSurface(loadResponseTimeline, Boolean(project && conversation), failedNotice("The conversation"));
   const Root = embedded ? "section" : "main";
@@ -966,6 +967,7 @@ export function ChatWorkspace({
           />
         )}
         <RuntimeConnectionStatus />
+        {worktreeSetup && <Suspense fallback={null}><WorktreeSetupStatus {...worktreeSetup} /></Suspense>}
         {followedPullRequest && <Suspense fallback={null}>
           <PullRequestNotice key={followedPullRequest.follow.linkId} {...followedPullRequest} />
         </Suspense>}
@@ -1017,7 +1019,7 @@ export function ChatWorkspace({
           onLimitResetCommand={onLimitResetCommand}
           previewContextUrl={previewContextUrl}
           providerIdentityLabels={providerIdentityLabels}
-          disabled={!conversation}
+          disabled={!conversation || Boolean(worktreeSetup)}
           sending={sending}
           running={conversation.status === "running" || conversation.status === "needs-input"}
           backendProfiles={backendProfiles}

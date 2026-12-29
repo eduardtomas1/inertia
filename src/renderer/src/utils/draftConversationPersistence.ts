@@ -330,6 +330,7 @@ export function forgetPersistedDraftConversation(
 
 export function forgetPersistedMaterializedDraftConversation(
   conversationId: string,
+  disposition: "detach" | "clear",
 ): void {
   try {
     const stored = readPersistedMaterializedDraftConversation();
@@ -337,7 +338,9 @@ export function forgetPersistedMaterializedDraftConversation(
     movePromptStash(window.localStorage, stored.draftConversationId, conversationId);
     window.dispatchEvent(new Event(PROMPT_STASH_CHANGED_EVENT));
     forgetPersistedDraftConversation(stored.draftConversationId);
-    persistComposerDraft(stored.draftConversationId, "");
+    if (disposition === "clear" || stored.draftConversationId !== conversationId) {
+      persistComposerDraft(stored.draftConversationId, "");
+    }
     window.localStorage.removeItem(MATERIALIZED_STORAGE_KEY);
   } catch {
     // Reconciliation can retry after the next authoritative snapshot.

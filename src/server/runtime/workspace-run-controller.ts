@@ -73,6 +73,11 @@ interface WorkspaceAction {
   preview: boolean;
 }
 
+interface SourceControlCancellation {
+  readonly signal: AbortSignal;
+  abort(): void | Promise<void>;
+}
+
 interface SourceControlSerializationIdentity {
   canonicalPath: string;
   dev: bigint;
@@ -157,7 +162,7 @@ export class WorkspaceRunController<Owner> {
   private readonly sourceControlInFlight = new Map<string, number>();
   private readonly sourceControlTails = new Map<string, Promise<void>>();
   private readonly cancellableSourceControl = new Map<string, {
-    controller: AbortController;
+    controller: SourceControlCancellation;
     settled: Promise<unknown>;
   }>();
 
@@ -359,7 +364,7 @@ export class WorkspaceRunController<Owner> {
   async stopManagedAction(runId: string): Promise<boolean> {
     const sourceControl = this.cancellableSourceControl.get(runId);
     if (sourceControl) {
-      sourceControl.controller.abort();
+      await sourceControl.controller.abort();
       const failure = await sourceControl.settled;
       if (isGitProcessTreeTerminationFailure(failure)) throw failure;
       return true;
@@ -383,7 +388,7 @@ export class WorkspaceRunController<Owner> {
       onMutationStarting?: () => void;
       onMutationSettled?: () => void;
       /** Only operations with independently bounded cancellation may opt in. */
-      cancellation?: AbortController;
+      cancellation?: SourceControlCancellation;
       exclusiveCheckout?: boolean;
     } = {},
   ): Promise<T> {

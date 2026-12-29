@@ -245,6 +245,9 @@ export function createWorktreeCommandHandler(
       if (!isStrictlyInside(context.managedRoot, path)) {
         return "This worktree is outside Inertia's worktree folder, so it was kept.";
       }
+      if (store.conversationWorktrees.setup.blocksRemoval(record.conversationId)) {
+        return "Finish worktree setup or confirm process cleanup before removing this worktree.";
+      }
       if (chatIsBusy(record, reservationHeld)) {
         return `Stop the chat “${shortTitle(record.title)}” before removing its worktree.`;
       }
@@ -476,6 +479,7 @@ export function createWorktreeCommandHandler(
       if (
         before?.state !== "registered"
         || !pathsEqual(await context.canonical(before.identity.path), path)
+        || store.conversationWorktrees.setup.blocksRemoval(record.conversationId)
       ) {
         keptForChats += 1;
         continue;
@@ -553,9 +557,12 @@ export function createWorktreeCommandHandler(
             let removalFailed = false;
             const releaseGoalReads = await dependencies.nativeGoalReads?.quiesce({ checkoutPath: target });
             try {
+              if (store.conversationWorktrees.setup.blocksRemoval(conversationId)) {
+                throw new RuntimeRequestError("Finish worktree setup or confirm process cleanup before removing this worktree.");
+              }
               await removeWorktree(checked.context.root, checked.worktree.path);
             } catch (error) {
-              if (isGitProcessTreeTerminationFailure(error)) throw error;
+              if (error instanceof RuntimeRequestError || isGitProcessTreeTerminationFailure(error)) throw error;
               removalFailed = true;
             } finally {
               releaseGoalReads?.();

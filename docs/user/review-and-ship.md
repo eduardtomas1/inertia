@@ -37,6 +37,14 @@ The **branch menu** searches local and remote branches, shows which are checked 
 
 - **Worktrees:** Settings → Projects → Worktrees lists every worktree of the project's repository with its branch, chat and clean state. Remove deletes only a clean worktree Inertia created for a chat that is not running, and deletes its branch only when it is already merged; Prune clears records of worktrees whose folders are gone.
 
+### Prepare a new worktree
+
+Setup is off by default. In **Project settings**, choose a saved action under **Set up new worktrees**. Review the executable and arguments before trusting it. A trusted command can run code from the checkout. Agent-created worktrees require a separate opt-in for Full access agents in Build mode.
+
+If setup stops or fails, Inertia keeps the chat and checkout. Check what already ran before choosing **Retry** or **Continue without setup**. If the command changed, approve it in settings and choose **Review updated setup** in the paused chat. Confirm that any remaining processes have stopped before continuing.
+
+Resolving setup releases messages that were queued for this worktree, including the first prompt of a task you started. Unsent drafts stay in the composer. For a paused Duo, resolve both chats, then reopen **New duo** in the same window before sending anything. Restarting Inertia never reruns a setup command.
+
 ## Pull requests
 
 Open a pull request from the Git menu, and check its readiness before merging.

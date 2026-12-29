@@ -92,7 +92,19 @@ export class ProjectRepository {
       assertNativeProjectIdle(this.context.database, projectId);
     }
     const next = { ...current, ...update, updatedAt: new Date(Math.max(Date.now(), Date.parse(current.updatedAt) + 1)).toISOString() };
-    const preferencesJson = JSON.stringify(projectPreferencesSchema.parse(next.preferences));
+    const preferences = projectPreferencesSchema.parse(next.preferences);
+    const preferencesJson = JSON.stringify(preferences);
+    const setup = current.worktreeSetup;
+    delete next.worktreeSetup;
+    if (setup) {
+      const before = current.preferences?.actions.find(({ id }) => id === setup.actionId);
+      const after = preferences.actions.find(({ id }) => id === setup.actionId);
+      if (before && JSON.stringify(before) === JSON.stringify(after)
+        && next.repositoryIdentity === current.repositoryIdentity && next.repositoryRoot === current.repositoryRoot
+        && next.normalizedPath === current.normalizedPath) {
+        next.worktreeSetup = setup;
+      }
+    }
     this.context.database.transaction(() => {
       const repositoryChanged =
         next.repositoryIdentity !== current.repositoryIdentity
@@ -126,9 +138,10 @@ export class ProjectRepository {
           grouping_mode = @groupingMode,
           git_repository_limit = @gitRepositoryLimit,
           preferences_json = @preferencesJson,
+          worktree_setup_json = @setupJson,
           updated_at = @updatedAt
         WHERE id = @id
-      `).run({ ...next, preferencesJson });
+      `).run({ ...next, preferencesJson, setupJson: next.worktreeSetup ? JSON.stringify(next.worktreeSetup) : null });
     })();
     return next;
   }

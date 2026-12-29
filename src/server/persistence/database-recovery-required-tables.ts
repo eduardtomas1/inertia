@@ -19,6 +19,7 @@ import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "./migrations/conversation-gr
 import { CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION } from "./migrations/conversation-group-context";
 import { PULL_REQUEST_FOLLOWS_SCHEMA_VERSION } from "./migrations/pull-request-follows";
 import { REVIEW_TEAMS_SCHEMA_VERSION } from "./migrations/review-teams";
+import { WORKTREE_SETUP_SCHEMA_VERSION } from "./migrations/worktree-setup";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "./migrations/project-profiles";
 
 export type DatabaseRequiredTables = readonly (
@@ -366,6 +367,15 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
     "repository_path",
     "report_json",
   ]],
+  [WORKTREE_SETUP_SCHEMA_VERSION, "projects", [
+    "worktree_setup_json",
+  ]],
+  [WORKTREE_SETUP_SCHEMA_VERSION, "conversation_worktree_ownership", [
+    "setup_digest",
+    "setup_attempt",
+    "setup_state",
+    "setup_failure",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
@@ -483,6 +493,7 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, "pull_request_follows_identity_idx"],
     [REVIEW_TEAMS_SCHEMA_VERSION, "review_team_runs_conversation_idx"],
     [REVIEW_TEAMS_SCHEMA_VERSION, "review_team_runs_active_idx"],
+    [WORKTREE_SETUP_SCHEMA_VERSION, "conversation_worktree_setup_incomplete_idx"],
   ],
   triggers: [
     [99, "watcher_links_active_limit", [

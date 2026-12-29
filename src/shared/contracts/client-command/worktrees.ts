@@ -1,9 +1,53 @@
 import { z } from "zod";
 
 import { requestBase } from "./common";
+import { worktreeSetupDigestSchema } from "../../worktree-setup";
+
+const setupResolution = {
+  projectId: z.string().uuid(),
+  conversationId: z.string().uuid(),
+  digest: worktreeSetupDigestSchema,
+  attempt: z.number().int().nonnegative(),
+  acknowledgedCleanup: z.literal(true).optional(),
+};
 
 /** Worktree inventory and cleanup for one project's repository (main window only). */
 export const worktreeCommandSchemas = [
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("worktree.setup.preview"),
+    payload: z.strictObject({
+      projectId: z.string().uuid(),
+      expectedUpdatedAt: z.iso.datetime(),
+      actionId: z.string().uuid(),
+      includeAgents: z.boolean(),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("worktree.setup.configure"),
+    payload: z.strictObject({
+      projectId: z.string().uuid(),
+      expectedUpdatedAt: z.iso.datetime(),
+      approval: z.strictObject({
+        actionId: z.string().uuid(),
+        includeAgents: z.boolean(),
+        digest: worktreeSetupDigestSchema,
+      }).nullable(),
+    }),
+  }),
+  z.strictObject({
+    ...requestBase,
+    type: z.literal("worktree.setup.resolve"),
+    payload: z.union([
+      z.strictObject({ ...setupResolution, decision: z.enum(["retry", "skip", "cancel"]) }),
+      z.strictObject({
+        ...setupResolution,
+        decision: z.literal("update"),
+        approvedDigest: worktreeSetupDigestSchema,
+      }).refine(({ digest, approvedDigest }) => digest !== approvedDigest),
+    ]),
+  }),
   z.object({
     ...requestBase,
     type: z.literal("worktree.list"),

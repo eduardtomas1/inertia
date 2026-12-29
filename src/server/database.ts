@@ -917,6 +917,9 @@ export class RuntimeStore {
   }
 
   deleteConversation(conversationId: string, recoveryRecords: readonly { turnId: string; runId: string }[] = []): void {
+    if (this.conversationWorktrees.setup.blocksRemoval(conversationId)) {
+      throw new Error("Finish worktree setup or confirm process cleanup before deleting this chat.");
+    }
     this.conversationRepository.delete(conversationId, recoveryRecords);
   }
 

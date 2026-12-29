@@ -411,7 +411,15 @@ export class OrchestrationQueueRepository {
   enqueue(input: QueueEnqueueInput): QueueMutationResult<QueueItemProjection> {
     return this.database.transaction((): QueueMutationResult<QueueItemProjection> => {
       const conversation = this.access.conversation(input.conversationId);
-      ensureOrchestrationThread(this.events, conversation, this.access.conversationPath(conversation.id));
+      const heldTask = input.commandType === "todo.start" && input.queueHeld === true && !input.bootAutoResend
+        && (input.kind ?? "message") === "message" && !input.attachments?.length && conversation.worktreePath
+        && this.database.prepare(`
+          SELECT 1 FROM conversation_worktree_ownership
+          WHERE conversation_id = ? AND path = ? AND branch = ? AND owns_worktree = 1
+            AND creation_state = 'created' AND setup_state = 'failed'
+        `).get(conversation.id, conversation.worktreePath, conversation.branch);
+      ensureOrchestrationThread(this.events, conversation,
+        heldTask && conversation.worktreePath ? conversation.worktreePath : this.access.conversationPath(conversation.id));
       const content = input.content.trim();
       const attachments = rendererSafeAttachments(input.attachments ?? []);
       const kind: QueueItemKind = input.kind ?? (input.attribution && "delegatedCompletion" in input.attribution

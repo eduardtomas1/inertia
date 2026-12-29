@@ -9,6 +9,7 @@ export interface DuoConversationPlan {
   projectId: string;
   title: string;
   options: NewConversationOptions;
+  setupDigest?: string;
 }
 
 export interface CreatedDuoConversations {
@@ -36,6 +37,14 @@ export function createDuoConversationsAtomically(
       [createdSides[0].id, createdSides[1].id],
       now,
     );
+    sides.forEach(({ setupDigest }, index) => {
+      if (!setupDigest) return;
+      const result = database.prepare(`
+        UPDATE conversation_worktree_ownership SET setup_digest = ?, setup_state = 'pending'
+        WHERE conversation_id = ? AND owns_worktree = 1 AND creation_state = 'created' AND setup_state IS NULL
+      `).run(setupDigest, createdSides[index]!.id);
+      if (result.changes !== 1) throw new Error("The new Duo worktree could not be verified for setup.");
+    });
     const createdComparison = comparison
       ? conversations.create(
           comparison.projectId,

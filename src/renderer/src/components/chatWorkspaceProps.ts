@@ -190,6 +190,7 @@ export type ChatWorkspaceProps = {
   onLatestContentVisibilityChange?: (visible: boolean) => void;
   readOnlyBar?: ReactNode;
   statusItems?: ReactNode;
+  worktreeSetup?: import("./worktree-setup/SetupRecovery").SetupTarget;
   sidePanel?: boolean;
   delegatedAgentOpener?: { openAgent: OpenDelegatedAgent; openNativeAgent?: OpenNativeAgent | undefined; panelUnavailableReason?: string } | null;
   lineage?: ChatDetailsSource | null;

@@ -19,6 +19,7 @@ import {
   getRepositoryStatus,
   GitError,
 } from "../../git";
+import type { CreatedDuoConversations } from "../../persistence/duo-conversation-creation";
 import type { NewConversationOptions } from "../../persistence/types";
 import type { ProviderManager } from "../../providers";
 import { normalizeIdentityPath } from "../../project-identity";
@@ -26,6 +27,8 @@ import { RuntimeRequestError } from "../../runtime-errors";
 import type { BackendProfileController } from "../backends/backend-profile-controller";
 import type { TurnController } from "../turns/turn-controller";
 import type { WorkspaceRunController } from "../workspace-run-controller";
+import { hostToolDigest } from "../host-tool-digest";
+import type { WorktreeSetupService } from "../worktree-setup-service";
 import {
   type PinnedWorktreeSourceIdentity,
   pinWorktreeSourceIdentity,
@@ -33,6 +36,11 @@ import {
   withWorktreeSourceReservations,
 } from "../worktree-source-identity";
 import { buildDuoComparisonInput } from "./duo-comparison-brief";
+import {
+  DuoSetupMismatchError, duoSetupState, duoTeamDigest, preparedDuoLaunch, resumeDuoSetup,
+  verifyDuoAdmission, verifyDuoSelection,
+  type DuoSetupReceipt, type PreparedDuoLaunch,
+} from "./duo-setup-recovery";
 import { canReconcileDuoConversationDeletion } from "./duo-deletion-preflight";
 import {
   JUDGE_CHECKOUT_BUSY_NOTICE,
@@ -75,19 +83,8 @@ const DEFAULT_COMPARISON_CHECKOUT_ACQUIRE_TIMEOUT_MS = 10_000;
 const DEFAULT_JUDGE_RETRY_INITIAL_DELAY_MS = 2_000;
 const JUDGE_RETRY_MAXIMUM_DELAY_MS = 30_000;
 
-interface PreparedDuoLaunch {
-  launchId: string;
-  state: "prepared";
-  sides: [
-    { ordinal: 0; conversationId: string; turnId: string },
-    { ordinal: 1; conversationId: string; turnId: string },
-  ];
-  comparison?: {
-    conversationId: string;
-  };
-}
-
 interface PreflightSide {
+  setupDigest?: string;
   ordinal: 0 | 1;
   payload: DuoSidePayload;
   conversationId: string;
@@ -119,8 +116,10 @@ class DuoLaunchCancelledError extends Error {
 }
 
 export class DuoLaunchCoordinator {
+  private readonly setup: WorktreeSetupService | undefined;
   private readonly databaseWrites: DatabaseWriteRunner | undefined;
-  private readonly prepareTasks = new Map<string, Promise<PreparedDuoLaunch>>();
+  private readonly prepareTasks = new Map<string, { request: string; task: Promise<PreparedDuoLaunch> }>();
+  private readonly pausedSetups = new Map<string, DuoSetupReceipt>();
   private readonly recoveryCleanupTasks = new Map<
     string,
     Promise<DuoLaunchStatus>
@@ -149,6 +148,7 @@ export class DuoLaunchCoordinator {
     options: {
       worktrees?: DuoWorktreeOperations;
       workspaceRuns?: DuoSourceControlOperations;
+      setup?: WorktreeSetupService;
       comparisonCheckoutAcquireTimeoutMs?: number;
       judgeRetryInitialDelayMs?: number;
       runtimeClosed?: () => boolean;
@@ -156,6 +156,7 @@ export class DuoLaunchCoordinator {
     } = {},
   ) {
     this.databaseWrites = options.databaseWrites;
+    this.setup = options.setup;
     this.worktrees = options.worktrees ?? defaultDuoWorktreeOperations();
     this.workspaceRuns = options.workspaceRuns ?? null;
     this.runtimeClosed = options.runtimeClosed ?? (() => false);
@@ -174,15 +175,23 @@ export class DuoLaunchCoordinator {
   }
 
   prepare(payload: DuoPreparePayload): Promise<PreparedDuoLaunch> {
-    const current = this.prepareTasks.get(payload.launchId);
-    if (current) return current;
-    const durable = this.store.findPairedLaunch(payload.launchId);
-    if (durable) return Promise.resolve(this.preparedResult(durable));
-    const task = this.prepareFresh(payload).finally(() => {
-      this.prepareTasks.delete(payload.launchId);
-      this.cancellationRequests.delete(payload.launchId);
+    const { launchId } = payload;
+    const request = hostToolDigest(payload);
+    const current = this.prepareTasks.get(launchId);
+    if (current) return current.request === request ? current.task
+      : Promise.reject(new RuntimeRequestError("The Duo launch already has a different request."));
+    const durable = this.store.findPairedLaunch(launchId);
+    const paused = this.pausedSetups.get(launchId);
+    if (durable && !paused) return preparedDuoLaunch(durable);
+    if (this.runtimeClosed() || this.prepareTasks.size >= MAX_PENDING_DUO_LAUNCHES) {
+      return Promise.reject(new RuntimeRequestError("Duo cannot start more launches right now. Try again later."));
+    }
+    const operation = paused ? this.resumeSetup(payload, paused) : this.prepareFresh(payload);
+    const task = operation.finally(() => {
+      this.prepareTasks.delete(launchId);
+      this.cancellationRequests.delete(launchId);
     });
-    this.prepareTasks.set(payload.launchId, task);
+    this.prepareTasks.set(launchId, { request, task });
     return task;
   }
 
@@ -250,10 +259,12 @@ export class DuoLaunchCoordinator {
   async cancel(launchId: string): Promise<DuoLaunchStatus> {
     // Only preparation can need an in-memory marker before its durable launch
     // exists. Its finally block owns removal; all other states persist below.
-    if (this.prepareTasks.has(launchId)) this.cancellationRequests.add(launchId);
+    const preparing = this.prepareTasks.get(launchId)?.task;
+    if (preparing) this.cancellationRequests.add(launchId);
+    const paused = this.pausedSetups.delete(launchId);
+    this.setup?.cancelDuo(launchId);
     let launch = this.store.findPairedLaunch(launchId);
     if (!launch) {
-      const preparing = this.prepareTasks.get(launchId);
       if (preparing) {
         await preparing.catch(() => undefined);
         launch = this.store.findPairedLaunch(launchId);
@@ -263,6 +274,10 @@ export class DuoLaunchCoordinator {
       }
     }
     this.store.requestPairedLaunchCancellation(launchId);
+    if (paused || (preparing && launch.state === "preparing" && launch.sides.every((side) => side.conversationId))) {
+      await preparing?.catch(() => undefined);
+      return this.status(launchId);
+    }
     const latest = this.store.pairedLaunch(launchId);
     if (
       latest.state === "cancelled"
@@ -304,7 +319,10 @@ export class DuoLaunchCoordinator {
   }
 
   status(launchId: string): DuoLaunchStatus {
-    return publicStatus(this.store, this.store.pairedLaunch(launchId));
+    const launch = this.store.pairedLaunch(launchId);
+    const receipt = this.pausedSetups.get(launchId);
+    const setupRecovery = receipt && duoSetupState(this.store, launch, receipt);
+    return { ...publicStatus(this.store, launch), ...(setupRecovery ? { setupRecovery } : {}) };
   }
 
   async acknowledgeInterrupted(launchId: string): Promise<DuoLaunchStatus> {
@@ -755,17 +773,7 @@ export class DuoLaunchCoordinator {
       secondSide.value,
     ];
     const comparison = comparisonResult.value;
-    const prepareReserved = async (): Promise<PreparedDuoLaunch> => {
-      const now = new Date().toISOString();
-      this.store.createPairedLaunch(payload.launchId, [
-        this.sidePlan(sides[0]),
-        this.sidePlan(sides[1]),
-      ], now, comparison
-        ? { plannedConversationId: comparison.conversationId }
-        : null);
-
-      let conversationsAdopted = false;
-      try {
+    const adopt = async (): Promise<CreatedDuoConversations> => {
       this.assertNotCancelled(payload.launchId);
       for (const side of sides) {
         if (!side.ownsWorktree || !side.worktreePath || !side.branch) continue;
@@ -784,6 +792,7 @@ export class DuoLaunchCoordinator {
           side.repositoryPath,
           side.worktreeSource,
         );
+        this.assertNotCancelled(payload.launchId);
         const status = await this.worktrees.create(
           verifiedRoot,
           side.worktreePath,
@@ -841,7 +850,7 @@ export class DuoLaunchCoordinator {
         this.assertNotCancelled(payload.launchId);
       }
 
-      const conversations = this.store.createDuoConversations(
+      return this.store.createDuoConversations(
         payload.launchId,
         [
           this.conversationPlan(sides[0]),
@@ -851,84 +860,26 @@ export class DuoLaunchCoordinator {
           ? this.comparisonConversationPlan(comparison)
           : null,
       );
-      conversationsAdopted = true;
-      this.assertNotCancelled(payload.launchId);
-      const queued = this.turns.queuePair(payload.launchId, [
-        {
-          conversationId: conversations.sides[0].id,
-          content: payload.prompt,
-          attachments: [],
-          activateConversation: false,
-          skills: [],
-        },
-        {
-          conversationId: conversations.sides[1].id,
-          content: payload.prompt,
-          attachments: [],
-          activateConversation: false,
-          skills: [],
-        },
-      ]);
-      return {
-        launchId: payload.launchId,
-        state: "prepared",
-        sides: [
-          {
-            ordinal: 0,
-            conversationId: conversations.sides[0].id,
-            turnId: queued[0].turn.id,
-          },
-          {
-            ordinal: 1,
-            conversationId: conversations.sides[1].id,
-            turnId: queued[1].turn.id,
-          },
-        ],
-        ...(conversations.comparison
-          ? {
-              comparison: {
-                conversationId: conversations.comparison.id,
-              },
-            }
-          : {}),
-      };
+    };
+    const prepareReserved = async (): Promise<CreatedDuoConversations> => {
+      this.store.createPairedLaunch(payload.launchId, [
+        this.sidePlan(sides[0]),
+        this.sidePlan(sides[1]),
+      ], new Date().toISOString(), comparison
+        ? { plannedConversationId: comparison.conversationId }
+        : null);
+      try {
+        return await adopt();
       } catch (error) {
-        const cancellation = error instanceof DuoLaunchCancelledError;
-        let compensationFailure: string | null = null;
-        if (!conversationsAdopted) {
-          const compensation = await Promise.allSettled(
-            [...this.store.pairedLaunch(payload.launchId).plans].reverse().map((plan) =>
-              cleanupUnadoptedOwnedWorktree(
-                this.store,
-                payload.launchId,
-                plan.ordinal,
-                this.worktrees,
-              )),
-          );
-          compensationFailure = cleanupFailureMessage(
-            compensation,
-            "Owned worktree cleanup needs attention",
-          );
-        }
-        const failure = [errorMessage(error), compensationFailure]
-          .filter(Boolean)
-          .join(" ");
-        if (cancellation && !compensationFailure) {
-          this.store.finishPairedLaunchCancellation(payload.launchId);
-        } else {
-          this.store.failPairedLaunch(
-            payload.launchId,
-            compensationFailure ? "recovery-required" : "failed",
-            failure,
-          );
-          if (comparison) {
-            this.store.cancelPairedLaunchComparison(payload.launchId);
-          }
-        }
+        const compensation = await Promise.allSettled(
+          [...this.store.pairedLaunch(payload.launchId).plans].reverse().map((plan) =>
+            cleanupUnadoptedOwnedWorktree(this.store, payload.launchId, plan.ordinal, this.worktrees)),
+        );
+        this.failPreparation(payload, error, cleanupFailureMessage(compensation, "Owned worktree cleanup needs attention"));
         throw error;
       }
     };
-    return await withWorktreeSourceReservations(
+    const conversations = await withWorktreeSourceReservations(
       this.workspaceRuns,
       payload.launchId,
       sides.flatMap((side) => side.ownsWorktree && side.worktreeSource
@@ -941,6 +892,94 @@ export class DuoLaunchCoordinator {
         : []),
       prepareReserved,
     );
+    const { launchId } = payload;
+    try {
+      if (sides.some(({ setupDigest }) => setupDigest)) {
+        const launch = this.store.pairedLaunch(launchId);
+        if (this.runtimeClosed()) throw new RuntimeRequestError("Inertia closed during setup.");
+        if (sides.some((side) => (side.setupDigest ?? null) !== launch.plans[side.ordinal].setupDigest)) {
+          throw new RuntimeRequestError("The Duo worktree setup changed. Review the saved chats.");
+        }
+        const receipt = { request: hostToolDigest(payload), team: duoTeamDigest(this.store, launch, conversations) };
+        try {
+          await this.setup!.prepareDuo(launchId, sides, launch.cancelRequested || this.cancellationRequests.has(launchId));
+        } catch (error) {
+          const current = this.store.pairedLaunch(launchId);
+          if (!this.runtimeClosed() && !this.cancellationRequests.has(launchId) && duoSetupState(this.store, current, receipt, true)) {
+            if (this.pausedSetups.size >= MAX_PENDING_DUO_LAUNCHES) {
+              this.pausedSetups.delete(this.pausedSetups.keys().next().value!);
+            }
+            this.pausedSetups.set(launchId, receipt);
+          }
+          throw error;
+        }
+        this.assertNotCancelled(launchId);
+        if (duoSetupState(this.store, this.store.pairedLaunch(launchId), receipt, true) !== "ready") {
+          throw new RuntimeRequestError("The Duo chats changed during setup. Review them before starting again.");
+        }
+      }
+      return this.queuePrepared(payload, conversations);
+    } catch (error) {
+      for (const side of sides) {
+        if (side.setupDigest) this.setup!.interruptPending(side.payload.projectId, side.conversationId, side.setupDigest);
+      }
+      this.failPreparation(payload, error);
+      throw error;
+    }
+  }
+
+  private failPreparation(payload: DuoPreparePayload, error: unknown, cleanup: string | null = null): void {
+    const { launchId } = payload;
+    if (error instanceof DuoLaunchCancelledError && !cleanup) {
+      this.store.finishPairedLaunchCancellation(launchId);
+      return;
+    }
+    const recovery = this.pausedSetups.has(launchId) ? "No agents started. Review setup in the saved chats." : null;
+    this.store.failPairedLaunch(launchId, cleanup ? "recovery-required" : "failed",
+      [errorMessage(error), cleanup, recovery].filter(Boolean).join(" "));
+    if (payload.comparison) this.store.cancelPairedLaunchComparison(launchId);
+  }
+
+  private async resumeSetup(payload: DuoPreparePayload, receipt: DuoSetupReceipt): Promise<PreparedDuoLaunch> {
+    const { launchId } = payload;
+    let conversations: CreatedDuoConversations;
+    try {
+      conversations = await resumeDuoSetup(this.store, this.worktrees, payload, receipt,
+        (side, expected) => this.readySelection(side, {
+          backend: "The selected model backend is unavailable.",
+          route: "The Duo model is not ready. Open Settings to finish setup.",
+        }, expected));
+      if (this.pausedSetups.get(launchId) !== receipt) throw new DuoLaunchCancelledError();
+      verifyDuoAdmission(this.store, payload, receipt, conversations);
+    } catch (error) {
+      if (error instanceof DuoSetupMismatchError && this.pausedSetups.delete(launchId)) this.failPreparation(payload, error);
+      throw error;
+    }
+    this.pausedSetups.delete(launchId);
+    try {
+      return this.queuePrepared(payload, conversations);
+    } catch (error) {
+      this.failPreparation(payload, error);
+      throw error;
+    }
+  }
+
+  private queuePrepared(payload: DuoPreparePayload, conversations: CreatedDuoConversations): PreparedDuoLaunch {
+    const { launchId, prompt: content } = payload;
+    this.assertNotCancelled(launchId);
+    const [left, right] = conversations.sides;
+    const request = (conversationId: string) => ({
+      conversationId, content, attachments: [], activateConversation: false, skills: [],
+    });
+    const queued = this.turns.queuePair(launchId, [request(left.id), request(right.id)]);
+    return {
+      launchId, state: "prepared",
+      sides: [
+        { ordinal: 0, conversationId: left.id, turnId: queued[0].turn.id },
+        { ordinal: 1, conversationId: right.id, turnId: queued[1].turn.id },
+      ],
+      ...(conversations.comparison ? { comparison: { conversationId: conversations.comparison.id } } : {}),
+    };
   }
 
   private async retryRecoveryCleanup(
@@ -973,19 +1012,22 @@ export class DuoLaunchCoordinator {
   private async readySelection(
     payload: DuoSidePayload | DuoComparisonPayload,
     unavailable: { backend: string; route: string },
+    expected?: ModelSelection,
   ): Promise<ModelSelection> {
     const settings = this.store.settings();
-    const selection = this.backendProfiles.validateSelection(
-      payload.modelSelection ?? providerNativeModelSelection({
-        providerId: payload.providerId ?? settings.defaultProvider,
-        modelId: payload.model || settings.defaultModel || "provider-default",
-        alias: payload.model || settings.defaultModel || null,
-        reasoningEffort: payload.reasoningEffort
-          ?? settings.defaultReasoningEffort
-          ?? null,
-      }),
-    );
-    this.providers.resolveModelRoute(selection);
+    const select = () => {
+      const validated = this.backendProfiles.validateSelection(
+        payload.modelSelection ?? providerNativeModelSelection({
+          providerId: payload.providerId ?? settings.defaultProvider,
+          modelId: payload.model || settings.defaultModel || "provider-default",
+          alias: payload.model || settings.defaultModel || null,
+          reasoningEffort: payload.reasoningEffort ?? settings.defaultReasoningEffort ?? null,
+        }),
+      );
+      this.providers.resolveModelRoute(validated);
+      return validated;
+    };
+    const selection = expected ? verifyDuoSelection(expected, select) : select();
     const providerId = providerIdForHarness(selection.harnessId);
     const provider = this.providerInfo().find(({ id }) => id === providerId);
     const readiness = await this.backendProfiles.readiness(selection, provider);
@@ -1017,6 +1059,8 @@ export class DuoLaunchCoordinator {
     payload: DuoSidePayload,
     ordinal: 0 | 1,
   ): Promise<PreflightSide> {
+    const setupDigest = payload.useWorktree ? this.store.project(payload.projectId).worktreeSetup?.digest : null;
+    if (setupDigest && !this.setup) throw new RuntimeRequestError("Worktree setup is unavailable.");
     const selection = await this.readySelection(payload, {
       backend: "The selected model backend is unavailable.",
       route: "This chat's model is not ready. Open Settings to finish setup.",
@@ -1108,6 +1152,7 @@ export class DuoLaunchCoordinator {
         ? join(this.dataDirectory, "worktrees", conversationId)
         : null,
       ownsWorktree: payload.useWorktree === true,
+      ...(setupDigest ? { setupDigest } : {}),
       worktreeSource,
     };
   }
@@ -1174,10 +1219,12 @@ export class DuoLaunchCoordinator {
       projectId: side.payload.projectId,
       title: side.payload.title,
       options: this.conversationOptions(side),
+      ...(side.setupDigest ? { setupDigest: side.setupDigest } : {}),
     };
   }
 
   private assertNotCancelled(launchId: string): void {
+    if (this.runtimeClosed()) throw new RuntimeRequestError("Inertia is closing.");
     if (
       this.cancellationRequests.has(launchId)
       || this.store.pairedLaunch(launchId).cancelRequested
@@ -1186,43 +1233,4 @@ export class DuoLaunchCoordinator {
     }
   }
 
-  private preparedResult(
-    launch: ReturnType<RuntimeStore["pairedLaunch"]>,
-  ): PreparedDuoLaunch {
-    if (
-      launch.state !== "prepared"
-      || !launch.sides[0].conversationId
-      || !launch.sides[0].turnId
-      || !launch.sides[1].conversationId
-      || !launch.sides[1].turnId
-    ) {
-      throw new Error(
-        launch.error
-          ?? `The Duo launch is ${launch.state}; inspect its status before continuing.`,
-      );
-    }
-    return {
-      launchId: launch.launchId,
-      state: "prepared",
-      sides: [
-        {
-          ordinal: 0,
-          conversationId: launch.sides[0].conversationId,
-          turnId: launch.sides[0].turnId,
-        },
-        {
-          ordinal: 1,
-          conversationId: launch.sides[1].conversationId,
-          turnId: launch.sides[1].turnId,
-        },
-      ],
-      ...(launch.comparison?.conversationId
-        ? {
-            comparison: {
-              conversationId: launch.comparison.conversationId,
-            },
-          }
-        : {}),
-    };
-  }
 }

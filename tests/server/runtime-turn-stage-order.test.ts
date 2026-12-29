@@ -44,7 +44,7 @@ vi.mock("../../src/server/runtime/delegation/delegation-runtime", () => ({
 vi.mock("../../src/server/runtime/agent-thread-runtime", () => ({
   createAgentThreadRuntime: () => {
     state.steps.push("create agent threads");
-    return { manager: { onSourceTurnSettled: () => undefined } };
+    return { creation: { setup: {} }, manager: { onSourceTurnSettled: () => undefined } };
   },
 }));
 vi.mock("../../src/server/runtime/queued-message-runtime", () => ({
@@ -93,7 +93,6 @@ function stagedBoot() {
   const boot = new RuntimeBootState();
   const options = { defaultWorkspacePath: "/workspace", enableProviders: false } as RuntimeOptions;
   const store = {
-    conversationWorktrees: { recordCreation: () => undefined },
     orchestration: { queue: { onCancel: () => undefined } },
     createInitialBackup: () => undefined,
   };

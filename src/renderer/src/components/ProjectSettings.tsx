@@ -23,6 +23,7 @@ import { SettingRadioGroup, SettingSwitch, SettingTextField } from "./settings/S
 import { FULL_ACCESS_CAUTION } from "./settings/accessCaution";
 import { ProjectRemoval } from "./settings/ProjectRemoval";
 import { ProjectWorktrees } from "./settings/sections/ProjectWorktrees";
+import { WorktreeSetupSettings } from "./settings/sections/WorktreeSetupSettings";
 import { folderName } from "./WorktreeList";
 import { useSettingAction } from "./settings/useSettingAction";
 import { rememberProjectChoice, type SettingsSectionMemory } from "./settings/sectionMemory";
@@ -164,6 +165,8 @@ function ProjectEditor({ project, conversations, providers, backendDefaults, bac
           options={{ "": `Default (${workspaceOptions[settings.newThreadMode]})`, ...workspaceOptions }}
           onChange={(value) => void setPreference("project-workspace", "workspace", value as ProjectPreferences["workspace"] || null)} />
       </SettingRow>
+      {project.repositoryRoot && <WorktreeSetupSettings project={project} conversations={conversations} disabled={blocked}
+        request={request} save={(command) => change("project-worktree-setup", command)} notice={notice("project-worktree-setup")} />}
       <SettingRow id="project-default-access" title="Default access" description={FULL_ACCESS_CAUTION} notice={notice("project-default-access")}>
         <ProjectSelect label="Default access in this project" value={preferences.defaultAccessMode ?? ""} disabled={unavailable} inactive={saving}
           options={{ "": `Default (${accessOptions[settings.defaultAccessMode]})`, ...accessOptions }}

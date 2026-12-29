@@ -299,7 +299,16 @@ export async function createManagedConversation(
     dependencies.now(),
   );
   const route = dependencies.providers.resolveModelRoute(selection);
+  const interactionMode = input.interactionMode ?? current.interactionMode;
   const internalOptions: InternalConversationCreateOptions = {
+    setupOrigin: {
+      signal,
+      agentAuthorized: () => {
+        const caller = assertAgentThreadSource(dependencies.store, source);
+        return accessMode === "full" && interactionMode === "build" && caller.archivedAt === null
+          && caller.accessMode === "full" && caller.interactionMode === "build";
+      },
+    },
     ...(delegated
       ? { lineage: { parentConversationId: current.id, relationshipToParent: "subagent" as const } }
       : {}),
@@ -315,7 +324,7 @@ export async function createManagedConversation(
         ...capability,
       })),
     },
-    interactionMode: input.interactionMode ?? current.interactionMode,
+    interactionMode,
     accessMode,
     activate: false,
     useWorktree: resolved.useWorktree,

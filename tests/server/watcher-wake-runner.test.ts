@@ -1176,6 +1176,40 @@ describe("watcher wake runner", () => {
     }
   });
 
+  it.each([
+    ["pause", [], "failed"],
+    ["manual note", ["Review the first token."], "failed"],
+    ["no change", ["Review the last token."], "queued"],
+  ] as const)("rechecks the queue when a user turn starts before watcher delivery (%s)", async (change, expected, state) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach();
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Review the first token.");
+      const first = feed(f, link.id)[0]!;
+      await f.command("watcher.update", { linkId: link.id, delivery: "live" });
+      await f.finishTurn(f.watched.id, "Done.");
+      await f.advance(WATCHER_SETTLE_DELAY_MS + 1);
+      await vi.waitFor(() => expect(f.provider.runs.has(watcherId)).toBe(true));
+      const admission = await f.controller.acquireTurnAdmission(f.watched.id, 1_000);
+      expect(admission).not.toBeNull();
+      const acquire = vi.spyOn(f.controller, "acquireTurnAdmission");
+      await f.finishTurn(watcherId, "Review the last token.");
+      await vi.waitFor(() => expect(acquire).toHaveBeenCalledWith(f.watched.id, expect.any(Number)));
+      if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
+      const next = f.controller.queue({ conversationId: f.watched.id, content: "Keep going." }, undefined, admission!);
+      f.controller.start(next.turn.id);
+      if (change === "manual note") await f.watchers.delivery.deliver(link.id, first.wakeId, "queue", randomUUID());
+      await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery?.state).toBe(state));
+      await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+      expect(f.provider.input(f.watched.id).prompt).toContain("Keep going.");
+      expect(f.store.queuedMessages.list(f.watched.id).map((item) => item.content)).toEqual(expected);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("preserves a manually queued note ahead of later automatic feedback", async () => {
     const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
     try {

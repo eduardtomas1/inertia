@@ -490,12 +490,20 @@ export class WatcherDeliveryService {
         throw new RuntimeRequestError("The main chat stopped before the watcher could send this note.");
       }
     }
-    const v2Active = this.#deps.store.orchestration.queue.listActive(watchedId);
+    let v2Active = this.#deps.store.orchestration.queue.listActive(watchedId);
     const queuedAhead = v2Active.some(({ state }) => state !== "blocked")
       || this.#deps.store.queuedMessages.list(watchedId).some(({ state }) => state !== "blocked");
     if (!running && !queuedAhead) {
-      const started = await this.#sendNow(linkId, wakeId, watchedId, note, attribution, deliveryId, detail);
+      const requestedAt = this.#deps.now();
+      const started = await this.#sendNow(linkId, wakeId, watchedId, note, attribution, deliveryId, detail, requestedAt);
       if (started) return started;
+      const stale = watcherNoteStaleReason(this.#deps.store, watchedId, attribution, requestedAt);
+      if (stale) {
+        return this.#record(linkId, wakeId, {
+          mode: "queue", state: "failed", detail: stale, deliveryId, automatic: attribution.automatic === true,
+        });
+      }
+      v2Active = this.#deps.store.orchestration.queue.listActive(watchedId);
     }
     const queue = this.#deps.queue();
     if (!queue) throw new RuntimeRequestError("The main chat's queue is unavailable.");
@@ -620,10 +628,10 @@ export class WatcherDeliveryService {
     attribution: WatcherNoteAttribution,
     deliveryId: string,
     detail: string | null,
+    requestedAt: string,
   ): Promise<WatcherDeliveryResult | null> {
     const interaction = this.#deps.interaction();
     if (!interaction) throw new RuntimeRequestError("The main chat can't start a turn right now.");
-    const requestedAt = this.#deps.now();
     let acceptedMessageId: string | null = null;
     const handler = createTurnInteractionCommandHandler({
       ...interaction,

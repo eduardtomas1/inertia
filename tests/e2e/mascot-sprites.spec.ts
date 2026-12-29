@@ -90,7 +90,7 @@ test("mascot previews are local, keyboard accessible and independent of the live
       await setAppearanceInPlace(app, appearance);
       await expect(app.page.locator(".mascot-settings").getByText("Saved", { exact: true })).toHaveCount(0);
       const path = info.outputPath(`characters-${appearance}.png`);
-      await app.page.locator(".mascot-settings").screenshot({ path });
+      await app.page.locator(".mascot-settings").screenshot({ path, animations: "disabled" });
       await info.attach(`Characters in ${appearance} mode`, { path, contentType: "image/png" });
     }
     await app.restart();

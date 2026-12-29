@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type {
+  AppSnapshot,
   DuoComparisonStatus,
   DuoDispatchState,
   DuoLaunchStatus,
@@ -62,6 +63,70 @@ function comparisonValue(
     case "interrupted":
       return ["Interrupted — result unknown", "warning", "muted"];
   }
+}
+
+export function MultiSpawnSetupRecoveryPanel({
+  status, conversations, error, busy, checking, onOpenChat, onRecheck,
+}: {
+  status: DuoLaunchStatus;
+  conversations: AppSnapshot["conversations"];
+  error: string | null;
+  busy: boolean;
+  checking: boolean;
+  onOpenChat: (ordinal: 0 | 1) => void;
+  onRecheck?: () => Promise<void>;
+}): React.JSX.Element {
+  const ready = status.setupRecovery === "ready";
+  const problem = error && error !== status.error;
+  return (
+    <div className="multi-spawn-dialog-status">
+      {problem && <p className="multi-spawn-dialog-error" role="alert">{error}</p>}
+      <section className="multi-spawn-recovery-status" aria-label="Duo status">
+        {!problem && (
+          <strong role="status">
+            {checking ? "Checking worktree setup…" : ready ? "Both chats are ready" : "Worktree setup paused"}
+          </strong>
+        )}
+        {!checking && !problem && (
+          <p>{ready ? "Resume to send the original brief to both saved chats." : status.error}</p>
+        )}
+        <div className="multi-spawn-status-rows">
+          {status.sides.map(({ ordinal, conversationId }) => {
+            const chat = conversations.find(({ id }) => id === conversationId);
+            const paused = !ready && chat?.worktreeSetup?.state === "failed";
+            return (
+              <div key={ordinal} className="multi-spawn-status-row" data-tone={paused ? "danger" : "muted"}>
+                <span>{duoSideLetter(ordinal)}</span>
+                <span>{chat?.title ?? "Saved chat"}{paused && " · Setup paused"}</span>
+                <button
+                  type="button"
+                  className="text-button multi-spawn-status-link"
+                  disabled={busy || checking}
+                  onClick={() => onOpenChat(ordinal)}
+                >
+                  Open chat {duoSideLetter(ordinal)}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <p>
+          {!ready && "Choose Retry or Continue without setup in each affected chat. "}
+          Reopen New duo in the sidebar before sending any messages. You can resume only in this window.
+        </p>
+        <div className="multi-spawn-recovery-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={busy || checking || !onRecheck}
+            onClick={() => { void onRecheck?.(); }}
+          >
+            {checking ? "Checking…" : "Check again"}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 export function MultiSpawnRecoveryPanel({

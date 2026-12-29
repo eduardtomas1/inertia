@@ -20,6 +20,7 @@ import {
 import { providerIdForHarness } from "../../../shared/model-routing";
 import { accessModeUnavailableReason, effectiveAccessMode } from "../../../shared/access-modes";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
+import type { DuoSetupRecovery } from "../hooks/useMultiSpawn";
 import {
   composerRouteReadiness,
   type ComposerRouteRepair,
@@ -43,7 +44,7 @@ import {
 } from "../utils/multiSpawn";
 import { accessOptions } from "./composer/config";
 import { defaultAccessModeForProject } from "../lib/newConversation";
-import { MultiSpawnRecoveryPanel } from "./MultiSpawnRecoveryPanel";
+import { MultiSpawnRecoveryPanel, MultiSpawnSetupRecoveryPanel } from "./MultiSpawnRecoveryPanel";
 import { ModelChooser } from "./ModelChooser";
 import { DialogShell } from "./DialogShell";
 import { SurfaceHelpButton } from "./SurfaceHelpButton";
@@ -61,6 +62,7 @@ export interface MultiSpawnDialogProps {
   error: string | null;
   recoveryGuidance?: IdentifiedDuoRecoveryGuidance[];
   recoveryStatus?: DuoLaunchStatus | null;
+  setupRecovery?: DuoSetupRecovery | null;
   recheckingRecovery?: boolean;
   acknowledgingRecovery?: boolean;
   retryingComparison?: boolean;
@@ -293,6 +295,7 @@ export function MultiSpawnDialog({
   error,
   recoveryGuidance = [],
   recoveryStatus = null,
+  setupRecovery = null,
   recheckingRecovery = false,
   acknowledgingRecovery = false,
   retryingComparison = false,
@@ -314,6 +317,7 @@ export function MultiSpawnDialog({
   const chosenAccessRef = useRef<[boolean, boolean]>([false, false]);
   const [draft, setDraft] = useState<MultiSpawnDraft | null>(null);
   const [showIssue, setShowIssue] = useState(false);
+  const recoveringSetup = Boolean(setupRecovery && recoveryStatus);
   const regularProjects = useMemo(() => (snapshot?.projects ?? [])
     .filter(({ workspaceKind }) => workspaceKind !== "scratch"), [snapshot?.projects]);
   useNativePreviewSuspension(true);
@@ -333,8 +337,9 @@ export function MultiSpawnDialog({
   ), [settings.providerIdentityLabels, snapshot?.backendProfiles, snapshot?.providers]);
 
   useEffect(() => {
-    if (!open) {
+    if (!open || recoveringSetup) {
       initializedForOpenRef.current = false;
+      if (recoveringSetup) setDraft(null);
       return;
     }
     if (
@@ -352,10 +357,10 @@ export function MultiSpawnDialog({
       routesForSelection,
       preset,
     }));
-  }, [open, regularProjects, routesForSelection, settings, snapshot]);
+  }, [open, recoveringSetup, regularProjects, routesForSelection, settings, snapshot]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || recoveringSetup) return;
     setDraft((current) => {
       if (!current) return current;
       const first = refreshMultiSpawnSelection(
@@ -390,12 +395,23 @@ export function MultiSpawnDialog({
         },
       };
     });
-  }, [open, routesForSelection]);
+  }, [open, recoveringSetup, routesForSelection]);
 
   useEffect(() => {
     if (!open) return;
     restoreFocusRef.current = true;
     const restoreFocus = captureModalFocus();
+    return () => {
+      if (restoreFocusRef.current) restoreFocus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (recoveringSetup) {
+      dialogRef.current?.focus();
+      return;
+    }
     const frame = window.requestAnimationFrame(() => {
       const dialog = dialogRef.current;
       const active = document.activeElement;
@@ -407,11 +423,8 @@ export function MultiSpawnDialog({
         promptRef.current?.focus();
       }
     });
-    return () => {
-      window.cancelAnimationFrame(frame);
-      if (restoreFocusRef.current) restoreFocus();
-    };
-  }, [open]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, recoveringSetup]);
 
   useEffect(() => {
     if (!open) return;
@@ -433,6 +446,62 @@ export function MultiSpawnDialog({
     document.addEventListener("keydown", handleKeyDown, true);
     return () => document.removeEventListener("keydown", handleKeyDown, true);
   }, [cancelling, onClose, open]);
+
+  const launchAction = (action: () => Promise<void>): void => {
+    restoreFocusRef.current = false;
+    void action().finally(() => {
+      if (dialogRef.current?.isConnected) restoreFocusRef.current = true;
+    });
+  };
+
+  if (setupRecovery && recoveryStatus) {
+    return (
+      <DialogShell
+        ref={dialogRef}
+        tabIndex={-1}
+        backdropClassName="multi-spawn-backdrop"
+        bodyClassName="multi-spawn-dialog-body is-flush"
+        titleId="multi-spawn-title"
+        title="Duo worktree setup"
+        closeLabel="Close duo setup"
+        closeDisabled={cancelling}
+        onClose={onClose}
+        onDismiss={() => { if (!submitting && !cancelling) onClose(); }}
+        trapFocus={false}
+        footer={<>
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={cancelling || offline}
+            onClick={() => launchAction(setupRecovery.cancel)}
+          >
+            {cancelling ? "Cancelling…" : "Cancel launch"}
+          </button>
+          <button
+            type="button"
+            className="primary-button multi-spawn-launch"
+            disabled={busy || offline || recheckingRecovery || !setupRecovery.resume}
+            onClick={() => { if (setupRecovery.resume) launchAction(setupRecovery.resume); }}
+          >
+            {submitting ? "Resuming…" : "Resume duo"}
+          </button>
+        </>}
+      >
+        <MultiSpawnSetupRecoveryPanel
+          status={recoveryStatus}
+          conversations={snapshot?.conversations ?? []}
+          error={error}
+          busy={busy || offline}
+          checking={recheckingRecovery}
+          onRecheck={onRecheckRecovery}
+          onOpenChat={(ordinal) => {
+            restoreFocusRef.current = false;
+            setupRecovery.openChat(ordinal);
+          }}
+        />
+      </DialogShell>
+    );
+  }
 
   if (!snapshot || !draft) return null;
 
@@ -600,12 +669,7 @@ export function MultiSpawnDialog({
       return;
     }
     setShowIssue(false);
-    restoreFocusRef.current = false;
-    void onSubmit(draft).finally(() => {
-      if (dialogRef.current?.isConnected) {
-        restoreFocusRef.current = true;
-      }
-    });
+    launchAction(() => onSubmit(draft));
   };
 
   return (

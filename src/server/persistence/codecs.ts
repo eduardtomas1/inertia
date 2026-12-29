@@ -4,6 +4,7 @@ import { TURN_FAILURE_KINDS, type TurnFailureKind } from "../../shared/turn-life
 import { snapshotSourceSchema } from "../../shared/snapshot-schemas";
 import { previewAnnotationSchema } from "../../shared/preview-annotation";
 import { parseProjectPreferences } from "../../shared/project-preference-parsing";
+import { conversationSetupField, projectSetupField } from "./worktree-setup-repository";
 import { isContextCompaction } from "../../shared/context-compaction";
 import type { ConversationGroupMembership } from "../../shared/conversation-groups";
 import { isHtmlRenderReference } from "../../shared/html-render";
@@ -118,6 +119,7 @@ export function projectFromRow(row: ProjectRow): Project {
   return {
     ...(row.workspace_kind === "scratch" ? { workspaceKind: "scratch" as const } : {}),
     preferences: parseProjectPreferences(row.preferences_json),
+    ...projectSetupField(row),
     id: row.id,
     name: row.name,
     path: row.path,
@@ -289,6 +291,7 @@ export function conversationFromRow(row: ConversationRow): Conversation {
     attentionKind: row.attention_kind,
     branch: row.branch,
     worktreePath: row.worktree_path,
+    ...conversationSetupField(row),
     providerSessionId: row.provider_session_id,
     archivedAt: row.archived_at,
     settledAt: row.settled_at,
@@ -491,6 +494,7 @@ export function conversationShellFromRow(
     attentionKind: conversation.attentionKind,
     branch: conversation.branch,
     worktreePath: conversation.worktreePath,
+    ...(conversation.worktreeSetup ? { worktreeSetup: conversation.worktreeSetup } : {}),
     providerSessionId: conversation.providerSessionId,
     archivedAt: conversation.archivedAt,
     settledAt: conversation.settledAt,

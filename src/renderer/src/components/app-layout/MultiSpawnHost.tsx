@@ -32,6 +32,7 @@ export function MultiSpawnHost({ multiSpawn, connection, settings, actions }: {
           error={multiSpawn.error}
           recoveryGuidance={multiSpawn.recoveryGuidance}
           recoveryStatus={multiSpawn.recoveryStatus}
+          setupRecovery={multiSpawn.setupRecovery}
           recheckingRecovery={multiSpawn.recheckingRecovery}
           acknowledgingRecovery={multiSpawn.acknowledgingRecovery}
           retryingComparison={multiSpawn.retryingComparison}

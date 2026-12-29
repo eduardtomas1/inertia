@@ -221,6 +221,7 @@ export function createRunningRuntime(
               });
             }),
             independentDrains: [
+              () => agentThreads?.creation.setup.shutdown(),
               () => shutdownTrace.observe("attachments", () => initializedConversationAttachments.close()),
               ({ deadlineAt }) => shutdownTrace.observe("terminals", () => terminals.disposeAll(deadlineAt)),
               () => shutdownTrace.observe("maintenance", () => providerMaintenance.dispose()),

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type WebSocket from "ws";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
 import { RuntimeStore } from "../../src/server/database";
 import { publicRuntimeError, RuntimeRequestError, userCorrectableRuntimeError } from "../../src/server/runtime-errors";
 import { CommandIncidents } from "../../src/server/runtime/command-incidents";
@@ -16,12 +17,20 @@ import {
   RUNTIME_COMMAND_TYPES,
 } from "../../src/server/runtime/commands/command-router";
 import { createTodoCommandHandler, type TodoCommandDependencies } from "../../src/server/runtime/commands/todo-commands";
+import type { TurnInteractionCommandDependencies } from "../../src/server/runtime/commands/turn-interaction-commands";
+import { createWorktreeSetupCommandHandler } from "../../src/server/runtime/commands/worktree-setup-commands";
 import { ConversationCreationService } from "../../src/server/runtime/conversation-creation-service";
+import { createQueuedMessageRuntime } from "../../src/server/runtime/queued-message-runtime";
+import { TurnController } from "../../src/server/runtime/turns/turn-controller";
+import { WorktreeSetupService } from "../../src/server/runtime/worktree-setup-service";
+import { WorktreeSetupIncompleteError } from "../../src/server/workspace-path-authority";
 import type { ClientCommand, ProviderInfo, RuntimeMutationEvent, ServerEvent } from "../../src/shared/contracts";
 import { clientCommandSchema } from "../../src/shared/contracts/client-command";
 import { providerIdForHarness, providerNativeModelSelection } from "../../src/shared/model-routing";
 import { MAX_OPEN_TODOS, todoPromptContent } from "../../src/shared/todos";
 import { hold, isHeld, release, UPDATE_HOLD_MESSAGE } from "../../src/server/runtime/update-hold";
+import { FakeTurnProvider } from "../support/fake-turn-provider";
+import { turnControllerTestProviderInfo } from "../support/turn-controller-runtime";
 
 const roots: string[] = [];
 const stores: RuntimeStore[] = [];
@@ -37,11 +46,34 @@ const providersOn = {
   providers: [{ id: "codex", canRun: true }] satisfies Partial<ProviderInfo>[],
 };
 
+function failWorktreeSetup(store: RuntimeStore, root: string, conversationId: string, failure: "failed" | "cancelled") {
+  const { projectId } = store.conversation(conversationId);
+  const path = join(root, "worktrees", conversationId);
+  mkdirSync(path, { recursive: true });
+  const branch = `inertia/${conversationId.slice(0, 8)}`;
+  const ownershipToken = randomUUID();
+  const ticket = { projectId, conversationId, digest: "a".repeat(64), attempt: 0 };
+  const { setup } = store.conversationWorktrees;
+  store.conversationWorktrees.beginCreation(conversationId, path, branch, ownershipToken, ticket.digest);
+  store.conversationWorktrees.recordCreation(conversationId, path, branch, {
+    path, branch, ownershipToken, worktreeId: "wt", repositoryIdentity: "b".repeat(64), head: "c".repeat(40),
+    filesystemReceipt: {
+      version: 1,
+      worktreesDirectory: { device: "1", inode: "2", birthtimeNs: "3" },
+      adminDirectory: { device: "1", inode: "4", birthtimeNs: "5" },
+    },
+  });
+  expect(setup.transition(ticket, ownershipToken, "pending", "running")).toBe(true);
+  expect(setup.transition({ ...ticket, attempt: 1 }, ownershipToken, "running", "failed", failure)).toBe(true);
+  return { ...store.conversation(conversationId), worktreeSetup: setup.status(projectId, conversationId) };
+}
+
 function fixture(options: {
   start?: boolean;
   enableProviders?: boolean;
   providers?: Partial<ProviderInfo>[];
-  beforeCreate?: () => void | Promise<void>;
+  beforeCreate?: (store: RuntimeStore) => void | Promise<void>;
+  setupFailure?: "failed" | "cancelled";
 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "inertia-todo-commands-"));
   roots.push(root);
@@ -62,7 +94,13 @@ function fixture(options: {
   const creation = {
     canonicalSelection: service.canonicalSelection.bind(service),
     create: vi.fn(async (...args: Parameters<ConversationCreationService["create"]>) => {
-      await options.beforeCreate?.();
+      await options.beforeCreate?.(store);
+      if (options.setupFailure) {
+        const chat = await service.create({ ...args[0], useWorktree: false }, args[1]);
+        const held = failWorktreeSetup(store, root, chat.id, options.setupFailure);
+        if (!args[3]?.returnOnSetupFailure) throw new RuntimeRequestError("Worktree setup failed.");
+        return held;
+      }
       return await service.create(...args);
     }),
   };
@@ -128,6 +166,44 @@ function fixture(options: {
     },
   });
   return { root, store, project, creation, turns, dependencies, handler, run, startPayload, incidentSink };
+}
+
+async function reopenWithQueue(root: string) {
+  const store = new RuntimeStore(join(root, "inertia.sqlite"), root);
+  stores.push(store);
+  const provider = new FakeTurnProvider();
+  const providerInfo = () => [turnControllerTestProviderInfo()];
+  const turns = new TurnController(store, provider, new Map(), new Map(), new Map(), {
+    broadcast: vi.fn(), broadcastSnapshot: vi.fn(), providerInfo,
+  });
+  const attachments = await ConversationAttachmentStore.open(root);
+  const abort = new AbortController();
+  const queue = createQueuedMessageRuntime({
+    store, turns, enableProviders: true, providerInfo, conversationAttachments: attachments,
+    backendProfileController: {
+      validateSelection: (selection: unknown) => selection, isExternalSelection: () => false, readiness: async () => null,
+    },
+    isolatedRuns: { has: () => false }, pendingApprovals: new Map(), pendingInputs: new Map(),
+    workflows: { resolveTurnSkills: async () => ({ inputs: [], routeKey: null }), assertTurnSkillsCurrent: vi.fn() },
+    providerTerminalResumes: { isActive: () => false, acquireWhenAvailable: async () => true, release: vi.fn() },
+    broadcast: vi.fn(), broadcastSnapshot: vi.fn(), send: vi.fn(),
+  } as unknown as TurnInteractionCommandDependencies, { signal: abort.signal, track: (operation) => operation() });
+  const setup = new WorktreeSetupService({ store, dataDirectory: root, workspaceRuns: {} as never, broadcastSnapshot: vi.fn() });
+  const resolve = createWorktreeSetupCommandHandler(setup, queue.onWorktreeSetupRetried, vi.fn());
+  const skip = (conversationId: string, expectedAttempt?: number) => {
+    const { projectId } = store.conversation(conversationId);
+    const { digest, attempt } = store.conversationWorktrees.setup.status(projectId, conversationId)!;
+    return resolve(socket, {
+      type: "worktree.setup.resolve", requestId: randomUUID(),
+      payload: { projectId, conversationId, digest, attempt: expectedAttempt ?? attempt, decision: "skip" },
+    }, { kind: "main" });
+  };
+  const close = async () => {
+    abort.abort();
+    await turns.dispose();
+    await attachments.close();
+  };
+  return { store, provider, turns, queue, skip, close };
 }
 
 describe("todo command handler", () => {
@@ -289,7 +365,7 @@ describe("todo command handler", () => {
       ...startPayload(id).conversation,
       title: "x".repeat(119),
       activate: false,
-    }, command.requestId]);
+    }, command.requestId, undefined, { returnOnSetupFailure: true }]);
     const conversationId = (events.at(-1) as Extract<ServerEvent, { type: "request.result" }>).result as { conversationId: string };
     const conversation = store.conversation(conversationId.conversationId);
     expect(conversation).toMatchObject({
@@ -320,6 +396,200 @@ describe("todo command handler", () => {
       requestId: command.requestId,
       result: { kind: "todo.started", conversationId: conversation.id },
     }]);
+  });
+
+  it.each(["failed", "cancelled"] as const)("keeps one starter after %s setup and sends it only after explicit recovery across a restart", async (setupFailure) => {
+    const id = randomUUID();
+    const { store, root, project, turns, run, startPayload, creation } = fixture({
+      ...providersOn, setupFailure,
+      beforeCreate: (store) => { store.todos.update(id, { note: "Use the latest note." }); },
+    });
+    store.todos.create({ id, title: "Test recovery", note: "Old note." });
+    const payload = startPayload(id);
+    const { events, command, broadcasts } = await run("todo.start", {
+      ...payload, conversation: {
+        ...payload.conversation, useWorktree: true,
+        modelSelection: providerNativeModelSelection({ providerId: "codex", modelId: "gpt-test", reasoningEffort: "high" }),
+      },
+    });
+    const conversationId = store.todos.get(id)!.conversationId!;
+    expect(events).toEqual([{
+      type: "request.result", requestId: command.requestId, result: { kind: "todo.started", conversationId },
+    }]);
+    expect(broadcasts).toEqual([
+      { type: "conversation.queue.changed", conversationId, revision: store.orchestration.queue.revision(conversationId) },
+      { type: "conversation.detail.invalidated", conversationId },
+    ]);
+    expect(store.conversationTitleLocked(conversationId)).toBe(true);
+    expect(store.conversationShell(conversationId)?.worktreeSetup).toMatchObject({ state: "failed", failure: setupFailure });
+    const worktreePath = store.conversation(conversationId).worktreePath;
+    expect(store.orchestration.events.projection("thread", conversationId)?.value).toMatchObject({ workspaceKey: worktreePath });
+    expect(() => store.conversationPath(conversationId)).toThrow(WorktreeSetupIncompleteError);
+    expect(store.conversationDetail(conversationId)?.messages).toEqual([]);
+    expect(turns.queue).not.toHaveBeenCalled();
+    expect(turns.start).not.toHaveBeenCalled();
+    const content = "Test recovery\n\nUse the latest note.";
+    expect(store.queuedMessages.list(conversationId)).toEqual([expect.objectContaining({ id: command.requestId, content })]);
+    const duplicate = await run("todo.start", startPayload(id));
+    expect(duplicate.events).toEqual([expect.objectContaining({ type: "request.error", message: "That task is already handed to an agent." })]);
+    expect(creation.create).toHaveBeenCalledOnce();
+    store.close();
+
+    const recovered = await reopenWithQueue(root);
+    const { store: reopened, queue, provider } = recovered;
+    try {
+      await queue.start();
+      expect(reopened.todos.get(id)).toMatchObject({ conversationId, projectId: project.id });
+      expect(reopened.conversation(conversationId).worktreePath).toBe(worktreePath);
+      expect(reopened.orchestration.queue.listActive(conversationId)).toEqual([expect.objectContaining({
+        id: command.requestId, state: "waiting", queueHeld: true, createdBy: "user", creationSource: "web",
+        modelSelection: reopened.conversation(conversationId).modelSelection,
+      })]);
+      await expect(recovered.skip(conversationId, 0)).rejects.toThrow(/changed/u);
+      queue.onWorktreeSetupRetried(conversationId);
+      await queue.schedule(conversationId);
+      await expect(queue.sendNow(conversationId, command.requestId, randomUUID())).rejects.toThrow(/worktree setup/u);
+      expect(provider.runCount).toBe(0);
+      expect(reopened.latestAgentTurnForConversation(conversationId)).toBeNull();
+
+      await recovered.skip(conversationId);
+      await vi.waitFor(() => expect(provider.runCount).toBe(1));
+      expect(reopened.orchestration.queue.getItem(command.requestId)).toMatchObject({ state: "delivered", dispatchOrdinal: 1 });
+      expect(provider.input).toMatchObject({ conversationId, cwd: reopened.conversationPath(conversationId) });
+      provider.resolve({ status: "completed" });
+      await vi.waitFor(() => expect(recovered.turns.isActive(conversationId)).toBe(false));
+      queue.onWorktreeSetupRetried(conversationId);
+      await queue.schedule(conversationId);
+      expect(provider.runCount).toBe(1);
+      expect(reopened.conversationDetail(conversationId)?.messages.filter(({ role }) => role === "user").map((message) => message.content))
+        .toEqual([content]);
+    } finally {
+      await recovered.close();
+    }
+  });
+
+  it("keeps ordinary queue registration and unattended dispatch blocked during failed setup", () => {
+    const { store, root, project } = fixture();
+    const { id: conversationId } = store.createConversation(project.id, "Held");
+    failWorktreeSetup(store, root, conversationId, "failed");
+    const input = { conversationId, itemId: randomUUID(), content: "Held message", queueHeld: true };
+    const { queue } = store.orchestration;
+    expect(() => queue.enqueue(input)).toThrow(WorktreeSetupIncompleteError);
+    expect(() => queue.enqueue({ ...input, commandType: "todo.start", queueHeld: false })).toThrow(WorktreeSetupIncompleteError);
+    expect(() => queue.enqueue({ ...input, commandType: "todo.start", bootAutoResend: true })).toThrow(WorktreeSetupIncompleteError);
+    expect(queue.listActive(conversationId)).toEqual([]);
+  });
+
+  it("keeps the starter held on restart if setup finished just before shutdown", async () => {
+    const { store, root, project, run, startPayload } = fixture({ ...providersOn, setupFailure: "failed" });
+    const id = randomUUID();
+    store.todos.create({ id, title: "Recover at the user's request" });
+    const { command } = await run("todo.start", startPayload(id));
+    const conversationId = store.todos.get(id)!.conversationId!;
+    const { setup } = store.conversationWorktrees;
+    const receipt = store.conversationWorktrees.get(conversationId);
+    if (receipt?.creationState !== "created") throw new Error("Missing worktree receipt");
+    const { digest, attempt } = setup.status(project.id, conversationId)!;
+    const ticket = { projectId: project.id, conversationId, digest, attempt };
+    expect(setup.transition(ticket, receipt.ownershipToken, "failed", "running")).toBe(true);
+    expect(setup.transition({ ...ticket, attempt: attempt + 1 }, receipt.ownershipToken, "running", "succeeded")).toBe(true);
+    store.orchestration.queue.release({ conversationId, cause: "R4-preparation-retry" });
+    expect(store.orchestration.queue.getItem(command.requestId)?.queueHeld).toBe(false);
+    store.close();
+
+    const recovered = await reopenWithQueue(root);
+    try {
+      await recovered.queue.start();
+      await recovered.queue.schedule(conversationId);
+      expect(recovered.store.orchestration.queue.getItem(command.requestId)).toMatchObject({ state: "waiting", queueHeld: true });
+      expect(recovered.provider.runCount).toBe(0);
+      await recovered.queue.sendNow(conversationId, command.requestId, randomUUID());
+      await vi.waitFor(() => expect(recovered.provider.runCount).toBe(1));
+      expect(recovered.store.orchestration.queue.getItem(command.requestId)?.state).toBe("delivered");
+      recovered.provider.resolve({ status: "completed" });
+    } finally {
+      await recovered.close();
+    }
+  });
+
+  it("does not revive a removed task starter when setup is resolved", async () => {
+    const { store, root, run, startPayload } = fixture({ ...providersOn, setupFailure: "failed" });
+    const id = randomUUID();
+    store.todos.create({ id, title: "Removed starter" });
+    const { command } = await run("todo.start", startPayload(id));
+    const conversationId = store.todos.get(id)!.conversationId!;
+    store.close();
+    const recovered = await reopenWithQueue(root);
+    try {
+      await recovered.queue.start();
+      await recovered.queue.handler(socket, {
+        type: "message.queue.remove", requestId: randomUUID(), payload: { conversationId, id: command.requestId },
+      });
+      await recovered.skip(conversationId);
+      await recovered.queue.schedule(conversationId);
+      expect(recovered.store.orchestration.queue.getItem(command.requestId)?.state).toBe("cancelled");
+      expect(recovered.store.conversationDetail(conversationId)?.messages).toEqual([]);
+      expect(recovered.provider.runCount).toBe(0);
+    } finally {
+      await recovered.close();
+    }
+  });
+
+  it("records only the original message in a held chat when providers are disabled", async () => {
+    const { store, turns, run, startPayload } = fixture({ setupFailure: "failed" });
+    const id = randomUUID();
+    store.todos.create({ id, title: "Offline", note: "Keep these details." });
+    const { events } = await run("todo.start", startPayload(id));
+    const conversationId = store.todos.get(id)!.conversationId!;
+    expect(events).toEqual([expect.objectContaining({ result: { kind: "todo.started", conversationId } })]);
+    expect(store.orchestration.queue.listActive(conversationId)).toEqual([]);
+    expect(store.conversationDetail(conversationId)?.messages).toEqual([expect.objectContaining({
+      role: "user", content: "Offline\n\nKeep these details.", turnId: null,
+    })]);
+    expect(turns.queue).not.toHaveBeenCalled();
+    expect(turns.start).not.toHaveBeenCalled();
+  });
+
+  it.each(["completed", "relinked"])("rolls back the held starter if the task was %s during setup", async (change) => {
+    const id = randomUUID();
+    const { store, project, run, startPayload, turns } = fixture({
+      ...providersOn, setupFailure: "failed",
+      beforeCreate: (store) => {
+        if (change === "completed") store.todos.update(id, { completed: true });
+        else store.todos.link(id, replacement.id, { replaces: previous.id });
+      },
+    });
+    const previous = store.createConversation(project.id, "Previous");
+    const replacement = store.createConversation(project.id, "Different handoff");
+    store.todos.create({ id, title: "No longer needed" });
+    store.todos.link(id, previous.id);
+    const { events, command } = await run("todo.start", startPayload(id, previous.id));
+    expect(events).toEqual([expect.objectContaining({ type: "request.error" })]);
+    expect(store.todos.get(id)?.conversationId).toBe(change === "completed" ? previous.id : replacement.id);
+    const held = store.shellSnapshot().conversations.find((chat) => chat.worktreeSetup?.state === "failed")!;
+    expect(store.conversationWorktrees.get(held.id)?.ownsWorktree).toBe(true);
+    expect(store.orchestration.queue.getItem(command.requestId)).toBeNull();
+    expect(store.queuedMessages.pendingConversationIds()).toEqual([]);
+    expect(turns.queue).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("preserves one task starter if queueing throws with committed=%s", async (committed) => {
+    const { store, turns, run, startPayload } = fixture({ ...providersOn, setupFailure: "failed" });
+    const id = randomUUID();
+    store.todos.create({ id, title: "Preserve me" });
+    const { queue } = store.orchestration;
+    const enqueue = queue.enqueue.bind(queue);
+    vi.spyOn(queue, "enqueue").mockImplementationOnce((input) => {
+      if (committed) enqueue(input);
+      throw new Error("Queue failure");
+    });
+    const { events } = await run("todo.start", startPayload(id));
+    const conversationId = store.todos.get(id)!.conversationId!;
+    expect(events[0]?.type).toBe(committed ? "request.result" : "request.error");
+    expect(store.queuedMessages.list(conversationId).map(({ content }) => content)).toEqual(committed ? ["Preserve me"] : []);
+    expect(store.conversationDetail(conversationId)?.messages.map(({ content }) => content)).toEqual(committed ? [] : ["Preserve me"]);
+    expect(turns.queue).not.toHaveBeenCalled();
+    expect(turns.start).not.toHaveBeenCalled();
   });
 
   it("refuses to start a task while Inertia is updating and starts it once the update ends", async () => {

@@ -1,0 +1,147 @@
+.worktree-setup-choice,
+.worktree-setup-actions,
+.worktree-setup-actions label,
+.worktree-setup-review label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.worktree-setup-choice {
+  max-width: min(100%, 300px);
+}
+
+.worktree-setup-choice .setting-select {
+  max-width: 100%;
+  flex: 1 1 auto;
+  text-overflow: ellipsis;
+}
+
+.worktree-setup-note,
+.worktree-setup-review {
+  min-width: 0;
+  flex: 1 0 100%;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.worktree-setup-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 8px;
+  line-height: 1.5;
+}
+
+.worktree-setup-review + .worktree-setup-review {
+  border-top: 1px solid var(--line-soft);
+}
+
+.worktree-setup-command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 10px 12px;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  font-size: var(--text-xs);
+}
+
+.worktree-setup-command > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.worktree-setup-command dt {
+  flex: 0 0 84px;
+  color: var(--text-muted);
+}
+
+.worktree-setup-command dd {
+  min-width: 0;
+  flex: 1 1 150px;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.worktree-setup-command code {
+  font-family: var(--font-mono);
+  unicode-bidi: isolate;
+}
+
+.worktree-setup-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  font-size: var(--text-sm);
+}
+
+.worktree-setup-actions > :is(span, label) {
+  flex-basis: 100%;
+  padding-inline: 10px;
+  white-space: normal;
+}
+
+.worktree-setup-actions > .worktree-setup-command {
+  min-width: 0;
+  flex-basis: 100%;
+  max-height: min(18vh, 156px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.worktree-setup-actions input,
+.worktree-setup-review input {
+  flex: none;
+  accent-color: var(--accent-fill);
+}
+
+.worktree-setup-review .worktree-setup-risk,
+.worktree-setup-review label {
+  color: var(--text);
+}
+
+.worktree-setup-review label small {
+  display: block;
+  color: var(--text-muted);
+  font-size: inherit;
+}
+
+.worktree-setup-details {
+  margin-inline: 10px;
+}
+
+.worktree-setup-details summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  margin-block: 6px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.worktree-setup-details[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.worktree-setup-details summary:focus-visible,
+.worktree-setup-actions :focus-visible,
+.worktree-setup-review input:focus-visible {
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 2px;
+}
+
+@container project-settings (max-width: 440px) {
+  .worktree-setup-choice {
+    width: 100%;
+    max-width: 100%;
+  }
+}

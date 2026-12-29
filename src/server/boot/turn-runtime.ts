@@ -181,6 +181,7 @@ export function createTurnRuntime(
     providerInfo: () => boot.providerInfo, broadcastSnapshot: flushSnapshot,
     broadcastConversationShell, pendingInputs, pendingApprovals, broadcast,
     messageQueue: () => queuedMessages,
+    onWorktreeReady: (id) => queuedMessages?.onWorktreeSetupRetried(id),
     conversationAttachments: initializedConversationAttachments,
     agentBrowser: options.agentBrowser, watcherPolicy, delegation: delegation.service,
     desktop: options.desktop,
@@ -196,7 +197,7 @@ export function createTurnRuntime(
     turns,
     dataDirectory,
     () => boot.providerInfo,
-    { workspaceRuns, runtimeClosed: () => boot.closed, databaseWrites },
+    { workspaceRuns, setup: agentThreads.creation.setup, runtimeClosed: () => boot.closed, databaseWrites },
   );
   boot.duoLaunchCoordinator = duoLaunchCoordinator;
   duoLaunches = duoLaunchCoordinator;
@@ -226,11 +227,6 @@ export function createTurnRuntime(
     usageLimitHold: createCachedAccountUsageLimitHold(store, (providerId, model, cwd) => usageRuntime?.service.cachedNativeAccount(providerId, model, cwd) ?? null),
   });
   compactions.onSettled((conversationId) => queuedMessages?.onCompactionSettled(conversationId));
-  const recordWorktreeCreation = store.conversationWorktrees.recordCreation.bind(store.conversationWorktrees);
-  store.conversationWorktrees.recordCreation = (conversationId, plannedPath, plannedBranch, identity) => {
-    recordWorktreeCreation(conversationId, plannedPath, plannedBranch, identity);
-    queuedMessages?.onWorktreeSetupRetried(conversationId);
-  };
   scheduledTasks = createScheduledTaskRuntime({
     store, creation: () => agentThreads?.creation, messageQueue: () => queuedMessages,
     providerInfo: () => boot.providerInfo,

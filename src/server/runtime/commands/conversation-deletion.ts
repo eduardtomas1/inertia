@@ -245,6 +245,7 @@ async function deleteConversationWithCleanup(
             exclusiveReservationHeld = deletionReservationId;
           }
           await holdGoalReads({ checkoutPath: ownedWorktree.path });
+          assertConversationDeletable(dependencies, conversation.id);
           const removal = await removeOwnedWorktree(
             projectPath,
             ownedWorktree.path,
@@ -498,6 +499,9 @@ async function preflightConversationDelete(
 }
 
 function assertConversationDeletable(dependencies: ConversationDeletionDependencies, conversationId: string): void {
+  if (dependencies.store.conversationWorktrees.setup.blocksRemoval(conversationId)) {
+    throw new RuntimeRequestError("Finish worktree setup or confirm process cleanup before deleting this chat.");
+  }
   dependencies.watchers?.assertConversationDeletable?.(conversationId);
   if (dependencies.store.contextPackets.hasDraftForTargetWithoutMessages(conversationId)) {
     throw new RuntimeRequestError(

@@ -55,6 +55,7 @@ import type {
 } from "./rows";
 import type { RuntimeStoreSnapshot } from "./types";
 import { CONVERSATION_HAS_HISTORY_SQL } from "./conversation-provider-policy";
+import { WORKTREE_SETUP_STATUS_SQL } from "./worktree-setup-repository";
 import { listedConversationSql } from "./conversation-lineage";
 import { MAX_CONVERSATION_HISTORY_BYTES, type ConversationHistoryRequest } from "../../shared/conversation-history";
 import {
@@ -191,7 +192,7 @@ export class SnapshotRepository {
     const state = this.state();
     return {
       projects: (this.context.database.prepare("SELECT * FROM projects ORDER BY updated_at DESC, id ASC").all() as ProjectRow[]).map(projectFromRow),
-      conversations: (this.context.database.prepare("SELECT * FROM conversations ORDER BY updated_at DESC, id ASC").all() as ConversationRow[]).map(conversationFromRow),
+      conversations: (this.context.database.prepare(`SELECT conversations.*, ${WORKTREE_SETUP_STATUS_SQL} FROM conversations ORDER BY updated_at DESC, id ASC`).all() as ConversationRow[]).map(conversationFromRow),
       agentTurns: (this.context.database.prepare("SELECT * FROM agent_turns ORDER BY requested_at ASC, id ASC").all() as AgentTurnRow[]).map(agentTurnFromRow),
       turnGitArtifacts: (this.context.database.prepare(
         "SELECT * FROM turn_git_artifacts ORDER BY created_at ASC, id ASC",
@@ -303,7 +304,7 @@ export class SnapshotRepository {
       : { sql: "", parameters: [] };
     const limit = Math.min(Math.max(1, Math.trunc(request.limit ?? ARCHIVED_CONVERSATIONS_PAGE_SIZE)), ARCHIVED_CONVERSATIONS_PAGE_SIZE);
     const rows = (this.context.database.prepare(`
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
+      SELECT conversations.*, ${WORKTREE_SETUP_STATUS_SQL}, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
       FROM conversations WHERE ${where}${after.sql}
       ORDER BY conversations.archived_at DESC, conversations.id ASC
       LIMIT ?
@@ -411,7 +412,7 @@ export class SnapshotRepository {
       `).all(...parameters) as PullRequestFollowRow[]).map((row) => [row.conversation_id, row] as const),
     ) : null;
     return (cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
+      SELECT conversations.*, ${WORKTREE_SETUP_STATUS_SQL}, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
       FROM conversations WHERE ${where} ORDER BY updated_at DESC, id ASC
     `).all(...parameters) as ConversationShellRow[]).map((row) => {
       const shell = conversationShellFromRow(row, latestTurns.get(row.id) ?? null);
@@ -422,14 +423,14 @@ export class SnapshotRepository {
 
   private conversationRow(conversationId: string): ConversationShellRow | undefined {
     return cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
+      SELECT conversations.*, ${WORKTREE_SETUP_STATUS_SQL}, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history
       FROM conversations WHERE id = ?
     `).get(conversationId) as ConversationShellRow | undefined;
   }
 
   conversationShell(conversationId: string): ConversationShell | null {
     const row = cachedStatement(this.context.database, `
-      SELECT conversations.*, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history, f.*
+      SELECT conversations.*, ${WORKTREE_SETUP_STATUS_SQL}, ${CONVERSATION_HAS_HISTORY_SQL} AS has_history, f.*
       FROM conversations LEFT JOIN pull_request_follows f ON f.conversation_id = conversations.id
       WHERE conversations.id = ?
     `).get(conversationId) as (ConversationShellRow & PullRequestFollowRow) | undefined;

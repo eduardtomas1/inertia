@@ -79,10 +79,6 @@ export function detachedChatCommandRejection(
     resources.turnConversationId(turnId) === authority.conversationId;
   const ownsSavedAnswer = (savedAnswerId: string): boolean =>
     resources.savedAnswerConversationId(savedAnswerId) === authority.conversationId;
-  const ownsRun = (runId: string): boolean => snapshot().runs.some(
-    ({ id, conversationId }) =>
-      id === runId && conversationId === authority.conversationId,
-  );
 
   switch (command.type) {
     case "conversation.detail.subscription":
@@ -255,8 +251,14 @@ export function detachedChatCommandRejection(
     case "activity.mark-seen":
     case "activity.acknowledge":
     case "activity.stop":
-    case "activity.dismiss":
-      return ownsRun(command.payload.runId) ? null : REJECTION;
+    case "activity.dismiss": {
+      const run = snapshot().runs.find(({ id }) => id === command.payload.runId);
+      if (run?.conversationId !== authority.conversationId) return REJECTION;
+      if (command.type === "activity.stop" && run.kind === "source-control" && shell()?.worktreeSetup) {
+        return "Use the main window to stop worktree setup.";
+      }
+      return null;
+    }
     case "git.refresh":
     case "git.diff":
     case "git.workspace.refresh":

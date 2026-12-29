@@ -53,6 +53,7 @@ interface AgentThreadRuntimeDependencies {
   watcherPolicy?: AgentContextWatcherPolicy;
   backendCredentials?: RuntimeBackendCredentialBroker;
   lifetime?: AbortSignal;
+  onWorktreeReady?(conversationId: string): void;
   delegation?: import("./delegation/task-service").DelegationTaskService;
   scheduledTasks?(): import("./scheduled-tasks/scheduled-task-service").ScheduledTaskService | undefined;
   providerInfo(): readonly ProviderInfo[];

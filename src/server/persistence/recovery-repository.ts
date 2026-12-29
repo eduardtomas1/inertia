@@ -145,6 +145,11 @@ export class RecoveryRepository {
           WHERE id = ? AND terminal_assistant_message_id IS NOT NULL)
     `);
     this.database.transaction(() => {
+      this.database.prepare(`
+        UPDATE conversation_worktree_ownership SET setup_state = 'failed', setup_failure = 'interrupted'
+        WHERE owns_worktree = 1 AND creation_state = 'created'
+          AND setup_state IN ('pending', 'running', 'failed') AND setup_state <> 'failed'
+      `).run();
       markWorkspaceRuns.run(now);
       markSubagents.run(now, now);
       for (const { id } of interrupted) {

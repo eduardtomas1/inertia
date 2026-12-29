@@ -845,6 +845,7 @@ export type CustomAgentImportResult =
   | { status: "rejected"; message: string };
 
 export interface DesktopBridge {
+  dictation: import("./dictation").DictationBridge;
   /** Identifies the main workbench or one main-owned fixed-chat renderer. */
   getWindowContext: () => Promise<DesktopWindowContext>;
   /** Opens one native, fixed-conversation chat window or focuses its existing owner. */

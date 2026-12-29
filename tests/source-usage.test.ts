@@ -129,6 +129,7 @@ describe("source usage inventory", () => {
     expect(report.toolingRoots).toContain("docs/pr-evidence/legacy-368/legacy-backfill-evidence.ts");
     expect(report.productionRoots).toEqual(expect.arrayContaining([
       "src/main/index.ts",
+      "src/main/dictation-worker.ts",
       "src/main/linux-file-icon-worker.ts",
       "src/main/snapshot-shortcut-worker.ts",
       "src/server/runtime-worker.ts",
@@ -142,6 +143,7 @@ describe("source usage inventory", () => {
       "src/preload/mascot.ts",
       "src/preload/preview-agent-privacy.ts",
       "src/renderer/private-connect/src/main.tsx",
+      "src/renderer/src/components/dictation/capture.worklet.ts",
       "src/renderer/src/mascot/main.ts",
       "src/renderer/src/workers/diff-parser.worker.ts",
     ]));

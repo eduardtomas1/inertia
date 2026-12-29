@@ -54,6 +54,7 @@ describe("main window preload", () => {
       "copyText",
       "createPrivateConnectInvitation",
       "denyPrivateConnectPairing",
+      "dictation",
       "downloadAppUpdate",
       "exportCustomAgents",
       "exportDiagnostics",

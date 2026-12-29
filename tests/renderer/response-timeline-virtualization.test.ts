@@ -32,6 +32,7 @@ import {
   type ResponseTurn,
 } from "../../src/renderer/src/utils/responseTimeline";
 import {
+  createTimelineMinimapSelector,
   estimateCompletedTurnSpacing,
   groupSubagentsByTurn,
   readerScrollReachesLatest,
@@ -383,8 +384,25 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     const plain = buildItem({ id: "plain-digest", request: digest, answer: "SILENT" });
     expect(estimateTimelineRowSize(checkItem)).toBeLessThan(estimateTimelineRowSize(plain));
     expect(estimateTimelineItemRenderWeight(checkItem)).toBeLessThan(estimateTimelineItemRenderWeight(plain));
-    expect(buildTimelineMinimapMarkers(checkItem.kind === "turn" ? [checkItem.turn] : [])[0]?.label)
+    expect(buildTimelineMinimapMarkers([checkItem])[0]?.label)
       .toBe("Check 4 · 9 events");
+  });
+
+  it("retains the index through stream updates and redacts bounded previews", () => {
+    const item = buildItem({
+      id: "index", request: "Check password=sensitive and [docs](https://example.com/" + "a".repeat(1200) + ")",
+      answer: "See https://dev:hidden@example.org and ghp_1234567890 " + "x".repeat(1000),
+    });
+    if (item.kind !== "turn") throw new Error("Missing turn");
+    const select = createTimelineMinimapSelector();
+    const first = select([item]);
+    expect(first[0].label).toBe("Check [redacted] and docs");
+    expect(first[0].summary).not.toMatch(/hidden|ghp_|1234567890/u);
+    expect(first[0].summary).toHaveLength(240);
+    expect(select([{ ...item, turn: { ...item.turn, toolCallCount: 9 } }])).toBe(first);
+    const next = select([{ ...item, turn: { ...item.turn, terminalAssistantMessage: null } }]);
+    expect(next).not.toBe(first);
+    expect(next[0].summary).toBeNull();
   });
 
   it("sizes a flagged Duo judge brief as its compact card, not as the long prompt", () => {
@@ -414,7 +432,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     expect(flagged).toBeLessThan(estimateTimelineRowSize(plain));
     expect(flagged).toBeLessThan(estimateTimelineRowSize(buildItem({ id: "duo-short", answer: "A is stronger." })) + 136);
     expect(responseTimelineArticleLabel(item!)).toBe("Turn 1: Comparing A and B");
-    expect(buildTimelineMinimapMarkers(item!.kind === "turn" ? [item!.turn] : [])[0]?.label).toBe("Comparing A and B");
+    expect(buildTimelineMinimapMarkers([item!])[0]?.label).toBe("Comparing A and B");
   });
 
   it("virtualizes short histories with bounded input scans when content is heavy", () => {
@@ -1094,7 +1112,7 @@ describe("quiet-ledger timeline virtualization estimates", () => {
     expect(timeline[0]?.id).toBe("turn-000");
     expect(timeline.at(-1)?.id).toBe("turn-599");
     expect(shouldVirtualizeTimeline(timeline.length)).toBe(true);
-    expect(buildTimelineMinimapMarkers(responseTurns(timeline))).toHaveLength(40);
+    expect(buildTimelineMinimapMarkers(timeline)).toHaveLength(count);
     expect(estimates.every((estimate) => Number.isInteger(estimate) && estimate >= 160)).toBe(true);
     expect(estimates.reduce((total, estimate) => total + estimate, 0)).toBeLessThan(count * 430);
 

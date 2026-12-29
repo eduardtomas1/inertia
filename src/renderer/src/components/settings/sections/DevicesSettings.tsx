@@ -7,6 +7,7 @@ import {
   loadSnapshotSettings,
 } from "../../settingsSectionLoaders";
 import { SettingsSectionFallback } from "../SettingsSectionFallback";
+import { DictationSettings } from "../../dictation/DictationSettings";
 
 export const loadDevicesSections = (): Promise<unknown> => Promise.all([
   loadConnectionsAndDevicesSettings(),
@@ -33,6 +34,7 @@ export function DevicesSettings({
     <>
       <PrivateConnect projects={projects} />
       <Snapshots />
+      <DictationSettings />
       <Discord disabled={disabled} repositoryUrl={repositoryUrl} onUpdate={onUpdate} />
     </>
   );

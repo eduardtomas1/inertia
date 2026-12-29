@@ -99,10 +99,10 @@ describe("duration-aware Windows test shards", () => {
       loadWindowsDurationManifest(),
     ]);
     expect(manifest.source).toMatchObject({
-      workflowRunId: 46305718020,
-      headSha: "585b07b84131cde245d7cfc89752d50c0870cf71",
+      workflowRunId: 52474591385,
+      headSha: "c81130b291e25af90e00705667a9256806893a9f",
       conclusion: "success",
-      jobIds: [141643712665, 141643713391, 141643713757, 141643714555],
+      jobIds: [162404175480, 162404176324, 162404176827, 162404175958],
     });
     const measuredFiles = Object.keys(manifest.durationsMs);
     expect(measuredFiles.length).toBeGreaterThanOrEqual(Math.floor(files.length * 0.9));

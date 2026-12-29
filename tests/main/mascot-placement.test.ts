@@ -6,7 +6,7 @@ import {
   mascotBounds, mascotDisplay, mascotPosition, readMascotWindowState, rememberMascotPosition, supportsMascotPlacement, writeMascotWindowState,
 } from "../../src/main/mascot-placement";
 import { mascotChatChoices } from "../../src/shared/mascot-choices";
-import { emptyMascotStatus, parseMascotChats, parseMascotPreferences, parseMascotStatus, type MascotStatus } from "../../src/shared/mascot";
+import { emptyMascotStatus, MASCOT_CHARACTERS, parseMascotChats, parseMascotPreferences, parseMascotStatus, type MascotStatus } from "../../src/shared/mascot";
 import { parseRuntimeWorkerCommand, parseRuntimeWorkerEvent } from "../../src/node/runtime-process-protocol";
 
 const primary = { workArea: { x: 0, y: 24, width: 1440, height: 876 } };
@@ -84,6 +84,24 @@ describe("mascot placement and contracts", () => {
       expect(readMascotWindowState(path).preferences.enabled).toBe(false);
       writeFileSync(path, " ".repeat(2048));
       expect(readMascotWindowState(path).preferences.enabled).toBe(false);
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it("round trips every character and status view without accepting extra fields or paths", () => {
+    const directory = mkdtempSync(join(tmpdir(), "mascot-character-"));
+    try {
+      const path = join(directory, "state.json");
+      const preferences = { enabled: true, motion: false, statusOnly: true };
+      for (const character of MASCOT_CHARACTERS) {
+        writeMascotWindowState(path, { preferences: { ...preferences, character }, positions: [] });
+        expect(readMascotWindowState(path).preferences).toEqual({ ...preferences, character });
+      }
+      for (const change of [
+        { character: "../file" }, { character: "toString" }, { character: null }, { character: undefined },
+        { character: ["orbit"] }, { statusOnly: 1 }, { statusOnly: null }, { extra: false },
+      ]) expect(parseMascotPreferences({ ...preferences, ...change })).toBeNull();
+      const inherited = Object.assign(Object.create({ character: "orbit" }), { enabled: true, motion: true, extra: 1 });
+      expect(parseMascotPreferences(inherited)).toBeNull();
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 

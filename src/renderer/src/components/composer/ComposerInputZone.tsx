@@ -85,6 +85,7 @@ interface ComposerInputZoneProps {
   reservedCharacters?: number;
   citationChips?: ReactNode;
   onMessageChange: (message: string) => void;
+  onDictationKey?: (event: React.KeyboardEvent) => boolean;
   onNavigatePromptHistory: (
     direction: ComposerPromptHistoryDirection,
   ) => boolean;
@@ -157,6 +158,7 @@ export function ComposerInputZone({
   reservedCharacters = 0,
   citationChips,
   onMessageChange,
+  onDictationKey,
   onNavigatePromptHistory,
   onImportAttachments,
   onSubmit,
@@ -609,6 +611,7 @@ export function ComposerInputZone({
                 : undefined,
               false,
             )) return;
+            if (onDictationKey?.(event)) return;
             if (
               slashMenuVisible
               && matchingSlashCommands.length > 0

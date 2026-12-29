@@ -1,0 +1,92 @@
+.dictation-dialog {
+  --dialog-width: 448px;
+  font-size: var(--text-sm);
+  line-height: var(--leading-chrome);
+}
+.dictation-models {
+  display: grid;
+  padding: 0;
+  margin: 6px 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  min-width: 0;
+}
+.dictation-models label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.dictation-models label + label {
+  border-top: 1px solid var(--line);
+}
+.dictation-models:not(:disabled) label:hover {
+  background: var(--fill);
+}
+.dictation-models label:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.dictation-models input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.dictation-models label > span {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+.dictation-models strong {
+  font-weight: 550;
+}
+.dictation-models small,
+.dictation-progress,
+.dictation-options,
+.dictation-credit,
+.dictation-shortcut {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.dictation-models .dictation-current {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+}
+.dictation-progress > div,
+.dictation-options,
+.dictation-options label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dictation-options,
+.dictation-progress {
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.dictation-options select {
+  max-width: 170px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 5px;
+  border-radius: var(--radius-xs);
+  font: inherit;
+}
+.dictation-progress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 8px;
+  appearance: none;
+}
+.dictation-credit {
+  margin: 12px 0 0;
+}
+.dictation-error {
+  color: var(--danger);
+  margin-bottom: 0;
+}

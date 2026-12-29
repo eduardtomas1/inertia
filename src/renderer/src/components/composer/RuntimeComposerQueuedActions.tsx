@@ -350,7 +350,7 @@ export function RuntimeComposerQueuedActions({
           <button
             type="button"
             className="composer-queue-send"
-            disabled={editSession.saving}
+            disabled={editSession.locked}
             onClick={() => void editSession.onDiscard()}
           >
             Discard
@@ -359,7 +359,7 @@ export function RuntimeComposerQueuedActions({
           <button
             type="button"
             className="composer-queue-send"
-            disabled={!editSession.dirty || editSession.isCleared || editSession.saving}
+            disabled={!editSession.dirty || editSession.isCleared || editSession.locked}
             onClick={() => void editSession.onSave()}
           >
             {editSession.saving ? "Saving…" : "Save"}
@@ -368,7 +368,7 @@ export function RuntimeComposerQueuedActions({
         <button
           type="button"
           className="composer-queue-send"
-          disabled={editSession.saving}
+          disabled={editSession.locked}
           onClick={editSession.onCancel}
         >
           Cancel

@@ -15,7 +15,7 @@ export const MASCOT_SPRITE_STEPS = [
   "Export template to get a folder with the five built-in images, a README and template.json.",
   `Replace each PNG with your own art in any image editor. Keep the file names and the ${SIZE} size.`,
   "Import sprites and choose that folder. Nothing changes until you apply.",
-  "Check the preview, then apply. Reset to default brings the built-in mascot back at any time.",
+  "Check the preview, then apply. Switch characters to keep your sprites for later. Reset to default removes them.",
 ] as const;
 
 export const MASCOT_SPRITE_RULES = [

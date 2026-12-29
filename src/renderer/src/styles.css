@@ -7734,6 +7734,10 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
   margin-bottom: 0;
 }
 
+.response-timeline:has(> .timeline-minimap-anchor) {
+  min-height: 100%;
+}
+
 .timeline-minimap-anchor {
   position: sticky;
   top: 50%;
@@ -7745,46 +7749,23 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
 
 .timeline-minimap {
   position: absolute;
-  left: var(--timeline-minimap-left);
-  width: 36px;
-  max-height: min(440px, calc(100cqh - 80px));
-  pointer-events: auto;
   transform: translateY(-50%);
+  user-select: none;
+  transition: opacity 150ms;
 }
 
-/* Match Codex's compact prompt rail while preserving a stable pointer target. */
-.timeline-minimap-track {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  max-height: inherit;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 4px 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-behavior: smooth;
-  scrollbar-width: none;
-}
-
-.timeline-minimap-track::-webkit-scrollbar {
-  display: none;
+.timeline-minimap[data-persistent="false"]:not(:hover, :focus-within) {
+  opacity: 0;
 }
 
 .timeline-minimap button {
-  --timeline-marker-progress: 0;
-  position: relative;
-  z-index: 1;
-  display: flex;
-  width: 36px;
-  min-width: 36px;
-  height: 10px;
-  min-height: 10px;
-  align-items: center;
+  position: absolute;
   padding: 0;
   border: 0;
   background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  color: var(--text);
 }
 
 .timeline-minimap button:focus-visible {
@@ -7793,62 +7774,95 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
   border-radius: var(--radius-xs);
 }
 
-.timeline-minimap button::before {
+.timeline-minimap-track {
+  inset: -4px 0;
+  width: 100%;
+}
+
+.timeline-minimap-strip {
   position: absolute;
-  top: 50%;
   left: 0;
-  z-index: 0;
-  width: calc(6px + 20px * var(--timeline-marker-progress));
+  width: min(24px, 100%);
   height: 2px;
-  border-radius: var(--radius-xs);
+  border-radius: 999px;
   background: var(--text-muted);
-  content: "";
-  opacity: 0.4;
-  transform: translateY(-50%);
-  transition: width var(--dur) linear(0, 0.398 10%, 0.682 20%, 0.843 30%, 0.925 40%, 0.972 50%, 1.004 60%, 1.008 70%, 1.003 80%, 1);
+  opacity: 0.25;
+  transform-origin: left center;
+  transition: opacity 150ms, transform 150ms;
+}
+
+.timeline-minimap-strip[data-emphasized="true"] {
+  opacity: 0.6;
+}
+
+.timeline-minimap-strip[data-in-view="true"] {
+  background: var(--text);
+  opacity: 0.55;
+}
+
+.timeline-minimap .timeline-step {
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-xs);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 150ms;
+}
+
+.timeline-step.previous {
+  bottom: calc(100% + 6px);
+}
+
+.timeline-step.next {
+  top: calc(100% + 6px);
+}
+
+.timeline-minimap .timeline-step:is(:hover, :focus-visible) {
+  opacity: 1;
+  background: var(--fill);
+}
+
+.timeline-minimap .timeline-step:disabled {
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .timeline-minimap-preview {
   position: absolute;
-  top: 50%;
-  left: 36px;
-  z-index: 2;
-  display: block;
-  width: min(320px, calc(100vw - 76px));
-  padding: 8px 12px;
+  left: 32px;
+  width: min(320px, calc(100cqw - 44px));
+  padding: 12px;
   border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
   background: var(--surface-raised);
   box-shadow: var(--shadow-float);
   color: var(--text);
-  font-size: var(--text-sm);
-  line-height: var(--leading-chrome);
+  font-size: var(--text-base);
+  line-height: 20px;
   overflow-wrap: anywhere;
   pointer-events: none;
-  text-align: left;
+  text-align: start;
   transform: translateY(-50%);
-  white-space: normal;
   animation: timeline-minimap-preview-in var(--dur-fast) var(--ease);
-  position-anchor: --timeline-minimap-preview-anchor;
-  top: anchor(center);
-}
-
-.timeline-minimap-preview > strong,
-.timeline-minimap-preview-summary {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
 }
 
 .timeline-minimap-preview > strong {
-  font-size: var(--text-sm);
+  display: block;
   font-weight: 500;
-  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .timeline-minimap-preview-summary {
+  display: -webkit-box;
+  overflow: hidden;
   margin-top: 4px;
   color: var(--text-muted);
+  -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
 
@@ -7858,48 +7872,16 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
   }
 }
 
-/* Let the hovered or keyboard-focused prompt lead a restrained line swell. */
-.timeline-minimap button[data-emphasized="true"] + button + button + button,
-.timeline-minimap button:has(+ button + button + button[data-emphasized="true"]) {
-  --timeline-marker-progress: 0.2;
-}
-
-.timeline-minimap button[data-emphasized="true"] + button + button,
-.timeline-minimap button:has(+ button + button[data-emphasized="true"]) {
-  --timeline-marker-progress: 0.4;
-}
-
-.timeline-minimap button[data-emphasized="true"] + button,
-.timeline-minimap button:has(+ button[data-emphasized="true"]) {
-  --timeline-marker-progress: 0.7;
-}
-
-.timeline-minimap button[data-emphasized="true"] {
-  --timeline-marker-progress: 1;
-  anchor-name: --timeline-minimap-preview-anchor;
-}
-
-.timeline-minimap button[data-emphasized="true"]::before {
-  background: var(--text-muted);
-  opacity: 1;
-}
-
-.timeline-minimap button[aria-current="true"]::before {
-  width: max(14px, calc(6px + 20px * var(--timeline-marker-progress)));
-  background: var(--text);
-  opacity: 0.85;
-}
-
-.timeline-minimap button[aria-current="true"][data-emphasized="true"]::before {
-  opacity: 1;
+@media (pointer: coarse) {
+  .timeline-minimap[data-persistent="false"] {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .timeline-minimap-track {
-    scroll-behavior: auto;
-  }
-
-  .timeline-minimap button::before {
+  .timeline-minimap,
+  .timeline-minimap-strip,
+  .timeline-minimap .timeline-step {
     transition: none;
   }
 
@@ -7914,13 +7896,14 @@ html.is-resizing-horizontal * { cursor: row-resize !important; user-select: none
     outline-offset: -2px;
   }
 
-  .timeline-minimap button::before {
+  .timeline-minimap-strip {
     background: CanvasText;
     forced-color-adjust: none;
   }
 
-  .timeline-minimap button[aria-current="true"]::before {
+  .timeline-minimap-strip[data-in-view="true"] {
     background: Highlight;
+    opacity: 1;
   }
 }
 

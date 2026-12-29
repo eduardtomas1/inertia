@@ -47,6 +47,25 @@ Claude Code also compacts a chat on its own when it nears a size. By default tha
 
 Codex does the same at about 95% of the model's context. **Auto-compact Codex chats after** sets **200K**, **300K** (the default) or **400K tokens**, or **Codex default**. Inertia sends it from a chat's second turn on, once Codex has reported that model's context, and never above 90% of it: a 258K-token model compacts at about 233K. It applies to Codex signed in with ChatGPT and to an OpenAI API key, not to custom backends.
 
+## Local dictation
+
+1. Click the microphone in a desktop chat or press **Ctrl+Shift+D** (**Cmd+Shift+D** on macOS) in the message box. On first use, Inertia downloads Whisper Base (85 MB) and verifies the file. You can cancel with **Esc**. To choose another model first, right-click the microphone.
+2. Once the model is ready, click the microphone again and allow microphone access. Future clicks start recording directly. The timer and sound level show when Inertia is listening.
+3. Select **Finish**, press the shortcut again, or press **Enter** to transcribe. **Esc** discards the recording. Recording stops automatically at five minutes.
+4. Review the draft, then send it. Speech replaces the text you selected or goes at the cursor. If you type while dictating, Inertia appends the transcript to preserve your edits.
+
+Audio stays in memory on your computer. Dictation works offline after the download and needs no API key. The resulting text follows the same draft and sending rules as text you type.
+
+Right-click the microphone or open **Settings → Devices & integrations → Voice** to change models, choose a Whisper language or remove a download. Whisper defaults to automatic language detection. If access is denied, check the microphone permissions for Inertia in your operating system.
+
+| Model | Download | Best for |
+|---|---:|---|
+| [Whisper Base](https://huggingface.co/handy-computer/whisper-base-gguf) | 85 MB | Starting with a small download, 99 languages |
+| [Whisper Small](https://huggingface.co/handy-computer/whisper-small-gguf) | 270 MB | Higher accuracy across the same languages |
+| [Parakeet v3](https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf) | 740 MB | Fast transcription in 25 European languages with automatic detection |
+
+Inertia uses [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) and Handy's Q8 GGUF conversions of [OpenAI Whisper](https://github.com/openai/whisper) and [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The engine supports x64 and ARM64 on macOS and Linux. On Windows use the x64 build with the [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe) version 14.40 or newer.
+
 ## Follow the work
 
 - A finished turn shows its answer and folds the work behind one row, **Worked for 3m 2s** or **Stopped after 12s**. Open it to see the steps in the order they ran, with each block's time on hover. Approvals, questions, failures, changed files and called custom agents stay outside the fold, and each turn keeps your choice while the window is open.
@@ -59,6 +78,7 @@ Codex does the same at about 95% of the model's context. **Auto-compact Codex ch
 - **Daily work** in the sidebar summarizes processed tokens, agent runtime and conversations.
 - When an agent delegates work, the tool row that started it shows the task instead: what it is doing, which agent runs it, its model, its state and how long it has run, with the step it is on now. Open **Steps** for its most recent tool calls and **Result** for what it returned. A model marked *(requested)* is what the parent asked for; Inertia shows the model the agent actually used once the provider reports it. Commands an agent runs in the background appear the same way with their command, as *Running in background*, *Finished*, *Failed* or *Stopped*.
 - The **Background tasks** panel lists delegated agents and background commands for the whole chat, titled by what they do, with the agent's role on the line below. **Stop** ends one Claude task or background command, even one Claude has only just started, and **Move to background** lets a Claude agent that the parent is waiting on keep working while the parent continues. Codex child agents show their recent steps here and under the turn; Cursor reports only finished tasks, and Kimi Code and Antigravity report none.
+- After two prompts, the index along the left edge shows where you are in the chat. Hover over a mark to preview the request and its answer, then click to jump. In a narrow chat, move to the left edge to reveal the index. With the index focused, use ↑, ↓, Home or End to preview, Enter to jump and Esc to dismiss.
 - Switching between chats in the same window preserves your reading position. **Jump to latest** resumes following new content. This navigation memory lasts while the window remains open.
 
 If a Claude provider update requires a fresh native session, Inertia supplies a bounded excerpt of this chat’s recent visible messages as historical reference. The execution context records any truncation. Recovery is omitted if it cannot fit alongside your selected context within the turn limits. Hidden provider state, attachment contents and tool output are not recovered; compatible native sessions continue normally.
@@ -228,7 +248,15 @@ Press ⌘K (Ctrl+K elsewhere) to find commands, projects, chats and saved messag
 
 ## Optional desktop mascot
 
-Turn on the mascot in **Settings → Notifications** for a movable companion that previews progress, questions, approvals and results in a small bubble. Click the bubble to open the chat; right-click to pause or hide it. **Animate mascot** in the same place pauses or resumes its animation. The bubble shows the chat that needs you most and lists up to five other active or unread chats; click one to open it. Hiding lasts until you choose **Unhide** in Settings, **Show mascot** in the Window menu or the macOS Dock menu, or restart Inertia.
+In **Settings → Notifications → Desktop mascot**, choose a character and turn on **Show mascot**. **Classic** is the default. The nine 3D characters are **Orbit**, **Sprout**, **Ember**, **Pip**, **Button**, **Inky**, **Wisp**, **Byte** and **Comet**. Select **Custom** to return to an imported character.
+
+Use **Preview** to compare poses without changing the live status. The 3D characters show a question mark for input, a shield for approval, a warning triangle when work fails or stops unexpectedly, and a check mark when it finishes.
+
+The bubble shows the chat that needs you most and up to five other active or unread chats. Click the bubble or a row to open that chat. Choose **Auto** to pin a chat, then **Pinned → Most urgent chat** to return to automatic selection.
+
+For screen sharing, turn on **Status only** in Settings or the mascot’s right-click menu. The mascot follows the most urgent chat and shows a single line without names, messages or other chat previews. Clicking it still opens the full chat in Inertia. Turn the option off to return to your previous pin if that chat is still available.
+
+Drag the character to move it. Right-click to pause the animation or hide the mascot. To bring it back, choose **Unhide** in Settings, **Show mascot** in the Window menu or macOS Dock menu, or restart Inertia.
 
 ## Notifications
 

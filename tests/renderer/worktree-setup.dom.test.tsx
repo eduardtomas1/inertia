@@ -1,8 +1,10 @@
+import { useLayoutEffect, useState } from "react";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Composer } from "../../src/renderer/src/components/Composer";
 import { ProjectSettings } from "../../src/renderer/src/components/ProjectSettings";
 import { StatusSurface, StatusSurfaceProvider } from "../../src/renderer/src/components/status-surface/StatusSurface";
+import { WorktreeSetupSettings } from "../../src/renderer/src/components/settings/sections/WorktreeSetupSettings";
 import { SetupRecovery } from "../../src/renderer/src/components/worktree-setup/SetupRecovery";
 import WorktreeSetupStatus from "../../src/renderer/src/components/worktree-setup/WorktreeSetupStatus";
 import { useDraftConversation } from "../../src/renderer/src/hooks/useDraftConversation";
@@ -60,6 +62,33 @@ describe("worktree setup controls", () => {
         approval: { actionId: action.id, digest: "b".repeat(64), includeAgents: true } },
     }));
     expect(request).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the review closed when approval completes as the saved project renders", async () => {
+    const saved = deferred<boolean>();
+    const preview = async (): Promise<ServerEvent> => ({
+      type: "request.result", requestId: "preview", result: { kind: "worktree.setup.preview", approval },
+    });
+    function Setup() {
+      const [current, setCurrent] = useState(project);
+      useLayoutEffect(() => {
+        if (current.worktreeSetup) saved.resolve(true);
+      }, [current]);
+      const save = (): Promise<boolean> => {
+        queueMicrotask(() => setCurrent({ ...project, worktreeSetup: approval }));
+        return saved.promise;
+      };
+      return <WorktreeSetupSettings project={current} conversations={[]} request={preview}
+        disabled={false} save={save} notice={null} />;
+    }
+    render(<Setup />);
+    const select = screen.getByRole("combobox", { name: "Set up new worktrees" });
+    fireEvent.change(select, { target: { value: action.id } });
+    await screen.findByText('"/usr/bin/npm"');
+    fireEvent.click(screen.getByRole("button", { name: "Trust and use" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Review worktree setup" })).toBeNull());
+    expect(select).toHaveFocus();
+    expect(select).toHaveValue(action.id);
   });
 
   it("discards a stale preview, restores focus, and shows that an edited command is off", async () => {

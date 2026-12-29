@@ -94,7 +94,10 @@ Changes, Files, Browser and Terminal are available after the chat's first messag
 
 | Action | Keys |
 |---|---|
-| Send, or send a follow-up while an agent works | Enter |
+| Start or finish [local dictation](chats-and-agents.md#local-dictation) | Ctrl+Shift+D (Cmd+Shift+D on macOS) |
+| Finish recording and insert the transcript into the draft | Enter while recording |
+| Discard dictation | Esc while recording or transcribing |
+| Send, or send a follow-up while an agent works | Enter outside dictation |
 | Resume a paused queue | Enter, on an empty composer when no approval or question is pending |
 | Stop the agent and send, for agents that cannot take a follow-up mid-turn | Enter, while *Enter stops and sends · Tab queues* is shown (also works when messages are already queued) |
 | Queue a follow-up for the next turn (up to 20 queued messages) | Tab, while *Enter sends · Tab queues* or *Enter stops and sends · Tab queues* is shown |

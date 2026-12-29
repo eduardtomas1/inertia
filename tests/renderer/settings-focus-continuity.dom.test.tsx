@@ -38,7 +38,7 @@ function press(control: HTMLElement): void {
 }
 
 function MascotSettings(): React.JSX.Element {
-  return <MascotRows showAction={useSettingAction()} motionAction={useSettingAction()} />;
+  return <MascotRows showAction={useSettingAction()} motionAction={useSettingAction()} characterAction={useSettingAction()} statusAction={useSettingAction()} />;
 }
 
 describe("busy settings controls keep focus", () => {

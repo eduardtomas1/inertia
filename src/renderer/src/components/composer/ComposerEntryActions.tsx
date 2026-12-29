@@ -100,6 +100,7 @@ export const ComposerAttachActions = memo(function ComposerAttachActions({
 });
 
 export interface ComposerMessageActionsProps {
+  dictation?: React.ReactNode;
   conversationId: string;
   primaryAction: ComposerPrimaryActionState;
   compactOnReturn?: ComposerCompactOnReturnAction | null;
@@ -128,6 +129,7 @@ export interface ComposerMessageActionsProps {
 }
 
 export const ComposerMessageActions = memo(function ComposerMessageActions({
+  dictation,
   conversationId,
   primaryAction,
   compactOnReturn = null,
@@ -143,6 +145,7 @@ export const ComposerMessageActions = memo(function ComposerMessageActions({
 }: ComposerMessageActionsProps): React.JSX.Element {
   return (
     <div className="composer-input-actions" role="group" aria-label="Message actions">
+      {dictation}
       <Suspense
         fallback={(
           <ComposerSendActionsFallback

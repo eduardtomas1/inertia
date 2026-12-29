@@ -35,6 +35,10 @@ function fixture() {
   };
   return {
     action, bubble, unsubscribe, media,
+    preferences(change: Partial<MascotSnapshot["preferences"]>): void {
+      snapshot = { ...snapshot, preferences: { ...snapshot.preferences, ...change } };
+      act(() => receive(snapshot));
+    },
     customize(sprites?: MascotSprites): void {
       snapshot = { ...snapshot, sprites };
       act(() => receive(snapshot));
@@ -328,6 +332,8 @@ describe("mascot rows, words and announcements", () => {
     buttons[1]!.focus();
     fireEvent.click(buttons[1]!);
     expect(app.action).toHaveBeenLastCalledWith("open-chat", rows[1]);
+    app.list(shown, [shown, rows[1]!, rows[0]!], null, { chats: 3, attention: 2, others: 2 }, [rows[1]!, rows[0]!]);
+    expect(buttons[1]).toHaveFocus();
     app.list(shown, [shown, rows[1]!, rows[0]!], null, { chats: 3, attention: 2, others: 2 }, [rows[0]!, rows[1]!]);
     expect(document.activeElement).toBe(buttons[1]);
     expect(within(group).getAllByRole("button")).toHaveLength(2);
@@ -394,6 +400,59 @@ describe("mascot rows, words and announcements", () => {
     expect(view.container.querySelector(".mascot-label")).toHaveTextContent("Working");
   });
 
+  it("closes and clears an open chooser when the status-only snapshot arrives", async () => {
+    const app = fixture();
+    const view = renderMascot();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
+    const a = chat("a", "waiting-for-input", { projectName: "Hidden project", message: "Internal question", progress: "Private step" });
+    const b = chat("b", "waiting-for-approval");
+    const counts = { chats: 2, attention: 2, others: 1 };
+    app.list(a, [a, b], null, counts, [b]);
+    fireEvent.click(screen.getByRole("button", { name: /Show chat/ }));
+    expect(screen.getByRole("group", { name: "Show chat" })).toContainElement(document.activeElement as HTMLElement);
+    app.preferences({ statusOnly: true });
+    const redacted = { ...a, chatTitle: null, projectName: null, message: null, progress: null };
+    expect(view.container.innerHTML).not.toMatch(/Chat a|Chat b|Hidden project|Internal question|Private step/);
+    expect(view.container.querySelector(".mascot-chooser")).toHaveAttribute("hidden");
+    expect(view.container.querySelector(".mascot-rows")).toHaveAttribute("hidden");
+    expect(view.container.querySelector(".mascot-picker")).not.toHaveAttribute("aria-label");
+    expect(view.container.querySelector(".mascot-summary")).toHaveTextContent("2 need you");
+    expect(app.bubble).toHaveBeenLastCalledWith(33);
+    const open = screen.getByRole("button", { name: /Input needed.*2 need you.*Answer in chat/ });
+    expect(open).toHaveFocus();
+    fireEvent.click(open);
+    expect(app.action).toHaveBeenLastCalledWith("open-chat", redacted);
+    app.list({ ...redacted, phase: "running", steps: { completed: 3, total: 4 } }, []);
+    expect(view.container.querySelector(".mascot-summary")).toHaveTextContent("3/4");
+    app.list({ ...redacted, phase: "completed" }, []);
+    expect(view.container.querySelector(".mascot-summary")?.textContent).toBe("↗");
+    app.list(emptyMascotStatus(), []);
+    expect(open).toBeDisabled();
+    expect(view.container.querySelector(".mascot-summary")).toBeEmptyDOMElement();
+    app.preferences({ statusOnly: false });
+    app.list(a, [a, b], null, counts, [b]);
+    expect(screen.getByRole("button", { name: /Show chat/ })).toBeVisible();
+    expect(view.container.querySelector(".mascot-summary")).toBeEmptyDOMElement();
+    expect(app.bubble).toHaveBeenLastCalledWith(135);
+  });
+
+  it.each(["hidden", "removed"])("keeps keyboard control when a focused row is %s and the last chat clears", async (change) => {
+    const app = fixture();
+    const view = renderMascot();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
+    const active = chat("active", "running");
+    const other = chat("other", "completed");
+    app.list(active, [active, other], null, { chats: 2, attention: 0, others: 1 }, [other]);
+    screen.getByRole("button", { name: /Open Chat other/ }).focus();
+    if (change === "hidden") app.preferences({ statusOnly: true });
+    else app.list(active, [active]);
+    expect(view.container.querySelector(".mascot-open")).toHaveFocus();
+    app.list(emptyMascotStatus(), []);
+    expect(view.container.querySelector("main")).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(app.action).toHaveBeenLastCalledWith("left");
+  });
+
   it("shows a single thought balloon while the thinking artwork is shown", async () => {
     const app = fixture();
     const view = renderMascot();
@@ -438,6 +497,46 @@ describe("mascot rows, words and announcements", () => {
 });
 
 describe("mascot rendering", () => {
+  it("maps distinct 3D poses, swaps models during pickup and respects reduced motion", async () => {
+    const app = fixture();
+    const view = renderMascot();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Ready"));
+    const image = view.container.querySelector(".mascot-activity")!;
+    const pickup = view.container.querySelector(".mascot-pickup")!;
+    const lift = view.container.querySelector<HTMLElement>(".mascot-lift")!;
+    app.preferences({ character: "sprout" });
+    for (const [phase, file] of [
+      ["idle", "idle"], ["unavailable", "idle"],
+      ["queued", "thinking-loop"], ["starting", "thinking-loop"], ["retrying", "thinking-loop"],
+      ["running", "working-loop"], ["delegated", "working-loop"], ["cancelling", "working-loop"],
+      ["waiting-for-input", "question-loop"], ["waiting-for-approval", "approval-loop"],
+      ["failed", "issue"], ["interrupted", "issue"], ["cancelled", "idle"], ["completed", "idea-loop"],
+    ] as const) {
+      app.list(chat("a", phase), []);
+      expect(image).toHaveAttribute("src", `./mascot/sprout/${file}.webp`);
+    }
+    app.interaction(true);
+    expect(pickup).toHaveAttribute("src", "./mascot/sprout/pickup-loop.webp");
+    for (const character of ["ember", "pip", "button", "inky", "wisp", "byte", "comet"] as const) {
+      app.preferences({ character });
+      expect(pickup).toHaveAttribute("src", `./mascot/${character}/pickup-loop.webp`);
+      expect(lift.style.backgroundImage).toContain(`./mascot/${character}/lift.webp`);
+      expect(image).toHaveAttribute("src", `./mascot/${character}/idea.webp`);
+    }
+    app.list(chat("b", "waiting-for-input"), []);
+    Object.defineProperty(app.media, "matches", { value: true });
+    app.media.dispatchEvent(new Event("change"));
+    expect(pickup).toHaveAttribute("src", "./mascot/comet/pickup.webp");
+    app.interaction(false);
+    expect(image).toHaveAttribute("src", "./mascot/comet/question.webp");
+    app.preferences({ character: "../unknown" as MascotSnapshot["preferences"]["character"] });
+    expect(lift.style.backgroundImage).toBe("");
+    expect(image.getAttribute("src")).toContain("thinking.png");
+    app.preferences({ character: "custom" });
+    expect(lift.style.backgroundImage).toBe("");
+    expect(image.getAttribute("src")).toContain("thinking.png");
+  });
+
   it("renders an applied custom sprite set and returns to the bundled artwork on reset", async () => {
     const app = fixture();
     const view = renderMascot();
@@ -627,9 +726,13 @@ describe("mascot rendering", () => {
     fireEvent.pointerDown(handle, { button: 2, pointerType: "mouse", isPrimary: true });
     fireEvent.pointerDown(handle, { button: 0, pointerType: "mouse", isPrimary: false });
     app.interaction(false, "system");
+    const pickup = view.container.querySelector(".mascot-pickup");
+    expect(pickup).not.toHaveAttribute("src");
     fireEvent.pointerDown(handle, { button: 0, pointerType: "mouse", isPrimary: true });
     expect(app.action).not.toHaveBeenCalled();
     expect(handle.setPointerCapture).not.toHaveBeenCalled();
+    app.interaction(false);
+    expect(pickup).toHaveAttribute("src");
   });
 
   it("keeps the new mouse capture when an old drop snapshot or pickup failure arrives", async () => {

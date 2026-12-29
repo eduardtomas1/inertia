@@ -35,6 +35,7 @@ function fixture(packages: FixturePackage[]): {
       ...(pkg.license ? { license: pkg.license } : {}),
     }));
     for (const [name, value] of Object.entries(pkg.files ?? {})) {
+      mkdirSync(dirname(join(packagePath, name)), { recursive: true });
       writeFileSync(join(packagePath, name), value);
     }
     dependencies[pkg.name] = { path: packagePath, version: pkg.version };
@@ -58,6 +59,18 @@ function generate(packages: FixturePackage[]): string {
 }
 
 describe("third-party notice generation", () => {
+  it("includes the speech engine and its bundled native licenses", () => {
+    const output = generate([{
+      name: "@transcribe-cpp/win32-x64-cpu-vulkan",
+      version: "0.6.0",
+      license: "MIT",
+      files: { "licenses/LICENSE": "engine terms", "licenses/LICENSE.ggml": "ggml terms", "licenses/README": "unrelated" },
+    }]);
+    expect(output).toContain("engine terms");
+    expect(output).toContain("ggml terms");
+    expect(output).not.toContain("unrelated");
+  });
+
   it("includes reviewed vendored provider icon terms in packaged notices", () => {
     const output = generate([]);
 

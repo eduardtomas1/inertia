@@ -14,19 +14,17 @@ import {
   useMemo,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 import { foldedCommentaryIds, resolveMessageSearchDestination, useMessageSearchFocus } from "./useMessageSearchFocus";
 import { useTimelineEstimateLayout } from "./useTimelineEstimateLayout";
 import { useViewportSyncedVirtualizer } from "./useViewportSyncedVirtualizer";
-import { subagentEstimateSignature } from "../../utils/response-timeline/virtualization";
+import { createTimelineMinimapSelector, subagentEstimateSignature } from "../../utils/response-timeline/virtualization";
 import type { SubagentTrace } from "@shared/contracts";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import { isTranscriptReaderNavigationKey } from "../../utils/transcriptNavigation";
 import { applyTerminalTurnProjections } from "../../utils/terminalTurnProjection";
 import {
   buildResponseTimeline,
-  buildTimelineMinimapMarkers,
   estimateTimelineItemRenderWeight,
   estimateTimelineRowSize,
   resolveTimelineKeyboardIntent,
@@ -53,10 +51,7 @@ import {
   advanceFinalAnswerObservation,
   initialFinalAnswerObservation,
 } from "./final-answer-observer";
-import {
-  TimelineMinimap,
-  type TimelineMarker,
-} from "./minimap";
+import { TimelineMinimap } from "./minimap";
 import {
   captureTranscriptPosition,
   captureVirtualizedTranscriptPosition,
@@ -123,66 +118,6 @@ interface TimelineLayoutAnchor {
 }
 
 const NO_REMEMBERED_MEASUREMENTS: TranscriptLayout["measurements"] = [];
-
-interface TimelineGutter {
-  available: number;
-  minimapLeft: number;
-}
-
-const EMPTY_TIMELINE_GUTTER: TimelineGutter = { available: 0, minimapLeft: 0 };
-// Keep the rail near the transcript column instead of floating in the middle
-// of a very wide gutter.
-const TIMELINE_MINIMAP_TRAILING_SPACE = 84;
-
-function useTimelineGutter(
-  scrollElementRef: RefObject<HTMLDivElement | null> | undefined,
-  timelineElement: HTMLDivElement | null,
-  enabled: boolean,
-  conversationId: string,
-): TimelineGutter {
-  const [gutter, setGutter] = useState<TimelineGutter>(EMPTY_TIMELINE_GUTTER);
-  useLayoutEffect(() => {
-    if (!enabled) {
-      setGutter(EMPTY_TIMELINE_GUTTER);
-      return;
-    }
-    const scrollElement = scrollElementRef?.current
-      ?? timelineElement?.closest<HTMLDivElement>(".message-scroll")
-      ?? null;
-    if (!scrollElement || !timelineElement) return;
-    const measure = (): void => {
-      const scrollBounds = scrollElement.getBoundingClientRect();
-      const timelineBounds = timelineElement.getBoundingClientRect();
-      const visibleTurn = timelineElement.querySelector<HTMLElement>(".response-turn");
-      const rowLeft = visibleTurn?.getBoundingClientRect().left
-        ?? timelineBounds.left + Math.max(0, (timelineElement.clientWidth - Math.min(760, timelineElement.clientWidth)) / 2);
-      const available = Math.max(0, Math.round(rowLeft - scrollBounds.left));
-      const minimapLeft = Math.round(
-        scrollBounds.left
-          + Math.max(
-            6,
-            available - TIMELINE_MINIMAP_TRAILING_SPACE,
-          )
-          - timelineBounds.left,
-      );
-      setGutter((current) =>
-        current.available === available && current.minimapLeft === minimapLeft
-          ? current
-          : { available, minimapLeft });
-    };
-    measure();
-    const frame = window.requestAnimationFrame(measure);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(scrollElement);
-    observer.observe(timelineElement);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [conversationId, enabled, scrollElementRef, timelineElement]);
-  return gutter;
-}
 
 const EMPTY_SUBAGENTS: SubagentTrace[] = [];
 
@@ -421,10 +356,11 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
     : null;
   const exactLayoutRef = useRef(exactLayout);
   exactLayoutRef.current = exactLayout;
+  const [virtualWindowElement, setVirtualWindowElement] = useState<HTMLDivElement | null>(null);
   const [virtualizer, measureVirtualRow, remeasureRows] = useViewportSyncedVirtualizer({
     count: timeline.length,
     enabled: virtualized,
-    getScrollElement: () => props.scrollElementRef?.current ?? null,
+    getScrollElement: () => props.scrollElementRef?.current ?? virtualWindowElement?.closest<HTMLDivElement>(".message-scroll") ?? null,
     getItemKey,
     estimateSize,
     overscan: 4,
@@ -1004,30 +940,24 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
   }, [props.scrollElementRef, props.timelineElementRef]);
 
   const virtualItems = virtualized ? virtualizer.getVirtualItems() : [];
-  const activeIndex = virtualized
-    ? virtualizer.range?.startIndex ?? virtualItems[0]?.index ?? 0
-    : 0;
-  const [virtualWindowElement, setVirtualWindowElement] = useState<HTMLDivElement | null>(null);
-  const gutter = useTimelineGutter(
-    props.scrollElementRef,
-    virtualWindowElement,
-    virtualized,
-    props.conversationId,
-  );
-  const turnItems = useMemo(() => timeline.flatMap((item, timelineIndex) =>
-    item.kind === "turn" ? [{ turn: item.turn, timelineIndex }] : []), [timeline]);
-  const markers = useMemo<TimelineMarker[]>(() =>
-    buildTimelineMinimapMarkers(turnItems.map(({ turn }) => turn)).map((marker) => ({
-      ...marker,
-      number: turnItems[marker.index]!.turn.index,
-      timelineIndex: turnItems[marker.index]!.timelineIndex,
-    })), [turnItems]);
-
+  const selectMarkers = useMemo(() => createTimelineMinimapSelector(), []);
+  const markers = useMemo(() => selectMarkers(timeline), [selectMarkers, timeline]);
   const cancelTimelineItemFocus = useRef<(() => void) | null>(null);
   useLayoutEffect(() => () => {
     cancelTimelineItemFocus.current?.();
     cancelTimelineItemFocus.current = null;
   }, [props.conversationId]);
+
+  const scrollToRequest = useCallback((index: number): void => {
+    const item = timelineRef.current[index];
+    if (item?.kind !== "turn") return;
+    cancelTimelineItemFocus.current?.();
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    if (virtualized) virtualizer.scrollToIndex(index, { align: "start", behavior });
+    else findTurnElement(props.timelineElementRef?.current, item.turn.id)?.scrollIntoView({
+      block: "start", inline: "nearest", behavior,
+    });
+  }, [props.timelineElementRef, virtualized, virtualizer]);
 
   const focusTimelineItem = useCallback((
     index: number,
@@ -1138,13 +1068,14 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
   return (
     <>
       <AssistantCitationLayer conversationId={props.conversationId} scrollElementRef={props.scrollElementRef} />
-      {shouldShowTimelineMinimap(timeline.length, gutter.available) && (
+      {shouldShowTimelineMinimap(markers.length) && (
         <TimelineMinimap
-          activeIndex={activeIndex}
-          left={gutter.minimapLeft}
+          key={props.conversationId}
+          visibleStart={virtualized ? virtualizer.range?.startIndex ?? 0 : undefined}
+          visibleEnd={virtualized ? virtualizer.range?.endIndex ?? 0 : undefined}
           markers={markers}
           onNavigationIntent={beginReaderTimelineNavigation}
-          onNavigate={focusTimelineItem}
+          onNavigate={scrollToRequest}
         />
       )}
       {virtualized
@@ -1154,7 +1085,6 @@ function ResponseTimelineView(props: ResponseTimelineProps): React.JSX.Element {
             className="response-virtual-window"
             role="feed"
             aria-label={`${timeline.length} conversation turns`}
-            data-timeline-side-gutter={gutter.available}
             style={{ height: `${virtualizer.getTotalSize()}px` }}
           >
             {virtualItems.map((virtualItem) => {

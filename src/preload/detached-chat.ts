@@ -10,6 +10,7 @@ const IPC = {
   getRuntimeConnection: "inertia:runtime-connection",
   runtimeReady: "inertia:runtime-ready",
   copyText: "inertia:copy-text",
+  dictation: "inertia:dictation",
   selectAttachments: "inertia:select-attachments",
   beginAttachmentImport: "inertia:begin-attachment-import",
   importAttachments: "inertia:import-attachments",
@@ -95,6 +96,8 @@ const bridge = Object.freeze({
   },
   saveAgentSecret: (request: Parameters<DesktopBridge["saveAgentSecret"]>[0]) =>
     ipcRenderer.invoke(IPC.saveAgentSecret, request) as ReturnType<DesktopBridge["saveAgentSecret"]>,
+  dictation: (request: import("../shared/dictation").DictationRequest) =>
+    ipcRenderer.invoke(IPC.dictation, request),
   copyText: (text: string) =>
     ipcRenderer.invoke(
       IPC.copyText,

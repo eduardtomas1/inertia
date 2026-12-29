@@ -249,6 +249,7 @@ interface QueuedMessageEditSessionView {
   readonly entry: QueuedMessage;
   readonly dirty: boolean;
   readonly isCleared: boolean;
+  readonly locked: boolean;
   readonly saving: boolean;
   readonly error: string | null;
   readonly modelLabel: string | null;

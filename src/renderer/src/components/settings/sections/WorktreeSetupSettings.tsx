@@ -77,7 +77,9 @@ export function WorktreeSetupSettings({ project, conversations, disabled, reques
     const send = requestRef.current;
     if (!review || review.error) return;
     if (!current) {
-      setReview({ ...review, preview: undefined, error: "Project settings changed. Review the command again." });
+      setReview((shown) => shown === review
+        ? { ...review, preview: undefined, error: "Project settings changed. Review the command again." }
+        : shown);
       return;
     }
     if (review.preview || !send) return;

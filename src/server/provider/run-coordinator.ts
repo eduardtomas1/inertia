@@ -237,6 +237,53 @@ export class ProviderRunCoordinator {
     return [...this.activeRuns.keys()];
   }
 
+  private requiredCapabilitiesFor(runInput: ProviderRunInput, hostTools: boolean): ProviderCapabilityId[] {
+    return [
+      ...(runInput.backendProfile.source === "custom" && runInput.harnessId === "codex-app-server"
+        ? ["provider-native-tools" as const] : []),
+      ...(providerCapabilityManifest(runInput.harnessId) ? ["text-streaming" as const] : []),
+      ...(runInput.interactionMode === "plan" ? ["plans" as const] : []),
+      ...(runInput.reasoningEffort || runInput.modelSelection.reasoningEffort ? ["reasoning" as const] : []),
+      ...(runInput.sessionId ? ["session-resume" as const] : []),
+      ...(runInput.imagePaths?.length ? ["images" as const] : []),
+      ...(runInput.goalStart ? ["goals" as const] : []),
+      ...(runInput.supportedFastMode !== undefined ? ["performance-modes" as const] : []),
+      ...(runInput.operation?.kind === "compact" ? ["compaction" as const] : []),
+      ...(runInput.skills?.length ? ["provider-native-tools" as const] : []),
+      ...(hostTools ? ["host-tool-bridge" as const] : []),
+    ];
+  }
+
+  admissionProblem(input: ProviderRunInput): string | null {
+    try {
+      const conversationId = validateProviderRunInput(input);
+      if (this.activeRuns.has(conversationId)) return "This conversation already has an active provider run.";
+    } catch (error) {
+      if (error instanceof ProviderRuntimeError) return error.message;
+      throw error;
+    }
+    if (this.options.recoveryPending?.(input.providerId)) return PROVIDER_MAINTENANCE_RECOVERY_MESSAGE;
+    return this.capabilityProblem(input, this.requiredCapabilitiesFor(input, false));
+  }
+
+  private capabilityProblem(input: ProviderRunInput, requiredCapabilities: ProviderCapabilityId[]): string | null {
+    const { providerId } = input;
+    const unavailable = requiredCapabilities.find((capabilityId) =>
+      !this.options.capabilityAdmissible(
+        input,
+        capabilityId,
+        capabilityId === "host-tool-bridge" ? [capabilityId] : [],
+      ));
+    if (!unavailable) return null;
+    return this.options.evidenceUncertain?.(providerId)
+      ? `${PROVIDER_INFO[providerId].name} is paused because Inertia could not confirm that an earlier ${PROVIDER_INFO[providerId].name} process was cleaned up. Open Settings > Agents and choose Refresh all providers to recover.`
+      : providerAdmissionRefusal(
+        PROVIDER_INFO[providerId].name,
+        this.options.installationState?.(providerId) ?? "current",
+        unavailable,
+      );
+  }
+
   run(
     input: ProviderRunInput,
     callbacks: ProviderRunCallbacks = {},
@@ -258,6 +305,9 @@ export class ProviderRunCoordinator {
       );
     }
     const expectedIdentity = providerRunIdentity(input);
+    if (input.toolPolicy === "none" && (callbacks.hostTools || callbacks.historyInjection || callbacks.freshSessionFallback)) {
+      this.refuse(expectedIdentity, "invalid_input", "Isolated reviews cannot use host tools or session history.");
+    }
     if (this.options.recoveryPending?.(input.providerId)) {
       this.refuse(
         expectedIdentity,
@@ -292,44 +342,9 @@ export class ProviderRunCoordinator {
     const providerId = input.providerId;
     const runId = input.runId;
     const turnId = input.turnId;
-    const requiredCapabilitiesFor = (runInput: ProviderRunInput): ProviderCapabilityId[] => [
-      ...(runInput.backendProfile.source === "custom" && runInput.harnessId === "codex-app-server"
-        ? ["provider-native-tools" as const] : []),
-      ...(providerCapabilityManifest(runInput.harnessId) ? ["text-streaming" as const] : []),
-      ...(runInput.interactionMode === "plan" ? ["plans" as const] : []),
-      ...(runInput.reasoningEffort || runInput.modelSelection.reasoningEffort ? ["reasoning" as const] : []),
-      ...(runInput.sessionId ? ["session-resume" as const] : []),
-      ...(runInput.imagePaths?.length ? ["images" as const] : []),
-      ...(runInput.goalStart ? ["goals" as const] : []),
-      ...(runInput.supportedFastMode !== undefined ? ["performance-modes" as const] : []),
-      ...(runInput.operation?.kind === "compact" ? ["compaction" as const] : []),
-      ...(runInput.skills?.length ? ["provider-native-tools" as const] : []),
-      ...(callbacks.hostTools ? ["host-tool-bridge" as const] : []),
-    ];
-    let requiredCapabilities = requiredCapabilitiesFor(input);
-    const unavailable = requiredCapabilities.find((capabilityId) =>
-      !this.options.capabilityAdmissible(
-        input,
-        capabilityId,
-        capabilityId === "host-tool-bridge" ? [capabilityId] : [],
-      ));
-    if (unavailable) {
-      // TurnController persists ownership before calling run(). This explicit
-      // refusal precedes installation admission, launch preparation, and the
-      // harness invocation, so the exact owner has no process to clean up.
-      // Keep arbitrary exceptions and all post-start failures fail-closed.
-      this.refuse(
-        expectedIdentity,
-        "invalid_input",
-        this.options.evidenceUncertain?.(providerId)
-          ? `${PROVIDER_INFO[providerId].name} is paused because Inertia could not confirm that an earlier ${PROVIDER_INFO[providerId].name} process was cleaned up. Open Settings > Agents and choose Refresh all providers to recover.`
-          : providerAdmissionRefusal(
-            PROVIDER_INFO[providerId].name,
-            this.options.installationState?.(providerId) ?? "current",
-            unavailable,
-          ),
-      );
-    }
+    let requiredCapabilities = this.requiredCapabilitiesFor(input, Boolean(callbacks.hostTools));
+    const problem = this.capabilityProblem(input, requiredCapabilities);
+    if (problem) this.refuse(expectedIdentity, "invalid_input", problem);
     // Capability evidence is scoped to this exact run (#336). What was attested
     // when the run was admitted stays attested for its lifetime, so a later
     // cleanup doubt from another operation cannot turn this healthy run's
@@ -639,7 +654,7 @@ export class ProviderRunCoordinator {
           environment: { ...launchOptions.environment },
           installationVersion:
             this.options.metadataCache.nativeScope(providerId).version ?? null,
-          providerNativeToolsAvailable: this.options.capabilityAvailable(
+          providerNativeToolsAvailable: input.toolPolicy !== "none" && this.options.capabilityAvailable(
             input,
             "provider-native-tools",
           ),
@@ -655,7 +670,7 @@ export class ProviderRunCoordinator {
           // opening a fresh session, owes no session-resume evidence.
           active.negotiatedCapabilities.clear();
           const { sessionId: _resumedSession, ...replacementInput } = input;
-          requiredCapabilities = requiredCapabilitiesFor(replacementInput);
+          requiredCapabilities = this.requiredCapabilitiesFor(replacementInput, Boolean(callbacks.hostTools));
           currentEmitter = compatibilityEmitter.rebind(wrapOnEvent(onEvent));
           return providerCallbacksFromHarness(currentEmitter, observeCapability);
         }, historyInjectionAdmitted));

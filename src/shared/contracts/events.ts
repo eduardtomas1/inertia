@@ -234,6 +234,7 @@ export type ServerEvent =
         | { kind: "git.reversal"; diff: GitDiffSnapshot; operation: DiffReversalOperation }
         | { kind: "review.selection.answer"; answer: DiffSelectionReviewAnswer }
         | { kind: "review.summary"; summary: DiffReviewSummary }
+        | import("../review-teams").ReviewTeamResult
         | { kind: "git.branches"; branches: GitBranchInfo[] }
         | { kind: "git.pr.prepare"; draft: import("../pull-request-draft").PullRequestDraft }
         | { kind: "git.pr.confidence"; confidence: GitPreMergeConfidence }

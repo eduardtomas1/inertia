@@ -392,7 +392,13 @@ const beforePullRequest = new Set([
 if (beforePullRequest.has(pullRequestDialog)) {
   throw new Error("The pull request form must remain deferred from chat and confidence views");
 }
-const deferredPullRequestJavaScriptBytes = await closureBytes(await javaScriptClosure(pullRequestDialog), beforePullRequest);
+const pullRequestClosure = await javaScriptClosure(pullRequestDialog);
+const deferredPullRequestJavaScriptBytes = await closureBytes(pullRequestClosure, beforePullRequest);
+const reviewTeamDialog = assetNames.find((name) => /^ReviewTeamDialog-.*\.js$/u.test(name));
+if (!reviewTeamDialog || beforePullRequest.has(reviewTeamDialog) || pullRequestClosure.has(reviewTeamDialog)) {
+  throw new Error("Review teams must remain deferred from chat, confidence and pull request views");
+}
+const deferredReviewTeamJavaScriptBytes = await assetBytes(`assets/${reviewTeamDialog}`);
 const morphiconsJavaScriptBytes = await assetBytes(
   `assets/${morphiconsJavaScript}`,
 );
@@ -718,6 +724,7 @@ const coreJavaScriptBytes =
   - detachedChatJavaScriptBytes
   - preMergeConfidenceJavaScriptBytes
   - deferredPullRequestJavaScriptBytes
+  - deferredReviewTeamJavaScriptBytes
   // The dependency and feature adapter each have strict ceilings above, so do
   // not charge the same isolated bytes to multiple independent budgets.
   - morphiconsJavaScriptBytes
@@ -786,6 +793,7 @@ const measurements = {
   detachedChatJavaScript: detachedChatJavaScriptBytes,
   preMergeConfidenceJavaScript: preMergeConfidenceJavaScriptBytes,
   deferredPullRequestJavaScript: deferredPullRequestJavaScriptBytes,
+  deferredReviewTeamJavaScript: deferredReviewTeamJavaScriptBytes,
   morphiconsJavaScript: morphiconsJavaScriptBytes,
   morphingIconFeedbackJavaScript: morphingIconFeedbackJavaScriptBytes,
   coreJavaScript: coreJavaScriptBytes,

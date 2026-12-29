@@ -28,6 +28,7 @@ import {
   visibleWorkspaceConversation,
   type ConversationWorkspaceOptions,
 } from "./conversationWorkspaceOptions";
+import { reviewTeamContext } from "./sceneConversationState";
 
 import type { PlanPanel } from "../PlanPanel";
 import type { WorkspaceSceneProps } from "../WorkspaceScene";
@@ -999,6 +1000,9 @@ export function createWorkspaceSceneModel({
       } : null,
       changes: {
         projectName: project.name,
+        reviewTeams: reviewTeamContext(project, draftConversation ? null : persistedConversation, connection.snapshot,
+          () => actions.openSettings({ section: "agents" }),
+          () => { if (sheetPanel) setActiveTool(null); }),
         projectRoot: conversation?.worktreePath ?? project.normalizedPath,
         projectId: project.id,
         conversationId: persistedConversation?.id,

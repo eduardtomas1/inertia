@@ -168,8 +168,8 @@ export async function waitForOpenCodeHealth(
   child: ChildProcessWithoutNullStreams,
   timeoutMs = START_TIMEOUT_MS,
   parentSignal?: AbortSignal,
-): Promise<void> {
-  await withOpenCodeRequestDeadline(
+): Promise<string | undefined> {
+  return await withOpenCodeRequestDeadline(
     timeoutMs,
     "Timed out waiting for the OpenCode server health check.",
     async (signal) => {
@@ -179,8 +179,8 @@ export async function waitForOpenCodeHealth(
           throw new Error("OpenCode server exited during startup.");
         }
         try {
-          await client.global.health({ signal, throwOnError: true });
-          return;
+          const { data } = await client.global.health({ signal, throwOnError: true });
+          return data?.healthy === true && typeof data.version === "string" ? data.version.replace(/^v/u, "") : undefined;
         } catch (error) {
           if (signal.aborted) throw error;
           lastError = error;

@@ -34,6 +34,7 @@ import type { DelegationRuntime } from "../delegation/delegation-runtime";
 import { createDiffReviewCommandHandler } from "./diff-review-commands";
 import { createDuoCommandHandler } from "./duo-commands";
 import { createIsolatedReviewCommandHandler } from "./isolated-review-commands";
+import { createReviewTeamCommandHandler } from "./review-team-commands";
 import { createIssueReportCommandHandler } from "./issue-report-commands";
 import { createProjectWorkspaceCommandHandler, type ProjectWorkspaceCommandDependencies } from "./project-workspace-commands";
 import { createProviderCommandHandler } from "./provider-commands";
@@ -235,6 +236,11 @@ export function createRuntimeCommandHandlers(services: RuntimeCommandHandlerServ
       send,
     }),
     createDiffReviewCommandHandler({ store, workspaceRuns, secureFiles, secureFileAuthorities, workspacePath, broadcastSnapshot, send }),
+    createReviewTeamCommandHandler({
+      store, providers, turns, enableProviders, lifetimeSignal, isolatedRuns, backendProfileController,
+      refreshProviderAccount: services.refreshProviderInfo,
+      providerInfo: services.providerInfo, secureFiles, secureFileAuthorities, workspacePath, send,
+    }),
     createIsolatedReviewCommandHandler({
       store,
       backendProfileController,

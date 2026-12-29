@@ -18,6 +18,7 @@ import { CONVERSATION_ERP_BUILD_POLICIES_SCHEMA_VERSION } from "./migrations/con
 import { CONVERSATION_GROUPS_SCHEMA_VERSION } from "./migrations/conversation-groups";
 import { CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION } from "./migrations/conversation-group-context";
 import { PULL_REQUEST_FOLLOWS_SCHEMA_VERSION } from "./migrations/pull-request-follows";
+import { REVIEW_TEAMS_SCHEMA_VERSION } from "./migrations/review-teams";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "./migrations/project-profiles";
 
 export type DatabaseRequiredTables = readonly (
@@ -352,6 +353,19 @@ const REQUIRED_COLUMNS_BY_SCHEMA_VERSION: DatabaseSchemaRequirements["columns"] 
     "next_poll_at",
     "status_json",
   ]],
+  [REVIEW_TEAMS_SCHEMA_VERSION, "review_teams", [
+    "id",
+    "project_id",
+    "name",
+    "revision",
+    "members_json",
+  ]],
+  [REVIEW_TEAMS_SCHEMA_VERSION, "review_team_runs", [
+    "id",
+    "conversation_id",
+    "repository_path",
+    "report_json",
+  ]],
 ];
 
 export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
@@ -409,6 +423,7 @@ export const REQUIRED_TABLES_BY_SCHEMA_VERSION: DatabaseRequiredTables = [
   [PROJECT_PROFILES_SCHEMA_VERSION, ["project_profiles", "project_profile_projects"]],
   [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, ["conversation_group_contexts", "conversation_group_assignments"]],
   [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, ["pull_request_follows"]],
+  [REVIEW_TEAMS_SCHEMA_VERSION, ["review_teams", "review_team_runs"]],
 ];
 
 export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
@@ -466,6 +481,8 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
     [CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION, "conversation_group_assignments_group_idx"],
     [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, "pull_request_follows_due_idx"],
     [PULL_REQUEST_FOLLOWS_SCHEMA_VERSION, "pull_request_follows_identity_idx"],
+    [REVIEW_TEAMS_SCHEMA_VERSION, "review_team_runs_conversation_idx"],
+    [REVIEW_TEAMS_SCHEMA_VERSION, "review_team_runs_active_idx"],
   ],
   triggers: [
     [99, "watcher_links_active_limit", [
@@ -549,6 +566,17 @@ export const DATABASE_SCHEMA_REQUIREMENTS: DatabaseSchemaRequirements = {
       "after update of archived_at, project_id, worktree_path on conversations",
       "new.archived_at is not null or new.project_id is not old.project_id or new.worktree_path is not old.worktree_path",
       "delete from pull_request_follows where conversation_id = old.id",
+    ]],
+    [REVIEW_TEAMS_SCHEMA_VERSION, "review_teams_limit", [
+      "before insert on review_teams",
+      "(select count(*) from review_teams where project_id = new.project_id) >= 16",
+      "raise(abort,",
+    ]],
+    [REVIEW_TEAMS_SCHEMA_VERSION, "review_team_runs_retention", [
+      "after insert on review_team_runs",
+      "delete from review_team_runs where rowid in",
+      "where conversation_id = new.conversation_id",
+      "order by rowid desc limit -1 offset 5",
     ]],
   ],
 };

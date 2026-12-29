@@ -82,14 +82,15 @@ export function useComposerPrefill({
     sourceAnchor: AssistantCitationSourceAnchor | null,
   ): boolean => receiveCitation?.(citation, sourceAnchor) ?? false);
 
-  const appendGroupDraft = useEffectEvent((draft: GroupContextDraftResult): GroupDraftDelivery => {
+  const appendDraft = useEffectEvent((text: string, group?: GroupContextDraftResult): GroupDraftDelivery => {
     if (conversationIdRef.current !== conversation.id || conversation.archivedAt !== null
-      || conversation.group?.id !== draft.groupId || !sameGroupIdentity(groupContextIdentity(conversation), draft.target)) {
+      || (group && (conversation.group?.id !== group.groupId
+        || !sameGroupIdentity(groupContextIdentity(conversation), group.target)))) {
       return "changed";
     }
     if (groupDraftBusy || skipDraftPersistenceRef?.current || !textareaRef.current || textareaRef.current.disabled) return "busy";
     const previous = draftValueRef.current;
-    const next = previous ? previous + "\n\n" + draft.text : draft.text;
+    const next = previous ? previous + "\n\n" + text : text;
     if (next.length > MAX_CHAT_MESSAGE_CHARS) return "too-long";
     markEditorChanged(conversation.id);
     draftValueRef.current = next;
@@ -109,7 +110,8 @@ export function useComposerPrefill({
   useEffect(() => registerComposerPrefillTarget({
     conversationId: () => conversation.id,
     receive: (text) => applyPrefill(text),
-    receiveGroupDraft: (draft) => conversation.id === draft.target.conversationId ? appendGroupDraft(draft) : "changed",
+    receiveGroupDraft: (draft) => conversation.id === draft.target.conversationId ? appendDraft(draft.text, draft) : "changed",
+    receiveReviewDraft: (draft) => conversation.id === draft.conversationId ? appendDraft(draft.text) : "changed",
     receiveCitation: (citation, sourceAnchor) => applyCitation(citation, sourceAnchor),
   }), [conversation.id]);
 }

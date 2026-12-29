@@ -10,7 +10,7 @@ import { stableProviderActivityId } from "./activity-lifecycle";
 import { openCodeAttachmentReadAllowed } from "./attachment-read-grant";
 import type { AgentHarnessStartOptions } from "./agent-harness";
 import { createAgentHarnessEmitter } from "./agent-harness";
-import { type ProviderRunFailure } from "./contracts";
+import { REVIEW_ROUTE_MISMATCH, type ProviderRunFailure } from "./contracts";
 import {
   openCodeHostMcpPermissionAllowed,
   openCodeWatcherCommandAllowed,
@@ -112,6 +112,34 @@ export interface OpenCodePromptLifecycle {
   observed: boolean;
   activityObserved: boolean;
   workingActivityStarted: boolean;
+  executedModel?: string;
+}
+
+function observeOpenCodeModel(
+  input: AgentHarnessStartOptions["input"],
+  lifecycle: OpenCodePromptLifecycle,
+  model: Record<string, unknown> | null,
+  source: "message" | "step" | "switch",
+): string {
+  const providerId = stringValue(model?.providerID);
+  const modelId = stringValue(model?.modelID);
+  const id = source === "message" ? undefined : stringValue(model?.id);
+  const name = id ?? modelId;
+  const label = [providerId, name].filter(Boolean).join("/");
+  if (input.toolPolicy === "none") {
+    const expected = input.model;
+    const slash = expected?.indexOf("/") ?? -1;
+    if (!expected || slash <= 0
+      || (id && modelId && id !== modelId)
+      || (providerId && providerId !== expected.slice(0, slash))
+      || (name && name !== expected.slice(slash + 1))
+      || (source === "switch" && (!providerId || !name))
+      || ((model?.variant !== undefined || source === "switch") && model?.variant !== input.reasoningEffort)) {
+      throw new Error(REVIEW_ROUTE_MISMATCH);
+    }
+    if (providerId && name) lifecycle.executedModel = label;
+  }
+  return label;
 }
 
 export interface OpenCodeFailureState {
@@ -350,6 +378,7 @@ export function handleOpenCodeEvent(
       if (ownedAssistant) promptLifecycle.activityObserved = true;
     }
     if (info?.role === "assistant" && messageId) {
+      if (options.input.toolPolicy === "none") observeOpenCodeModel(options.input, promptLifecycle, info, "message");
       const tokens = plainObjectOrNull(info.tokens);
       if (tokens) emitOpenCodeUsage(messageId, tokens, usageState, emitter.rich);
       const error = plainObjectOrNull(info.error);
@@ -502,10 +531,7 @@ export function handleOpenCodeEvent(
     if (!ownership.ownsPromptOrAssistant(messageIdentity)) return;
     ownership.markActivePromptWork();
     promptLifecycle.activityObserved = true;
-    const model = plainObjectOrNull(properties.model);
-    const providerId = stringValue(model?.providerID);
-    const modelId = stringValue(model?.modelID);
-    const label = [providerId, modelId].filter(Boolean).join("/");
+    const label = observeOpenCodeModel(options.input, promptLifecycle, plainObjectOrNull(properties.model), "switch");
     if (label) {
       emitter.activity(
         "system",
@@ -522,10 +548,7 @@ export function handleOpenCodeEvent(
     ) return;
     promptLifecycle.activityObserved = true;
     const agent = stringValue(properties.agent);
-    const model = plainObjectOrNull(properties.model);
-    const providerId = stringValue(model?.providerID);
-    const modelId = stringValue(model?.modelID);
-    const modelLabel = [providerId, modelId].filter(Boolean).join("/");
+    const modelLabel = observeOpenCodeModel(options.input, promptLifecycle, plainObjectOrNull(properties.model), "step");
     failureState.pending = undefined;
     emitter.activity(
       "turn",

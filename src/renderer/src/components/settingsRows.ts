@@ -181,6 +181,9 @@ export const SETTINGS_SECTION_ROWS: readonly SettingsSectionRows[] = [
       ["snapshots-enabled", "Window snapshots", ["screenshot", "capture", "snapshot"]],
       ["snapshot-access", "Capture access", ["permissions", "accessibility", "screen recording", "screenshot", "snapshot"]],
     ],
+    Voice: [
+      ["local-dictation", "Local dictation", ["voice", "transcribe", "microphone", "speech to text", "whisper", "parakeet"]],
+    ],
     Discord: [
       ["discord-repository", "Repository URL", ["github", "gitlab", "release", "discord"]],
       ["discord-webhook", "Webhook URL", ["discord webhook", "discord", "token"]],

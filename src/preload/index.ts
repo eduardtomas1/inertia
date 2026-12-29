@@ -255,6 +255,8 @@ const bridge: MainWindowBridge = Object.freeze({
     ipcRenderer.invoke(IPC.copyRuntimeDiagnosticReport, lifecycle) as ReturnType<
       DesktopBridge["copyRuntimeDiagnosticReport"]
     >,
+  dictation: (request: import("../shared/dictation").DictationRequest) =>
+    ipcRenderer.invoke(IPC.dictation, request),
   copyText: (text: string) =>
     ipcRenderer.invoke(IPC.copyText, typeof text === "string" ? text : "") as ReturnType<
       DesktopBridge["copyText"]

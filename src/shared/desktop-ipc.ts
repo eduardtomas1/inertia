@@ -10,6 +10,7 @@ export const DESKTOP_IPC = {
   revealRuntimeLogs: "inertia:reveal-runtime-logs",
   copyRuntimeDiagnosticReport: "inertia:copy-runtime-diagnostic-report",
   copyText: "inertia:copy-text",
+  dictation: "inertia:dictation",
   checkAppUpdate: "inertia:check-app-update",
   downloadAppUpdate: "inertia:download-app-update",
   cancelAppUpdateDownload: "inertia:cancel-app-update-download",

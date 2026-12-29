@@ -81,6 +81,7 @@ interface AppFixtureOptions {
   seedSecondProject?: boolean;
   codexAppServerSource?: string;
   electronMainEntry?: string;
+  microphoneFixture?: string;
   codexResumeSource?: string;
   claudeAuthSource?: string; attachmentImportDelayMs?: number; attachmentCommitDelayMs?: number;
   githubCliSources?: {
@@ -757,7 +758,10 @@ export async function createAppFixture(
   });
   const rendererErrors: string[] = []; const startupDiagnostics: string[] = [];
   const launchOptions = {
-    args: [options.electronMainEntry ?? ".", `--user-data-dir=${join(testDirectory, "electron-profile")}`],
+    args: [
+      options.electronMainEntry ?? ".", `--user-data-dir=${join(testDirectory, "electron-profile")}`,
+      ...(options.microphoneFixture ? ["--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + options.microphoneFixture] : []),
+    ],
     env: {
       ...process.env,
       NODE_ENV: "test",

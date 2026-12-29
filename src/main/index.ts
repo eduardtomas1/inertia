@@ -38,6 +38,9 @@ import {
 import { previewAnnotationImportDocument } from "./preview-picker.js";
 import { inertiaWindowInForeground } from "./desktop-notification-gate.js";
 import { registerSnapshotIpc } from "./snapshot-ipc.js";
+import { registerDictationIpc, type DictationService } from "./dictation-ipc.js";
+import { DictationError } from "./dictation-models.js";
+import { verifyDictationEngine } from "./dictation-runner.js";
 import { DesktopSession } from "./desktop/session.js";
 import type { SnapshotService } from "./snapshot-service.js";
 import { cleanupWithSnapshots } from "./snapshot-shutdown.js";
@@ -191,6 +194,7 @@ let canaryRollbackManager: CanaryRollbackManager | null = null;
 let credentialVault: CredentialVault | null = null;
 let detachedChatMain: DetachedChatMain | null = null;
 let snapshotService: SnapshotService | null = null;
+let dictationService: DictationService | null = null;
 let conversationAttachments: ConversationAttachmentAccess | null = null;
 let runtimeDataDirectory: string | null = null;
 let trustedRendererUrl = "";
@@ -416,6 +420,7 @@ function registerIpcHandlers(): void {
     launcher: editorLauncher,
   });
   registerClipboardIpc(IPC.copyText, assertTrustedChatIpc);
+  dictationService = registerDictationIpc(app.getPath("userData"), trustedChatWindow);
   registerContextMenuIpc({
     channel: IPC.showContextMenu,
     assertTrusted: assertTrustedChatIpc,
@@ -745,10 +750,11 @@ function createPrivilegedCleanupOwners(): RetryablePrivilegedCleanup {
 function runPrivilegedCleanup(): Promise<boolean> {
   mainWindowCreation.beginShutdown();
   if (privilegedCleanup) return privilegedCleanup;
+  const stoppingDictation = dictationService?.shutdown();
   privilegedCleanupOwners ??= createPrivilegedCleanupOwners();
   const owners = privilegedCleanupOwners;
   const cleanup = cleanupWithSnapshots(snapshotService, async () => {
-    await detachedChatClose.closeDetachedChatsForShutdown(detachedChatMain);
+    await Promise.all([stoppingDictation, detachedChatClose.closeDetachedChatsForShutdown(detachedChatMain)]);
     previewBroker.close();
     runtimeDiagnostics?.record("app.stop");
     const confirmed = await owners.cleanup();
@@ -897,14 +903,15 @@ async function bootstrap(safetyAssets: ReturnType<typeof resolveDesktopRuntimePr
   } = packageSmoke;
   let packageSmokeScheduled = false;
   const finishPackageSmoke = (snapshot: RuntimeSupervisorSnapshot): void => {
-    void snapshotService!.verifyBindings().then(() => writeFile(
+    const ready = snapshotService!.verifyBindings().then(() => Date.now());
+    void Promise.all([ready, verifyDictationEngine()]).then(([timestampMs]) => writeFile(
       packageSmokeFilePath!,
       JSON.stringify({
         mainPid: process.pid,
         runtimePid: snapshot.pid,
         generation: snapshot.generation,
         websocketUrl: snapshot.websocketUrl,
-        timestampMs: Date.now(),
+        timestampMs,
         ownerToken: packageSmokeOwnerToken,
         appImageFileDescriptorIdentity: packageSmoke.appImageFileDescriptorIdentity,
       }),
@@ -920,7 +927,11 @@ async function bootstrap(safetyAssets: ReturnType<typeof resolveDesktopRuntimePr
           image: packageSmokeImageResult,
         }),
       ]);
-    }).catch(() => undefined).finally(() => app.quit());
+    }).catch((error: unknown) => {
+      console.error(error instanceof DictationError
+        ? "Packaged local dictation engine failed verification."
+        : "Packaged runtime or native binding verification failed.");
+    }).finally(() => app.quit());
   };
   const liveDarwinRecovery = new RuntimeLiveDarwinRecoveryCoordinator({
     dataDirectory,

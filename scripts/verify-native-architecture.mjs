@@ -56,6 +56,13 @@ for (const packageName of ["@crowecawcaw/xa11y", "ffi-rs"]) {
   }
 }
 
+if (process.platform !== "win32" || process.arch !== "arm64") {
+  const { getAvailableBackendsAsync } = await import("transcribe-cpp");
+  if (!(await getAvailableBackendsAsync()).some((device) => device.deviceType === "cpu")) {
+    throw new Error("The native dictation engine could not load its CPU backend.");
+  }
+}
+
 const database = new Database(":memory:");
 try {
   const row = database.prepare("SELECT 27 AS audit_item").get();

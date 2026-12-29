@@ -284,6 +284,19 @@
   .composer-shell .composer-primary-rail:has(> .composer-tools-toggle[aria-expanded="true"]) > .composer-options {
     display: none;
   }
+  .composer-shell .composer-toolbar {
+    --composer-icon-button-size: 24px;
+    --usage-ring-size: 24px;
+    column-gap: 1px;
+    padding-inline: 5px;
+  }
+  .composer-shell :is(.composer-primary-rail, .composer-options, .composer-tools, .composer-attach-actions, .composer-input-actions) {
+    gap: 1px;
+  }
+  .composer-shell .composer-tools > .popover-anchor > .icon-button {
+    width: var(--composer-icon-button-size);
+    height: var(--composer-icon-button-size);
+  }
 }
 .composer-input-actions {
   --composer-send-size: 32px;

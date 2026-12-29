@@ -83,6 +83,7 @@ interface UseQueuedMessageEditOptions {
   attachmentFallback: string;
   hasPendingQuestionOrApproval: boolean;
   disabled: boolean;
+  dictating: boolean;
   submitting: boolean;
   sending: boolean;
   conversationUpdatePending: boolean;
@@ -119,6 +120,7 @@ export function useQueuedMessageEdit({
   attachmentFallback,
   hasPendingQuestionOrApproval,
   disabled,
+  dictating,
   submitting,
   sending,
   conversationUpdatePending,
@@ -169,9 +171,10 @@ export function useQueuedMessageEdit({
     visiblePreviewContextUrl,
   };
 
+  const locked = saving || dictating;
   const blockedReason = hasPendingQuestionOrApproval
     ? QUEUE_EDIT_PENDING_REQUEST_BLOCKED
-    : disabled || submitting || sending || conversationUpdatePending || saving
+    : disabled || submitting || sending || conversationUpdatePending || locked
       ? QUEUE_EDIT_BUSY
       : null;
 
@@ -357,7 +360,7 @@ export function useQueuedMessageEdit({
 
   const cancel = useCallback((): void => {
     const active = sessionRef.current;
-    if (!active || saving) return;
+    if (!active || locked) return;
     if (dirtyRef.current && refsRef.current.draftValueRef.current !== active.entry.content) {
       unsavedEditTextRef.current.set(active.entry.id, {
         editRevision: active.entry.editRevision ?? 0,
@@ -368,11 +371,11 @@ export function useQueuedMessageEdit({
     }
     releaseStagedUploads();
     restoreStashedDraft(true);
-  }, [releaseStagedUploads, restoreStashedDraft, saving]);
+  }, [locked, releaseStagedUploads, restoreStashedDraft]);
 
   const save = useCallback(async (): Promise<void> => {
     const active = sessionRef.current;
-    if (!active || saving || !onQueueCommand || !dirty || isCleared) return;
+    if (!active || locked || !onQueueCommand || !dirty || isCleared) return;
     setSaving(true);
     setError(null);
     const currentRefs = refsRef.current;
@@ -406,14 +409,14 @@ export function useQueuedMessageEdit({
     conversationId,
     dirty,
     isCleared,
+    locked,
     onQueueCommand,
     restoreStashedDraft,
-    saving,
   ]);
 
   const discard = useCallback(async (): Promise<void> => {
     const active = sessionRef.current;
-    if (!active || saving || !onQueueCommand || !isCleared) return;
+    if (!active || locked || !onQueueCommand || !isCleared) return;
     setSaving(true);
     setError(null);
     try {
@@ -434,10 +437,10 @@ export function useQueuedMessageEdit({
   }, [
     conversationId,
     isCleared,
+    locked,
     onQueueCommand,
     releaseStagedUploads,
     restoreStashedDraft,
-    saving,
   ]);
 
   const onEntriesObserved = useCallback((entries: readonly QueuedMessage[]): void => {
@@ -492,6 +495,7 @@ export function useQueuedMessageEdit({
           entry: session.entry,
           dirty,
           isCleared,
+          locked,
           saving,
           error,
           modelLabel,
@@ -509,6 +513,7 @@ export function useQueuedMessageEdit({
     discard,
     error,
     isCleared,
+    locked,
     modelLabel,
     notice,
     onEntriesObserved,

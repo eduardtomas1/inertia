@@ -1,6 +1,11 @@
 {
   "sourceEntries": [
     {
+      "path": "src/renderer/src/components/dictation/capture.worklet.ts",
+      "owner": "src/renderer/src/components/dictation/recorder.ts",
+      "reason": "Vite emits the audio worklet as a separate script. The recorder imports its URL with ?worker&url and loads it through audioWorklet.addModule."
+    },
+    {
       "path": "src/renderer/src/workers/diff-parser.worker.ts",
       "owner": "src/renderer/src/utils/diffParserPool.ts",
       "reason": "Vite resolves new Worker(new URL(..., import.meta.url)); this is a source entry without an import edge."

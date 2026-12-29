@@ -1,0 +1,113 @@
+.composer-shell .composer-input-actions .dictation-trigger[data-recording] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-radius: 50%;
+}
+.composer-dictation-slot:empty {
+  display: none;
+}
+.dictation-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px var(--composer-zone-padding-inline) 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.dictation-strip > [role="alert"],
+.dictation-strip > [role="status"]:only-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.dictation-strip > [role="alert"] {
+  color: var(--danger);
+}
+.dictation-strip > [role="alert"] textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+}
+.dictation-strip progress {
+  flex: 1;
+  min-width: 24px;
+  width: 0;
+  height: 6px;
+  appearance: none;
+}
+.dictation-strip progress::-webkit-progress-bar,
+.dictation-progress progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--fill-strong);
+}
+.dictation-strip progress::-webkit-progress-value,
+.dictation-progress progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+}
+.dictation-strip > .icon-button {
+  flex: 0 0 auto;
+}
+.dictation-live {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 500;
+}
+.dictation-live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.dictation-time {
+  font-variant-numeric: tabular-nums;
+}
+.dictation-levels {
+  height: 24px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  overflow: hidden;
+}
+.dictation-levels i {
+  height: 22px;
+  flex: 0 0 2px;
+  border-radius: 2px;
+  background: var(--text-muted);
+}
+.dictation-finish {
+  font: inherit;
+  font-weight: 550;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  background: var(--fill);
+}
+.dictation-finish:hover {
+  background: var(--fill-strong);
+}
+@container (max-width: 320px) {
+  .dictation-strip:has(progress, .dictation-live) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px 8px;
+  }
+  .dictation-live {
+    grid-column: span 2;
+  }
+  .dictation-strip progress {
+    grid-area: 2 / 1 / 3 / -1;
+    width: 100%;
+  }
+}

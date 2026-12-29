@@ -559,7 +559,8 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
     const tools = rail.querySelector<HTMLElement>(".composer-tools-toggle")!;
     const attach = rail.querySelector<HTMLElement>(".composer-attach-actions .icon-button")!;
     const attachGroup = rail.querySelector<HTMLElement>(".composer-attach-actions")!;
-    const edges = [usage, tools, attachGroup, send].map((node) => node.getBoundingClientRect());
+    const mic = toolbar.querySelector<HTMLButtonElement>(".composer-input-actions .dictation-trigger")!;
+    const edges = [usage, tools, attachGroup, mic, send].map((node) => node.getBoundingClientRect());
     const centers = [...toolbar.querySelectorAll<HTMLElement>("button")].filter((button) => shown(button) && !button.closest(".composer-context-strip")).map((button) => {
       const bounds = button.getBoundingClientRect();
       return bounds.top + bounds.height / 2;
@@ -576,10 +577,10 @@ async function inspectComposerAnatomy(dock: Locator): Promise<{
           : child.matches(".composer-tools-toggle")
             ? "tools"
             : child.matches(".composer-attach-actions") ? "attach" : child.className),
-        "send",
+        "dictation", "send",
       ],
       rightGaps: edges.slice(1).map((bounds, index) => Math.round(bounds.left - edges[index]!.right)),
-      iconButtons: [usage, tools, attach].map((node) => Math.round(node.getBoundingClientRect().width)),
+      iconButtons: [usage, tools, attach, mic].map((node) => Math.round(node.getBoundingClientRect().width)),
       sendSize: send.offsetWidth,
       centersAligned: Math.max(...centers) - Math.min(...centers) <= 1,
       sendAtRest: {
@@ -625,9 +626,9 @@ export async function expectRestingComposerAnatomy(dock: Locator, branch: string
     toolbarRowHeight: 40,
     toolbarPaddingBottom: "0px",
     textareaMinHeight: 46.4,
-    rightCluster: ["usage", "tools", "attach", "send"],
-    rightGaps: [4, 4, 4],
-    iconButtons: [28, 28, 28],
+    rightCluster: ["usage", "tools", "attach", "dictation", "send"],
+    rightGaps: [4, 4, 4, 4],
+    iconButtons: [28, 28, 28, 28],
     sendSize: 32,
     centersAligned: true,
     sendAtRest: { ariaDisabled: "true", disabled: false, emptyFill: true, mutedArrow: true, fieldHidden: true },

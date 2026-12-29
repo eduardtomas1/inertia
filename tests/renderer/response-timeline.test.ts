@@ -1463,7 +1463,7 @@ describe("authoritative response timeline", () => {
     expect(timelineTurn(advanced, active.id).assistantMessages).toEqual([activeAnswer]);
   });
 
-  it("bounds the minimap and exposes deterministic keyboard navigation", () => {
+  it("keeps every turn addressable and exposes deterministic keyboard navigation", () => {
     const turns = Array.from({ length: 120 }, (_, index) => {
       const turn = agentTurn(`turn-${String(index).padStart(3, "0")}`, `user-${index}`, {
         requestedAt: new Date(Date.parse("2026-07-23T10:00:00.000Z") + index * 1_000).toISOString(),
@@ -1482,18 +1482,19 @@ describe("authoritative response timeline", () => {
         checkpoints: [],
       }), turn.id);
     });
-    const markers = buildTimelineMinimapMarkers(turns);
-    expect(markers).toHaveLength(40);
+    const markers = buildTimelineMinimapMarkers(turns.map((turn) => ({ kind: "turn", id: turn.id, turn })));
+    expect(markers).toHaveLength(120);
     expect(markers[0]).toMatchObject({
-      index: 0,
+      timelineIndex: 0,
       id: "turn-000",
       label: "Request 0 with a stable label",
     });
-    expect(markers.at(-1)).toMatchObject({ index: 119, id: "turn-119" });
+    expect(markers.at(-1)).toMatchObject({ timelineIndex: 119, id: "turn-119" });
     expect(shouldVirtualizeTimeline(9)).toBe(false);
     expect(shouldVirtualizeTimeline(10)).toBe(true);
-    expect(shouldShowTimelineMinimap(120, 47)).toBe(false);
-    expect(shouldShowTimelineMinimap(120, 48)).toBe(true);
+    expect(shouldShowTimelineMinimap(0)).toBe(false);
+    expect(shouldShowTimelineMinimap(1)).toBe(false);
+    expect(shouldShowTimelineMinimap(2)).toBe(true);
 
     const keyboard = (key: string, update: Partial<KeyboardEvent> = {}) => ({
       key,

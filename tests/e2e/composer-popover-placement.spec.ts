@@ -421,6 +421,17 @@ test("keeps every composer utility popover inside both split panes", async (
   await capture(testInfo, "pr-221-popover-right-reasoning");
   await page.keyboard.press("Escape");
   await expect(secondaryMore).toBeFocused();
+  await squeezeComposers("220px");
+  for (const pane of [primary, secondary]) {
+    for (const name of [/^Choose model/u, /^More composer options$/u, /^Start dictation$/u]) {
+      const control = pane.getByRole("button", { name });
+      await expect.poll(
+        () => control.evaluate((button) => button.getBoundingClientRect().width),
+        { message: `Keep ${name.source} clickable in a narrow split` },
+      ).toBeGreaterThanOrEqual(24);
+      await control.click({ trial: true });
+    }
+  }
   await squeezeComposers(null);
   await openComposerTools(page);
 

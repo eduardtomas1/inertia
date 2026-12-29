@@ -47,6 +47,7 @@ describe("detached chat preload", () => {
       "closeDetachedChat",
       "commitAttachmentImport",
       "copyText",
+      "dictation",
       "dockDetachedChat",
       "finishAttachmentHandoff",
       "getAvailableEditors",

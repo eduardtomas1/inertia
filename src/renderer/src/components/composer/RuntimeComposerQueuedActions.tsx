@@ -95,7 +95,7 @@ function resolveQueueEntrySendMode({
   }
   if (!running) return "send-now";
   if (canSteer === false) {
-    return canInterrupt === false ? "none" : "stop-and-send";
+    return entry.watcherNote || canInterrupt === false ? "none" : "stop-and-send";
   }
   return "send-now";
 }

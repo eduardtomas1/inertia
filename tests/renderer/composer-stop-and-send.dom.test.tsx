@@ -132,7 +132,7 @@ describe("Stop and send for routes without live follow-ups", () => {
     await waitFor(() => expect(input).toHaveValue(""));
   });
 
-  it("still offers Stop and send while only a watcher's note waits in the queue", async () => {
+  it("offers Stop and send only for the user's draft while a watcher note waits for the turn to finish", async () => {
     const current = conversation("78787878-7878-4878-8878-787878787878");
     const note = {
       id: "79797979-7979-4979-8979-797979797979", conversationId: current.id, content: "The rename misses two call sites.",
@@ -148,6 +148,8 @@ describe("Stop and send for routes without live follow-ups", () => {
       running: true, latestTurn: runningTurn("kimi-acp"), onQueueCommand: run,
     })} />);
     expect(await screen.findByText("The rename misses two call sites.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Stop and send queued message" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove queued message" })).toBeEnabled();
     const input = screen.getByRole("textbox", { name: "Message" });
     fireEvent.change(input, { target: { value: "Do this instead." } });
     expect(await screen.findByRole("button", { name: "Stop and send" })).toBeVisible();

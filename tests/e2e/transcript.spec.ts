@@ -436,6 +436,7 @@ test("keeps a long transcript bounded, anchored, and keyboard navigable", async 
 
     await index.press("Home");
     await index.press("Enter");
+    await expect(minimapPreview).toHaveAttribute("data-turn", "1");
     const request = (number: number) => transcript.getByText("Virtualized request " + number, { exact: true });
     await expect(request(0)).toBeInViewport();
     await expect(index).toBeFocused();

@@ -185,7 +185,7 @@ export const TimelineMinimap = memo(function TimelineMinimap({
         onMouseUp={() => { dragging.current = false; }}
         onMouseMove={(event) => { if (!event.buttons || dragging.current) setActive(pointer(event)); }}
         onMouseLeave={() => { dragging.current = false; setActive(null); }}
-        onClick={(event) => go(event.detail ? pointer(event) : active ?? current, event.detail > 0)}
+        onClick={(event) => go(event.detail ? pointer(event) : active ?? current, event.detail > 0 || active !== null)}
       />
       <span className="visually-hidden" aria-live="polite">{focused && selected ? label : ""}</span>
       {Array.from({ length: strips }, (_, index) => {

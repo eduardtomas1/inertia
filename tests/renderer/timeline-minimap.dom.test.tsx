@@ -75,6 +75,9 @@ describe("conversation index", () => {
     expect(document.querySelectorAll('[data-in-view="true"]').length).toBeGreaterThan(1);
     fireEvent.click(track);
     expect(jump).toHaveBeenCalledWith(2);
+    expect(track).toHaveAccessibleName("Go to turn 2: Request 1");
+    fireEvent.keyDown(track, { key: "ArrowDown" });
+    expect(track).toHaveAccessibleName("Go to turn 3: Request 2");
     fireEvent.keyDown(track, { key: "End" });
     fireEvent.keyDown(track, { key: "ArrowDown" });
     expect(track).toHaveAccessibleName("Go to turn 600: Request 599");

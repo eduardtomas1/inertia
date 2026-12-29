@@ -625,14 +625,16 @@ test.describe("watcher on the fake Codex route", () => {
     expect(app.rendererErrors).toEqual([]);
   });
 
-  test("keeps the focused menu item visible in a short, zoomed window", async () => {
+  test("scrolls the watcher menu without moving the zoomed sheet", async () => {
     const page = app.page;
+    const frame = page.locator(".watcher-dock-frame");
     const zoom = (factor: number) => app.electronApp.evaluate(({ BrowserWindow }, value) => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.setZoomFactor(value);
     }, factor);
-    await app.resizeWindow(1440, 600);
     try {
-      await zoom(1.25);
+      await zoom(1.75);
+      await expect(frame).toHaveAttribute("data-presentation", "sheet");
+      if (await handle().getAttribute("aria-expanded") === "false") await handle().click();
       await dock().getByRole("button", { name: "More watcher actions" }).click();
       const menu = page.getByRole("menu", { name: "More watcher actions" });
       const items = menu.getByRole("menuitem");
@@ -640,13 +642,15 @@ test.describe("watcher on the fake Codex route", () => {
       await page.keyboard.press("End");
       await expect(items.last()).toBeFocused();
       await expect(items.last()).toBeInViewport({ ratio: 0.99 });
+      await expect(dock().getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 0.99 });
+      await expect.poll(() => menu.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
       await page.keyboard.press("Home");
       await expect(items.first()).toBeFocused();
       await expect(items.first()).toBeInViewport({ ratio: 0.99 });
       await page.keyboard.press("Escape");
     } finally {
       await zoom(1);
-      await app.resizeWindow(1440, 900);
+      await expect(frame).toHaveAttribute("data-presentation", "inline");
     }
   });
 

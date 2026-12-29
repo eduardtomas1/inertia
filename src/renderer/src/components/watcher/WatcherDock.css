@@ -6,6 +6,7 @@
   min-width: 0;
   min-height: 0;
   flex: 0 0 var(--watcher-dock-width, 340px);
+  container-type: size;
   overflow: hidden;
 }
 
@@ -209,8 +210,9 @@
 
 .watcher-bar-menu.conversation-menu {
   width: 220px;
-  max-height: min(65vh, 500px);
+  max-height: min(65vh, 500px, calc(100cqh - 48px));
   overflow-y: auto;
+  scroll-padding-block: 4px;
 }
 
 .watcher-menu-anchor {

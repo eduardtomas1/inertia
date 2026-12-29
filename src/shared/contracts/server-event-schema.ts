@@ -8,6 +8,7 @@ import { authoritativeRunState } from "./run-state-schema";
 import { conversationHistoryCursorSchema } from "../conversation-history";
 import { conversationGroupResultValidators } from "./conversation-group-results-schema";
 import { isConversationGroupMembership } from "../conversation-groups";
+import { pullRequestFollowSchema } from "../pull-request-follow";
 import { conversationSelectionResultSchema } from "../conversation-selection";
 import { isConversationAttachmentGallery } from "../conversation-attachment-gallery";
 import { usageResultValidators } from "./usage-results-schema";
@@ -28,6 +29,7 @@ import { agentSkill, workflowSkillsCapability } from "./agent-skill-schema";
 import { providerMaintenanceProviderIdSchema } from "../provider-maintenance-schemas";
 import { providerFastModeField } from "./provider-fast-mode-schema";
 import { validatePreMergeConfidence } from "./pre-merge-confidence-schema";
+import { reviewTeamResultValidators } from "./review-team-results-schema";
 import { COLOR_THEME_IDS } from "./app";
 import { projectPreferencesSchema } from "../project-preferences";
 import { chatMessageSchema as chatMessage, optionalTerminalAssistantMessageSchema as optionalTerminalAssistantMessage } from "./chat-message-schema";
@@ -197,6 +199,7 @@ function conversation(value: unknown): value is UnknownRecord {
     && ["markedUnreadAt", "pinnedAt", "snoozedUntil", "parentConversationId"].every((key) => value[key] === undefined || nullableStringField(value, key))
     && (value.relationshipToParent === undefined || value.relationshipToParent === null || value.relationshipToParent === "subagent")
     && (value.group === undefined || value.group === null || isConversationGroupMembership(value.group))
+    && (value.pullRequestFollow === undefined || (value.archivedAt === null && pullRequestFollowSchema.safeParse(value.pullRequestFollow).success))
     && optionalBooleanField(value, "hasHistory");
 }
 
@@ -1148,6 +1151,7 @@ const REQUEST_RESULT_VALIDATORS = {
     gitDiff(value.diff) && reversalOperation(value.operation),
   "review.selection.answer": (value) => reviewSelectionAnswer(value.answer),
   "review.summary": (value) => reviewSummary(value.summary),
+  ...reviewTeamResultValidators,
   "scheduled-tasks.list": (value) => Array.isArray(value.tasks) && value.tasks.length <= MAX_SCHEDULED_TASKS_TOTAL
     && arrayOf(value.tasks, (entry) => plainObject(entry) && scheduledTaskSchema.safeParse(entry.task).success
       && Array.isArray(entry.recentRuns) && entry.recentRuns.length <= MAX_SCHEDULED_TASK_RUN_HISTORY

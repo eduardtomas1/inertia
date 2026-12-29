@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AgentHarnessRegistry, ProviderManager } from "../../src/server/providers";
 import { terminateProcessTreeAndWait } from "../../src/server/process-lifecycle";
-import type { ProviderSubagentEvent, ProviderUsageEvent } from "../../src/server/provider/contracts";
+import { isolatedProviderConversationId, type ProviderSubagentEvent, type ProviderUsageEvent } from "../../src/server/provider/contracts";
 import { INERTIA_HOST_MCP_NAME } from "../../src/server/provider/host-tool-mcp-config";
 import { openCodePermissions } from "../../src/server/provider/opencode-host-tools";
 import { createOpenCodeSdkHarness, exactOpenCodeSteerReceipt, readOpenCodeSdkModels } from "../../src/server/provider/opencode-sdk-harness";
@@ -21,7 +21,7 @@ import {
   waitFor,
   writeNodeSubcommand,
 } from "../helpers/portable-provider-fixture";
-import { COMPACTION_REQUEST_TIMESTAMP, lifecycleServerSource } from "../helpers/opencode-lifecycle-server";
+import { COMPACTION_REQUEST_TIMESTAMP, lifecycleServerSource, OPEN_CODE_REVIEW_SCENARIOS } from "../helpers/opencode-lifecycle-server";
 import { nativeProviderRunInput } from "./model-route-fixture";
 
 function permissionDecisionServerSource(root: string, capturePath: string): string {
@@ -818,6 +818,56 @@ setTimeout(() => console.log("opencode server listening on http://127.0.0.1:6553
     }>(capturePath);
     expect(capture.captured.find(({ path }) => path.endsWith("/prompt_async"))?.body)
       .toMatchObject({ messageID: expect.stringMatching(/^msg_[a-f0-9]{32}$/u) });
+  });
+
+  function reviewFixture(scenario: typeof OPEN_CODE_REVIEW_SCENARIOS[number]) {
+    const root = portableFixtureRoot("OpenCode " + scenario);
+    roots.push(root);
+    const capturePath = join(root, "capture.json");
+    const executable = portableNodeExecutable(root, "opencode");
+    writeNodeSubcommand(root, "serve", lifecycleServerSource(root, capturePath, scenario));
+    const start = (installationVersion: string | null = "1.18.4") => createOpenCodeSdkHarness().start({
+      executable, environment: process.env, providerNativeToolsAvailable: false, installationVersion,
+      input: {
+        ...nativeProviderRunInput({
+          providerId: "opencode", conversationId: isolatedProviderConversationId("chat", "review"), cwd: root,
+          prompt: "Review this diff.", model: "fake/model-a", interactionMode: "plan", access: "supervised",
+          reasoningEffort: scenario === "review-default-effort" ? undefined : "high",
+        }),
+        readOnlyProfile: "watcher", toolPolicy: "none",
+      },
+    });
+    const calls = () => readStableCapture<{ captured: Array<{ path: string; body?: Record<string, unknown> }> }>(capturePath).captured;
+    return { start, calls, capturePath };
+  }
+
+  it.each(OPEN_CODE_REVIEW_SCENARIOS)("keeps isolated reviews on their selected provider, model and effort for %s", async (scenario) => {
+    const { start, calls } = reviewFixture(scenario);
+    const result = await start().result;
+    expect(result.cleanupConfirmed).toBe(true);
+    if (scenario !== "review-model") {
+      expect(result).toMatchObject({ status: "failed", error: expect.stringContaining("different model or effort") });
+      return;
+    }
+    expect(result).toMatchObject({ status: "completed", executedModel: "fake/model-a", text: "Done" });
+    const captured = calls();
+    expect(captured.find(({ path }) => path === "/session")?.body).toMatchObject({
+      title: "Team review", permission: [{ permission: "*", pattern: "*", action: "deny" }],
+    });
+    expect(captured.find(({ path }) => path.endsWith("/prompt_async"))?.body).toMatchObject({
+      model: { providerID: "fake", modelID: "model-a" }, variant: "high",
+    });
+  });
+
+  it("refuses unsupported and changed review installations before creating a session", async () => {
+    const { start, capturePath, calls } = reviewFixture("review-model");
+    expect(() => start(null)).toThrow("OpenCode 1.x");
+    expect(() => start("2.6.7")).toThrow("OpenCode 1.x");
+    expect(existsSync(capturePath)).toBe(false);
+    await expect(start("1.18.3").result).resolves.toMatchObject({
+      status: "failed", error: expect.stringContaining("installation changed"), cleanupConfirmed: true,
+    });
+    expect(calls().map(({ path }) => path)).toEqual(["/global/health"]);
   });
 
   it("does not treat admission alone as proof that a queued prompt has run", async () => {

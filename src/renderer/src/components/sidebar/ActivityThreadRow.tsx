@@ -14,6 +14,7 @@ import { useWaitingText } from "../../utils/waitingRequests";
 import {
   asksYou,
   needsYou,
+  pullRequestAlertText,
   sidebarThreadView,
   workSignal,
   type SidebarThreadStatus,
@@ -254,7 +255,7 @@ const ThreadRow = memo(function ThreadRow({
     waiting,
     delegated.length > 0 ? [conversation.id, ...delegated] : [conversation.id],
     asksYou(model),
-  );
+  ) ?? (asksYou(model) ? null : pullRequestAlertText(conversation));
   const branchLabel = conversation.branch ?? (conversation.worktreePath ? "Worktree" : null);
   const projectText = chatFolder ? "Chat folder" : projectLabel;
   const showsBranch = branchDiffers && branchLabel !== null;

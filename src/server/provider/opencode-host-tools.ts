@@ -80,7 +80,9 @@ export function openCodePermissions(
   access: "full" | "supervised" | "auto-edit",
   interactionMode: "build" | "plan",
   readOnlyProfile?: "watcher",
+  toolPolicy?: ProviderRunInput["toolPolicy"],
 ): PermissionRuleset {
+  if (toolPolicy === "none") return [{ permission: "*", pattern: "*", action: "deny" }];
   if (readOnlyProfile === "watcher") {
     return [
       { permission: "*", pattern: "*", action: "deny" },
@@ -118,10 +120,10 @@ export function openCodePermissions(
 export function openCodeWatcherCommandAllowed(
   permission: string,
   properties: Record<string, unknown>,
-  input: Pick<ProviderRunInput, "cwd" | "readOnlyProfile">,
+  input: Pick<ProviderRunInput, "cwd" | "readOnlyProfile" | "toolPolicy">,
 ): boolean {
   const command = openCodePermissionCommand(properties);
-  return input.readOnlyProfile === "watcher"
+  return input.toolPolicy !== "none" && input.readOnlyProfile === "watcher"
     && permission === "bash"
     && command !== undefined
     && classifyReadOnlyCommand(command, openCodeWatcherCommandContext(input)).allowed;

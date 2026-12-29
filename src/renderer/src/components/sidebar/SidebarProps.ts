@@ -56,6 +56,7 @@ export interface SidebarProps {
   onUnarchiveConversation?: (conversation: Conversation) => void;
   onDeleteConversation: (conversation: Conversation) => void;
   onAcknowledgeRun: (run: WorkspaceRun) => void;
+  onDismissPullRequestAlert?: (conversation: Conversation) => void;
   onDismissRun: (run: WorkspaceRun) => void;
   onOpenProject: (project: Project) => void;
   onRenameProject: (project: Project, name: string) => void;

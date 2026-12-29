@@ -28,6 +28,7 @@ import {
   visibleWorkspaceConversation,
   type ConversationWorkspaceOptions,
 } from "./conversationWorkspaceOptions";
+import { reviewTeamContext } from "./sceneConversationState";
 
 import type { PlanPanel } from "../PlanPanel";
 import type { WorkspaceSceneProps } from "../WorkspaceScene";
@@ -794,6 +795,9 @@ export function createWorkspaceSceneModel({
       delegation: chatProjection.delegation,
       conversations: connection.snapshot?.conversations,
       onDelegationCommand: actions.run,
+      followedPullRequest: persistedConversation?.pullRequestFollow && !draftConversation ? {
+        follow: persistedConversation.pullRequestFollow, conversationId: persistedConversation.id, projectId: persistedConversation.projectId, run: actions.run,
+      } : undefined,
       onOpenConversation: actions.openConversation,
       onConversationContextCommand: actions.runConversationContextCommand ?? actions.run,
       onForkCommand: savedChatRunner(actions.run, draftConversation, snapshotConversations),
@@ -996,9 +1000,13 @@ export function createWorkspaceSceneModel({
       } : null,
       changes: {
         projectName: project.name,
+        reviewTeams: reviewTeamContext(project, draftConversation ? null : persistedConversation, connection.snapshot,
+          () => actions.openSettings({ section: "agents" }),
+          () => { if (sheetPanel) setActiveTool(null); }),
         projectRoot: conversation?.worktreePath ?? project.normalizedPath,
         projectId: project.id,
         conversationId: persistedConversation?.id,
+        pullRequestFollow: persistedConversation?.pullRequestFollow,
         busyAction,
         run: actions.run,
         onActionError: setActionError,

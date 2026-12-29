@@ -10,6 +10,7 @@ import "./work-groups.css";
 const URGENT_LABELS: Record<WorkSignal, string> = {
   approval: "a chat needs approval",
   input: "a chat needs input",
+  "pull-request": "a pull request needs attention",
   failed: "a chat failed",
   limited: "a chat reached a usage limit",
   working: "a chat is working",

@@ -1012,6 +1012,16 @@
       "version": 140,
       "name": "PersistConversationGroupContext",
       "digest": "55290b5fcb60e0e9157c440804354806ff21f43add4174358afc266e859855c1"
+    },
+    {
+      "version": 141,
+      "name": "PersistPullRequestFollows",
+      "digest": "10ee90ccd408f908c837cf3043773ffe03f6ffab0750b96b7f77c9f7118bd93e"
+    },
+    {
+      "version": 142,
+      "name": "PersistReviewTeams",
+      "digest": "4f426c6b5d8485f188d34b9b5f4dbd2f9005ac8b8f05858fcda6b679c6244ef5"
     }
   ]
 }

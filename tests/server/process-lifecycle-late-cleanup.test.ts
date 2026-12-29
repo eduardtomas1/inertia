@@ -133,4 +133,48 @@ describe("late provider cleanup confirmation", () => {
     await vi.advanceTimersByTimeAsync(500);
     await expect(confirmation).resolves.toBe(true);
   });
+
+  it.each([128, 255])("keeps a failed Windows tree stop unconfirmed after the shim closes (exit %i)", async (code) => {
+    vi.useFakeTimers();
+    const child = guardianChild(20);
+    const taskkill = new EventEmitter();
+    setTimeout(() => taskkill.emit("close", code), 5);
+    const terminate = createOwnedProcessTreeTermination(child, "Reviewer", (owned, force) =>
+      terminateProcessTreeAndWait(owned, force, {
+        platform: "win32", waitMs: 100, spawnProcess: vi.fn(() => taskkill) as never,
+      }));
+    const first = outcome(terminate(true));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await first).not.toBe("confirmed");
+    expect(ownership.released).toBe(true);
+    await expect(lateCleanupConfirmation(child, 500)).resolves.toBe(false);
+    expect(await outcome(terminate(true))).not.toBe("confirmed");
+  });
+
+  it.each([true, false])("accepts a late Windows close after a successful tree stop (force %s)", async (force) => {
+    vi.useFakeTimers();
+    const child = guardianChild(800);
+    const taskkill = new EventEmitter();
+    setTimeout(() => taskkill.emit("close", 0), 5);
+    const attempt = terminateProcessTreeAndWait(child, force, {
+      platform: "win32", waitMs: 100, spawnProcess: vi.fn(() => taskkill) as never,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(attempt).resolves.toBe(false);
+    const confirmation = lateCleanupConfirmation(child, 500);
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(confirmation).resolves.toBe(true);
+  });
+
+  it("does not turn a Windows provider exit before termination into late tree proof", async () => {
+    vi.useFakeTimers();
+    const child = guardianChild(10);
+    await vi.advanceTimersByTimeAsync(20);
+    const spawnProcess = vi.fn();
+    const attempt = terminateProcessTreeAndWait(child, true, { platform: "win32", spawnProcess });
+    await vi.advanceTimersByTimeAsync(500);
+    await attempt;
+    expect(spawnProcess).not.toHaveBeenCalled();
+    await expect(lateCleanupConfirmation(child, 500)).resolves.toBe(false);
+  });
 });

@@ -13,6 +13,8 @@ import type { CommandWithoutId } from "../lib/runtimeCommands";
 import { resultEvent } from "../lib/runtimeCommands";
 import { captureModalFocus } from "../utils/modalFocus";
 import { DialogShell } from "./DialogShell";
+import { FollowPullRequestButton } from "./pull-request-follow/FollowPullRequestButton";
+import { followedEvidenceChanged } from "./pull-request-follow/followActions";
 import { ConfidenceSummary, HostedChecks } from "./PreMergeChecks";
 import { IconButton, LoadingMark } from "./ui";
 import "./PreMergeConfidenceDialog.css";
@@ -23,6 +25,7 @@ interface PreMergeConfidenceDialogProps {
   open: boolean;
   projectId: string;
   conversationId?: string;
+  pullRequestFollow?: import("@shared/pull-request-follow").PullRequestFollow;
   repositoryPath: string;
   authorityRef: string;
   run: (key: string, command: CommandWithoutId) => Promise<ServerEvent>;
@@ -48,12 +51,14 @@ export function PreMergeConfidenceDialog({
   open,
   projectId,
   conversationId,
+  pullRequestFollow,
   repositoryPath,
   authorityRef,
   run,
   onClose,
 }: PreMergeConfidenceDialogProps): React.JSX.Element | null {
   const [snapshot, setConfidence] = useState<GitPreMergeConfidence | null>(null);
+  const [invalidated, setInvalidated] = useState(false);
   const [lastSuccessfulAt, setLastSuccessfulAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +92,7 @@ export function PreMergeConfidenceDialog({
         if (next.state === "ready" && next.requiredChecks.state !== "unknown"
           && Number.isFinite(collected) && collected <= Date.now()) setLastSuccessfulAt(collected);
         setConfidence(next);
+        setInvalidated(false);
         setClock(Date.now());
       }
     } catch (reason) {
@@ -124,7 +130,8 @@ export function PreMergeConfidenceDialog({
   }, [load, open]);
 
   const generatedAt = snapshot ? Date.parse(snapshot.generatedAt) : null;
-  const stale = generatedAt !== null && (!Number.isFinite(generatedAt)
+  if (!invalidated && followedEvidenceChanged(pullRequestFollow, snapshot)) setInvalidated(true);
+  const stale = generatedAt !== null && (invalidated || !Number.isFinite(generatedAt)
     || generatedAt > clock || clock - generatedAt >= EVIDENCE_FRESH_MS);
   const lastCheckStale = lastSuccessfulAt !== null
     && (lastSuccessfulAt > clock || clock - lastSuccessfulAt >= EVIDENCE_FRESH_MS);
@@ -209,6 +216,9 @@ export function PreMergeConfidenceDialog({
         </time>{stale || lastCheckStale ? " · stale" : ""}</>
         : loading ? "Checking GitHub…" : "No successful check yet"}
       footer={<>
+        {conversationId && <FollowPullRequestButton projectId={projectId} conversationId={conversationId}
+          repositoryPath={repositoryPath} authorityRef={authorityRef} run={run} setError={setError}
+          confidence={snapshot} stale={stale || loading} follow={pullRequestFollow} />}
         {github && <button type="button" className="secondary-button" onClick={() => void openExternal(github.url)}><ExternalLink size={14} />Open PR #{github.number}</button>}
         <button type="button" className="primary-button" onClick={onClose}>Done</button>
       </>}

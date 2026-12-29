@@ -110,6 +110,7 @@ interface ConversationActionsMenuProps {
   onCloseConversationSplit: (conversation: Conversation) => void;
   onDeleteConversation?: (conversation: Conversation) => void;
   onDismiss: (reason: DismissReason) => void;
+  onDismissPullRequestAlert?: (conversation: Conversation) => void;
   onDismissRun: (run: WorkspaceRun) => void;
   onOpenConversationInSplit?: (conversation: Conversation) => void;
   onOpenConversationInWindow?: (conversation: Conversation) => void;
@@ -143,6 +144,7 @@ export function ConversationActionsMenu({
   onCloseConversationSplit,
   onDeleteConversation,
   onDismiss,
+  onDismissPullRequestAlert,
   onDismissRun,
   onOpenConversationInSplit,
   onOpenConversationInWindow,
@@ -198,6 +200,8 @@ export function ConversationActionsMenu({
 
   const activeRun = thread.run;
   const runAttention = activeRun ? workspaceRunAttentionView(activeRun) : null;
+  const canAcknowledgeRun = runAttention?.needsAttention && runAttention.canAcknowledge;
+  const prAlert = conversation.pullRequestFollow?.alertId ? conversation.pullRequestFollow : null;
   const hasActiveWork = runs.some((run) => (
     run.conversationId === conversation.id
     && (run.status === "running" || run.status === "waiting")
@@ -222,7 +226,7 @@ export function ConversationActionsMenu({
     || onOpenConversationInSplit
     || splitConversationIds.has(conversation.id)
     || (watcherEntry && watcherSurface)
-    || (activeRun && thread.needsAttention && runAttention?.canAcknowledge)
+    || canAcknowledgeRun
     || (activity && activeRun && runAttention?.canDismiss),
   );
   const conversationTrigger = (): HTMLElement | null => document.querySelector<HTMLElement>(
@@ -256,10 +260,16 @@ export function ConversationActionsMenu({
       <ConversationMenuItem
         {...itemProps}
         disabled={!canSettle}
+        hint={canSettle && prAlert ? "Changing the thread’s settled state keeps the pull request alert in Needs you." : undefined}
         onActivate={() => conversation.settledAt ? onRestoreConversation(conversation) : onSettleConversation(conversation)}
       >
         <CircleCheck size={14} />{conversation.settledAt ? "Reopen thread" : "Settle thread"}
       </ConversationMenuItem>
+      {prAlert && onDismissPullRequestAlert && (
+        <ConversationMenuItem {...itemProps} onActivate={() => onDismissPullRequestAlert(conversation)}>
+          <X size={14} />Dismiss PR #{prAlert.number} alert
+        </ConversationMenuItem>
+      )}
       <ThreadSubmenu label="Snooze" icon={<Clock size={14} />} disabled={!canOrganizeThread(conversation, runs)}
         open={submenu === "snooze"} onOpenChange={(open) => setSubmenu((current) => open ? "snooze" : current === "snooze" ? null : current)}>
         {conversation.snoozedUntil && <ConversationMenuItem {...itemProps} onActivate={() => onSnoozeConversation(conversation, null)}><History size={14} />Unsnooze</ConversationMenuItem>}
@@ -355,7 +365,7 @@ export function ConversationActionsMenu({
           <Eye size={14} />{watcherEntry.kind === "show" || (watcherEntry.kind === "unavailable" && watcherEntry.link) ? "Open watcher" : "Add a watcher…"}
         </ConversationMenuItem>
       )}
-      {activeRun && thread.needsAttention && runAttention?.canAcknowledge && (
+      {activeRun && canAcknowledgeRun && (
         <ConversationMenuItem
           {...itemProps}
           onActivate={() => onAcknowledgeRun(activeRun)}

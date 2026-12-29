@@ -13,6 +13,8 @@ import { conversationErpBuildPoliciesMigration } from "./conversation-erp-build-
 import { conversationGroupsMigration } from "./conversation-groups";
 import { projectProfilesMigration } from "./project-profiles";
 import { conversationGroupContextMigration } from "./conversation-group-context";
+import { pullRequestFollowsMigration } from "./pull-request-follows";
+import { reviewTeamsMigration } from "./review-teams";
 import { limitResetMigration } from "./limit-reset";
 import { orchestrationV2Migration } from "./orchestration-v2";
 import { nativePiProviderMigration } from "./native-pi-provider";
@@ -131,4 +133,6 @@ export const recentMigrationDefinitions: readonly DatabaseMigrationDefinition[] 
   conversationGroupsMigration,
   projectProfilesMigration,
   conversationGroupContextMigration,
+  pullRequestFollowsMigration,
+  reviewTeamsMigration,
 ];

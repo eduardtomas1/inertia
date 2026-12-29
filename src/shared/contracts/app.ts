@@ -281,6 +281,7 @@ export interface Project {
 }
 
 export interface Conversation {
+  pullRequestFollow?: import("../pull-request-follow").PullRequestFollow;
   id: string;
   projectId: string;
   title: string;

@@ -246,6 +246,7 @@
 
 .work-status-mark[data-work-status="approval"] { color: var(--status-approval); }
 .work-status-mark[data-work-status="input"] { color: var(--status-input); }
+.work-status-mark[data-work-status="pull-request"] { color: var(--warning); }
 .work-status-mark[data-work-status="failed"] { color: var(--status-failed); }
 .work-status-mark[data-work-status="limited"] { color: var(--warning); }
 .work-status-mark[data-work-status="unread"] { color: var(--text); }

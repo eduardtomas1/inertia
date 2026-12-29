@@ -4,6 +4,7 @@ import type { RuntimeClientAuthority } from "../runtime/runtime-client-authority
 import { createRuntimeCommandExecutor } from "../runtime/commands/command-router";
 import { createRuntimeCommandHandlers } from "../runtime/commands/runtime-command-handlers";
 import { runtimeSafetyAllowsCommand } from "../runtime/commands/runtime-safety";
+import { PullRequestFollows } from "../runtime/pull-request-follows";
 import { attachRuntimeWebSocketBoundary } from "../runtime/websocket-boundary";
 import { DATABASE_VACUUM_REFUSAL } from "../runtime/database-write-gate";
 import { runtimeSafetyError } from "../runtime-startup-recovery";
@@ -60,8 +61,16 @@ export function createCommandBoundary(
     erpBuildPolicies, duoLaunchCoordinator, turnInteractionDependencies, usageRuntime,
     compactionDependencies,
   } = stages.turnRuntime;
+  const pullRequestFollows = new PullRequestFollows({
+    repository: store.pullRequestFollows, cwd: dataDirectory, signal: runtimeLifetimeAbort.signal,
+    track: trackRuntimeOperation, publish: stages.snapshots.broadcastConversationShell,
+    databaseAvailable: () => !recoveryImportAdmission.isActive() && !store.isDatabaseVacuuming(),
+    cleanupFailed: options.onOwnedProcessCleanupUnconfirmed,
+  });
+  if (!runtimeSafetyLock) void postReady.passiveStarted.then(() => pullRequestFollows.start());
   const executeCommand = createRuntimeCommandExecutor({
     handlers: createRuntimeCommandHandlers({
+      pullRequestFollows,
       store,
       erpBuildPolicies,
       providers,
@@ -172,6 +181,10 @@ export function createCommandBoundary(
           return;
         }
         await executeCommand(socket, command, authority);
+        if (command.type === "conversation.archive" || command.type === "conversation.delete"
+          || command.type === "project.remove" || command.type === "worktree.remove" || command.type === "worktree.prune") {
+          pullRequestFollows.reschedule();
+        }
       });
     } finally {
       boot.activeRuntimeCommands -= 1;

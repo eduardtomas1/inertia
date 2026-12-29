@@ -4,6 +4,7 @@ import type { GitStatusSnapshot } from "@shared/contracts";
 import { editorLabel, isEditorId, type EditorId } from "@shared/editor-ids";
 import { gitSyncSummary } from "../../../utils/headerGitActions";
 import { HintButton } from "../../HintButton";
+import { PullRequestRow } from "../../pull-request-follow/PullRequestRow";
 import { DelegatedAgentsLineage } from "../../orchestration/DelegatedAgentsLineage";
 import { IconButton } from "../../ui";
 import { GitQuickActionIcon } from "../GitActionsControl";
@@ -208,12 +209,13 @@ export default function ChatDetailsCard(props: ChatDetailsCardProps): React.JSX.
           )}
         </div>
       </section>
-      {(repository || onAddAction) && (
+      {(repository || props.followedPullRequest || onAddAction) && (
         <div className="chat-details-section">
-          {repository && git && (
+          {(repository || props.followedPullRequest) && (
             <section className="chat-details-rows" aria-label="Version control">
-              <BranchRow gitStatus={repository} gitBusy={gitBusy} git={git} />
-              <ChangesRow gitStatus={repository} onOpenChanges={onOpenChanges} />
+              {repository && git && <BranchRow gitStatus={repository} gitBusy={gitBusy} git={git} />}
+              {repository && <ChangesRow gitStatus={repository} onOpenChanges={onOpenChanges} />}
+              {props.followedPullRequest && <PullRequestRow key={props.followedPullRequest.follow.linkId} {...props.followedPullRequest} />}
             </section>
           )}
           {onAddAction && (

@@ -56,7 +56,9 @@ function shell(id: string, title: string, parentConversationId?: string): Shell 
     providerSessionId: `session-${id}`, archivedAt: null, settledAt: null, completedAt: null, lastViewedAt: null,
     pinnedAt: null, snoozedUntil: null, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z",
     latestTurn: parentConversationId ? latestTurn() : null, pendingApproval: true, pendingInput: false,
-    ...(parentConversationId ? { delegatedFrom: { parentConversationId } } : {}),
+    ...(parentConversationId ? {
+      delegatedFrom: { parentConversationId }, pullRequestFollow: { repositoryPath: "child-only-checkout" },
+    } : {}),
   } as unknown as Shell;
 }
 
@@ -105,6 +107,7 @@ describe("detached parent windows and their delegated children", () => {
     const projected = projectDetachedChatSnapshot(snapshot(), PARENT);
     expect(projected.conversations.map(({ id }) => id)).toEqual([PARENT, CHILD]);
     const child = projected.conversations[1]!;
+    expect(child).not.toHaveProperty("pullRequestFollow");
     expect(child).toMatchObject({
       id: CHILD, title: "Delegated cache probe", status: "running", pendingApproval: true,
       delegatedFrom: { parentConversationId: PARENT },

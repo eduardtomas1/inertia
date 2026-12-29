@@ -49,6 +49,7 @@ import { handleBranchListCommand } from "./source-control-branch-list";
 import { handleStagingCommand } from "./source-control-staging-command";
 import { handlePullRequestDraftCommand } from "./pull-request-draft-command";
 import { handlePreMergeConfidenceCommand } from "./pre-merge-confidence-command";
+import { handlePullRequestFollowCommand } from "./pull-request-follow-command";
 import { GIT_HISTORY_COMMAND_TYPES, handleGitHistoryCommand } from "./git-history-commands";
 import {
   mapWithinSourceControlDeadline,
@@ -63,6 +64,7 @@ import {
 import { isInsideOrEqual } from "../../../node/path-containment";
 
 export interface SourceControlCommandDependencies {
+  pullRequestFollows?: import("../pull-request-follows").PullRequestFollows;
   store: RuntimeStore;
   workspaceRuns: WorkspaceRunController<WebSocket>;
   turnGitArtifacts: TurnGitArtifactManager;
@@ -260,6 +262,7 @@ export function createSourceControlCommandHandler(
     "git.pr.open",
     "git.pr.prepare",
     "git.pr.confidence",
+    "git.pr.follow",
     "git.pr.create",
     ...GIT_HISTORY_COMMAND_TYPES,
   ], async (socket, command) => {
@@ -1142,6 +1145,8 @@ export function createSourceControlCommandHandler(
       }
       case "git.log": case "git.commit.show": case "git.blame":
         return await handleGitHistoryCommand({ socket, command, resolveRepository: resolveCommandRepository, runVerified: runVerifiedRepositoryOperation, send: dependencies.send });
+      case "git.pr.follow":
+        return await handlePullRequestFollowCommand({ socket, command, dependencies, resolveRepository: resolveCommandRepository, runVerified: runVerifiedRepositoryOperation });
       case "git.pr.confidence":
         return await handlePreMergeConfidenceCommand({ socket, command, resolveRepository: resolveCommandRepository, runVerified: runVerifiedRepositoryOperation, send: dependencies.send });
       case "git.pr.prepare":

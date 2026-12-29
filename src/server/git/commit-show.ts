@@ -230,6 +230,7 @@ export async function showGitCommit(
       "diff-tree",
       ...common,
       "-p",
+      "--unified=3",
       "--no-color",
       "--src-prefix=a/",
       "--dst-prefix=b/",

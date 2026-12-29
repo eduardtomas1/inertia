@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { readdir, rmdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { RuntimeGenerationLeaseJournal } from
@@ -104,6 +105,14 @@ export async function initializeRuntimePersistence(
       },
     );
     if (!runtimeSafetyLock) {
+      if (store.reviewTeams.hasRunningReports()) {
+        const entries = await readdir(dataDirectory, { withFileTypes: true }).catch(() => []);
+        for (const entry of entries) {
+          if (entry.isDirectory() && /^isolated-team-review-[a-zA-Z0-9]{6}$/u.test(entry.name)) {
+            await rmdir(resolve(dataDirectory, entry.name)).catch(() => undefined);
+          }
+        }
+      }
       await reconcileRecoveryAttachmentStaging(dataDirectory, store.attachments());
       await conversationAttachments.reconcile(store.attachments(), {
         isReferenced: (id) => store.referencedAttachmentIds([id]).has(id),

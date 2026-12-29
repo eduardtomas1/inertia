@@ -2,6 +2,11 @@ import { fixtureCaptureWriterSource } from "./portable-provider-fixture";
 
 export const COMPACTION_REQUEST_TIMESTAMP = 4242;
 
+export const OPEN_CODE_REVIEW_SCENARIOS = [
+  "review-model", "review-provider-change", "review-variant-change", "review-model-switch", "review-partial-switch",
+  "review-dropped-effort", "review-cleared-effort", "review-ambiguous-model", "review-default-effort",
+] as const;
+
 type LifecycleScenario =
   | "resume"
   | "resume-queued-steer"
@@ -17,6 +22,7 @@ type LifecycleScenario =
   | "idle-before-prompt-receipt"
   | "status-idle-before-prompt-receipt"
   | "idle-after-admission"
+  | typeof OPEN_CODE_REVIEW_SCENARIOS[number]
   | "out-of-order-parts"
   | "out-of-order-buffer-overflow"
   | "snapshot-ordering"
@@ -83,6 +89,7 @@ const sendEvent = (event) => events?.write("data: " + JSON.stringify(event) + "\
 const session = { id: sessionID, slug: "fixture", projectID: "project", directory: ${JSON.stringify(root)}, title: "Fixture", version: "1.18.4", model: { id: "model-a", providerID: "fake" }, time: { created: Date.now(), updated: Date.now() } };
 const model = { id: "model-a", providerID: "fake", api: { id: "fake", url: "http://fake", npm: "fake" }, name: "Model A", capabilities: { temperature: true, reasoning: true, attachment: true, toolcall: true, input: { text: true, audio: false, image: scenario !== "no-image", video: false, pdf: false }, output: { text: true, audio: false, image: false, video: false, pdf: false }, interleaved: true }, cost: { input: 0, output: 0, cache: { read: 0, write: 0 } }, limit: { context: 200000, output: 32000 }, status: "active", options: {}, headers: {}, release_date: "2026-01-01" };
 const json = (res, value, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(status === 204 ? undefined : JSON.stringify(value)); };
+if (scenario.startsWith("review-")) model.variants = { high: {} };
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
   let body = "";
@@ -353,6 +360,30 @@ const server = http.createServer((req, res) => {
         sendEvent({ type: "message.part.updated", properties: { sessionID, part: { id: "answer-text", sessionID, messageID: "answer", type: "text", text: "Answer to the fir" } } });
         if (scenario === "steer-answer-ended") sendEvent({ type: "message.updated", properties: { sessionID, info: { id: "answer", parentID: parsed.messageID, sessionID, role: "assistant", time: { created: Date.now(), completed: Date.now() } } } });
       }, 10);
+      if (scenario.startsWith("review-")) {
+        setTimeout(() => {
+          const messageID = "review-answer";
+          const route = { providerID: "fake", id: "model-a", variant: "high" };
+          const info = {
+            id: messageID, sessionID, parentID: parsed.messageID, role: "assistant", modelID: route.id,
+            providerID: scenario === "review-provider-change" ? "other" : route.providerID,
+            variant: scenario === "review-variant-change" ? "low" : scenario === "review-cleared-effort" ? null : route.variant,
+          };
+          sendEvent({ type: "message.updated", properties: { sessionID, info: { ...info, id: "foreign", parentID: "elsewhere", providerID: "other" } } });
+          sendEvent({ type: "message.updated", properties: { sessionID, info } });
+          const change = {
+            "review-model-switch": { ...route, id: "alternate" },
+            "review-partial-switch": { id: "alternate" },
+            "review-dropped-effort": { ...route, variant: undefined },
+            "review-ambiguous-model": { ...route, modelID: "different" },
+          }[scenario];
+          if (change) sendEvent({ type: "session.next.model.switched", properties: { sessionID, messageID, model: change } });
+          sendEvent({ type: "session.next.step.started", properties: { sessionID, assistantMessageID: messageID, model: route } });
+          sendEvent({ type: "message.part.updated", properties: { sessionID, part: { id: "review", sessionID, messageID, type: "text", text: "Done" } } });
+          sendEvent({ type: "session.idle", properties: { sessionID } });
+        }, 10);
+        return;
+      }
       if (scenario === "idle-after-admission") {
         setTimeout(() => {
           sendEvent({ type: "session.next.prompt.admitted", properties: { timestamp: Date.now(), sessionID, messageID: parsed.messageID, prompt: { text: "Continue", files: [] }, delivery: "queue" } });

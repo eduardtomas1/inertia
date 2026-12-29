@@ -321,6 +321,10 @@ export function useStatusAnswersWait(): boolean {
   return useShownStatus().answersWait;
 }
 
+export function useStatusReturnFocus(): () => void {
+  return useStatusSurfaceActions().returnFocus;
+}
+
 export function useStatusReveal(): (id: string) => boolean {
   const actions = useContext(StatusSurfaceActionsContext);
   return useCallback((id: string) => actions?.reveal(id) ?? false, [actions]);

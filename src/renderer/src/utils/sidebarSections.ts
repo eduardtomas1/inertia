@@ -62,7 +62,7 @@ export function workArea(thread: SidebarThreadView, now: number): WorkArea | nul
     && !working
   ) return "snoozed";
   if (hidden) return null;
-  return settled && !working ? "done" : "open";
+  return settled && !working && !thread.pullRequestAlert ? "done" : "open";
 }
 
 function entryTier({ conversation, needsAttention }: SidebarThreadView): number {

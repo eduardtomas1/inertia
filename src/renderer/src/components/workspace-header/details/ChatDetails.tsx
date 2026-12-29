@@ -37,8 +37,8 @@ export function chatDetailsShortcutLabel(mac: boolean): string {
   return mac ? "⌘⇧B" : "Ctrl+Shift+B";
 }
 
-export function chatDetailsHasContent(card: Pick<ChatDetailsProps, "conversationId" | "checkoutPath" | "gitStatus" | "details">): boolean {
-  if (card.checkoutPath?.trim() || card.gitStatus?.isRepository) return true;
+export function chatDetailsHasContent(card: Pick<ChatDetailsProps, "conversationId" | "checkoutPath" | "gitStatus" | "details" | "followedPullRequest">): boolean {
+  if (card.followedPullRequest || card.checkoutPath?.trim() || card.gitStatus?.isRepository) return true;
   const details = card.details;
   if (!details) return false;
   if ((details.nativeAgents?.traces.length ?? 0) > 0) return true;
@@ -107,6 +107,7 @@ export default function ChatDetails({ headerRef, toggleSlot, details, ...card }:
   useEffect(() => {
     if (!popover) return;
     const onPointerDown = (event: PointerEvent): void => {
+      if (modalIsOpen()) return;
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (cardRef.current?.contains(target) || toggleRef.current?.contains(target)) return;

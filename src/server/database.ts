@@ -7,6 +7,7 @@ import { WorkspaceToolReads } from "./persistence/workspace-tool-reads";
 import { HtmlRenderRepository } from "./persistence/html-render-repository";
 import { SentToUserRepository } from "./persistence/sent-to-user-repository";
 import { WatcherLinkRepository } from "./persistence/watcher-link-repository";
+import { PullRequestFollowRepository } from "./persistence/pull-request-follow-repository";
 import { ConversationErpBuildPolicyRepository } from "./persistence/conversation-erp-build-policy-repository";
 import { CodexThreadToolPackRepository } from "./persistence/codex-thread-tool-pack-repository";
 import { IdleCompactionCandidateRepository } from "./persistence/idle-compaction-candidate-repository";
@@ -87,6 +88,7 @@ import {
 } from "./persistence/paired-launch-repository";
 import { RecoveryRepository } from "./persistence/recovery-repository";
 import { ReviewRepository } from "./persistence/review-repository";
+import { ReviewTeamRepository } from "./persistence/review-team-repository";
 import { UsageLimitsRepository } from "./persistence/usage-limits-repository";
 import { SettingsRepository } from "./persistence/settings-repository";
 import { SnapshotRepository, type RecentConversationLimits } from "./persistence/snapshot-repository";
@@ -145,6 +147,7 @@ export class RuntimeStore {
   private readonly pairedLaunchRepository: PairedLaunchRepository;
   private readonly recoveryRepository: RecoveryRepository;
   private readonly reviewRepository: ReviewRepository;
+  readonly reviewTeams: ReviewTeamRepository;
   readonly usageLimits: UsageLimitsRepository;
   private readonly settingsRepository: SettingsRepository;
   private readonly snapshotRepository: SnapshotRepository;
@@ -160,6 +163,7 @@ export class RuntimeStore {
   readonly conversationSelection: ConversationSelectionRepository;
   readonly codexThreadToolPacks = new CodexThreadToolPackRepository(() => this.database); readonly idleCompactionCandidates = new IdleCompactionCandidateRepository(() => this.database);
   readonly watcherLinks: WatcherLinkRepository;
+  readonly pullRequestFollows: PullRequestFollowRepository;
   readonly turnLedgerRepository: TurnLedgerRepository;
   readonly orchestration: OrchestratedTurnRepository;
   private readonly workspaceRunRepository: WorkspaceRunRepository;
@@ -256,6 +260,7 @@ export class RuntimeStore {
       this.database,
       (conversationId) => this.requireConversation(conversationId),
     );
+    this.reviewTeams = new ReviewTeamRepository(this.database);
     this.reviewRepository = new ReviewRepository({
       database: this.database,
       requireConversation: (conversationId) => this.requireConversation(conversationId),
@@ -286,6 +291,7 @@ export class RuntimeStore {
         this.contextPackets.materialize(conversationId, packetIds).deliveries,
     });
     this.systemSuspends = new SystemSuspendRepository(this.database);
+    this.pullRequestFollows = new PullRequestFollowRepository(this.database);
     this.orchestration = new OrchestratedTurnRepository(this.database, this, options.runtimeGenerationId, options.systemBootId);
     this.transcriptRepository = new TranscriptRepository({
       assertAgentTurnIdentity: (conversationId, runId, turnId) =>
@@ -1170,5 +1176,10 @@ export class RuntimeStore {
   private requireProject(projectId: string): ProjectRow { return requireRow(this.database, "projects", projectId, "Project not found."); }
   private requireConversation(conversationId: string): ConversationRow { return requireRow(this.database, "conversations", conversationId, "Conversation not found."); }
   private requireAgentTurn(turnId: string): AgentTurnRow { return requireRow(this.database, "agent_turns", turnId, "Agent turn not found."); }
-  recoverInterruptedRuns(): void { this.orchestration.recover(() => this.recoveryRepository.recoverInterruptedRuns()); }
+  recoverInterruptedRuns(): void {
+    this.orchestration.recover(() => {
+      this.recoveryRepository.recoverInterruptedRuns();
+      this.reviewTeams.recoverInterrupted();
+    });
+  }
 }

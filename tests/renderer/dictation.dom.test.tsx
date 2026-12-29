@@ -112,6 +112,37 @@ describe("composer dictation", () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
   });
 
+  it("shows elapsed time and finishes once when both recording limits fire", async () => {
+    const { finish, speak, onSend } = await fixture();
+    await begin();
+    const [, level, limit] = vi.mocked(startRecorder).mock.calls[0];
+    act(() => level(0.7, 299.9));
+    expect(screen.getByText("4:59")).toBeVisible();
+    act(() => { limit(); limit(); });
+    await screen.findByText("Transcribing on this device…");
+    expect(finish).toHaveBeenCalledOnce();
+    await speak("Last words.");
+    expect(input().value).toBe("Last words.");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft on device loss and ignores callbacks from the disconnected microphone after retry", async () => {
+    const { dictation, finish } = await fixture();
+    fireEvent.change(input(), { target: { value: "Keep me" } });
+    await begin();
+    const [signal, , limit, fail] = vi.mocked(startRecorder).mock.calls[0];
+    act(() => fail("Microphone disconnected."));
+    expect(screen.getByRole("alert")).toHaveTextContent("Microphone disconnected.");
+    expect(signal.aborted).toBe(true);
+    expect(dictation).toHaveBeenCalledWith({ type: "cancel", id: expect.any(String) });
+    await begin();
+    act(() => { limit(); fail("Late failure"); });
+    expect(finish).not.toHaveBeenCalled();
+    expect(button("Stop and transcribe")).toBeEnabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(input().value).toBe("Keep me");
+  });
+
   it("preserves typing and the new selection during capture and recognition", async () => {
     const { speak } = await fixture();
     fireEvent.change(input(), { target: { value: "To replace" } });
@@ -323,6 +354,22 @@ describe("composer dictation", () => {
 });
 
 describe("model management", () => {
+  it("refreshes the selected model when returning from another chat window", async () => {
+    const state: DictationState = { installed: [], selected: null, language: "", downloading: null };
+    const dictation = vi.fn<DictationBridge>().mockResolvedValueOnce({ type: "state", state })
+      .mockResolvedValue({ type: "state", state: { ...state, installed: ["small"], selected: "small" } });
+    vi.stubGlobal("inertia", { dictation });
+    render(<DictationSettings />);
+    fireEvent.click(button("Manage speech models"));
+    await screen.findByRole("button", { name: "Download 85 MB" });
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    const done = await screen.findByRole("button", { name: "Done" });
+    expect(screen.getByRole("radio", { name: /Whisper Small/ })).toBeChecked();
+    fireEvent.click(done);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(dictation.mock.calls.map(([request]) => request.type)).toEqual(["status", "status"]);
+  });
+
   it("accepts only one install at a time and cancels the original request on close", async () => {
     const state: DictationState = { installed: [], selected: null, language: "", downloading: null };
     const pending = deferred<DictationReply>();

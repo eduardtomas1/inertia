@@ -52,11 +52,13 @@ pull request through review.
 
 ### Reliability
 
-- Queued messages wait for active reviews. When a watcher pauses after a
-  usage limit or a blocked write, it withdraws pending automatic notes.
-  The dock also flags unread notes that could not be delivered.
+- Queued messages wait for active reviews. **Send now** tells you when a
+  review is in progress so you can retry after it finishes.
+- When a watcher pauses after a usage limit or a blocked write, it withdraws
+  pending automatic notes. The dock flags unread notes that were blocked,
+  removed or still unconfirmed when you stopped the turn.
 - Split panes share one speech model download. The update tour waits
-  until you finish recording.
+  until the download or recording finishes.
 - Updated provider SDKs and dependencies, fixed privacy mask placement in
   cropped screenshots and stopped stalled OpenCode readers on cancellation.
 - Release checks can recover when a hosted runner never picks up a job.

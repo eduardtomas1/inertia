@@ -132,6 +132,9 @@ test("keeps two-line Work sidebar geometry", async ({
     const actions = row.locator("..").locator(".thread-inline-actions");
     await expect(actions).toBeVisible();
     const actionsBox = await actions.boundingBox();
+    const rowBox = await row.boundingBox();
+    expect(actionsBox!.x).toBeGreaterThan(rowBox!.x + rowBox!.width / 2);
+    await expect(actions.locator(".thread-inline-settle > span")).toBeHidden();
     expect(actionsBox!.x + actionsBox!.width).toBeLessThan(providerBox!.x);
     expect(actionsBox!.y + actionsBox!.height / 2).toBeCloseTo(providerBox!.y + providerBox!.height / 2, 0);
     expect(await provider.boundingBox()).toEqual(providerBox);
@@ -221,6 +224,9 @@ test("keeps two-line Work sidebar geometry", async ({
     await expect(sidebarHandle).toHaveAttribute("aria-valuenow", "420");
     expect(await rowHeight()).toBeCloseTo(52, 0);
     await expect(alike.first().locator(".activity-thread-branch")).toBeVisible();
+    await row.hover();
+    await expect(actions.locator(".thread-inline-settle > span")).toBeVisible();
+    await newChat.hover();
 
     await app.page.evaluate(() => {
       document.documentElement.dataset.theme = "dark";
@@ -252,6 +258,9 @@ test("keeps two-line Work sidebar geometry", async ({
       path: wideDarkScreenshot,
       contentType: "image/png",
     });
+    await app.page.emulateMedia({ forcedColors: "active" });
+    await expect(provider).toHaveCSS("background-color", "rgb(0, 0, 0)");
+    await app.page.emulateMedia({ forcedColors: "none" });
     await expect(sidebar.getByRole("group", { name: "Filter conversations" }))
       .toHaveCount(0);
     await expect(sidebar.getByRole("button", { name: "Settled 1" }))

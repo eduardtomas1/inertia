@@ -395,17 +395,17 @@
   bottom: 0;
 }
 
-.sidebar.is-compact:not(.is-wide) .activity-thread {
+.sidebar:not(.is-wide) .activity-thread {
   --thread-actions-width: 50px;
 }
 
-.sidebar.is-compact:not(.is-wide) .thread-inline-settle {
+.sidebar:not(.is-wide) .thread-inline-settle {
   width: 24px;
   justify-content: center;
   padding: 0;
 }
 
-.sidebar.is-compact:not(.is-wide) .thread-inline-settle > span {
+.sidebar:not(.is-wide) .thread-inline-settle > span {
   display: none;
 }
 
@@ -511,6 +511,16 @@
 
   .activity-thread.is-active .activity-thread-select {
     forced-color-adjust: none;
+  }
+
+  .activity-thread-provider .provider-brand-icon.is-official {
+    forced-color-adjust: none;
+    background: var(--surface);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  .activity-thread-provider .provider-brand-icon.is-fallback {
+    color: inherit;
   }
 
   .activity-thread.is-active :is(

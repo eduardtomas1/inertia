@@ -43,7 +43,7 @@ export function WatcherVignette({ playing }: VignetteProps): React.JSX.Element {
         {scene !== "start" && <>
           <WatcherNoteRow id="whats-new:note" note={{
             linkId: "whats-new:link", wakeId: "whats-new:wake", watcherConversationId: "whats-new:watcher",
-            watcherLabel: "Codex", preset: "reviewer", delivery: "steer", automatic: true,
+            watcherLabel: "Codex", providerId: "codex", preset: "reviewer", delivery: "steer", automatic: true,
           }} />
           <div className="vg-note">The password would be saved too. Keep only the email.</div>
         </>}

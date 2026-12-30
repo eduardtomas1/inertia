@@ -253,7 +253,7 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
     </IconButton>
     {dialog && <Suspense fallback={null}><DictationDialog initialError={dialog.initialError} onClose={() => setDialog(null)}
       onStart={disabled ? undefined : () => void start()} /></Suspense>}
-    {host && (downloading || phase !== "idle" || error || ready) && createPortal(<div className="dictation-strip" onKeyDown={handleKey}>
+    {host && (downloading || phase !== "idle" || error || ready) && createPortal(<div className="dictation-strip" data-dictating={downloading || undefined} onKeyDown={handleKey}>
       {downloading ? <>
         <span role="status">Downloading {recommended.name}</span>
         <span className="dictation-time">{Math.floor(100 * download.received / recommended.bytes)}%</span>

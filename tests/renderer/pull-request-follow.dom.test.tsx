@@ -184,7 +184,7 @@ describe("following a PR from Confidence", () => {
     expect(screen.queryByText(/The evidence has expired/u)).toBeNull();
   });
 
-  it.each(["unavailable", "signed-out", "rate-limited", "incomplete"] as const)(
+  it.each(["unavailable", "signed-out", "rate-limited", "incomplete", "head-changed"] as const)(
     "keeps fresh evidence for a new head after an older poll was %s",
     async (problem) => {
       const previous = {

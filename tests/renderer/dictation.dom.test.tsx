@@ -86,12 +86,14 @@ describe("composer dictation", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Start dictation" })[0]);
     await within(sibling.container).findByText("Downloading Whisper Base");
     expect(screen.getAllByRole("progressbar")).toHaveLength(2);
+    expect(document.querySelectorAll("[data-dictating]")).toHaveLength(2);
     expect(dictation.mock.calls.filter(([request]) => request.type === "status")).toHaveLength(1);
     unmount();
     const third = render(<Composer {...props} conversation={conversation("three")} />);
     expect(screen.getAllByText("0%")).toHaveLength(2);
     fireEvent.click(screen.getAllByRole("button", { name: "Cancel download" })[1]);
     expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(document.querySelector("[data-dictating]")).toBeNull();
     expect(dictation.mock.calls.filter(([request]) => request.type === "cancel")).toHaveLength(1);
     expect(startRecorder).not.toHaveBeenCalled();
     await act(async () => download.resolve({ type: "error", message: "Too late" }));

@@ -23,6 +23,7 @@ import {
 import { watcherRowName } from "../../utils/watcherLinks";
 import { ProjectName } from "../ProjectIcon";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
+import { TooltipButton } from "../TooltipButton";
 import { IconButton } from "../ui";
 import { ProjectMark } from "./ProjectMark";
 import { SidebarConversationMarks } from "./SidebarConversationMarks";
@@ -393,10 +394,10 @@ const ThreadRow = memo(function ThreadRow({
           >
             <Clock size={14} />
           </IconButton>
-          <button
-            type="button"
+          <TooltipButton
             className="thread-inline-settle"
-            title={conversation.settledAt ? "Reopen thread" : "Settle thread"}
+            tooltip={conversation.settledAt ? "Reopen thread" : "Settle thread"}
+            describeTooltip={false}
             aria-label={`${conversation.settledAt ? "Reopen" : "Settle"} ${conversation.title}`}
             onClick={() => {
               actions.closePreview();
@@ -406,7 +407,7 @@ const ThreadRow = memo(function ThreadRow({
           >
             {conversation.settledAt ? <RotateCcw size={14} aria-hidden="true" /> : <CircleCheck size={14} aria-hidden="true" />}
             <span>{conversation.settledAt ? "Reopen" : "Settle"}</span>
-          </button>
+          </TooltipButton>
         </div>
       )}
       {menu}

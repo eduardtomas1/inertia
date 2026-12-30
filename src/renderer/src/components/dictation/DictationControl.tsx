@@ -10,7 +10,7 @@ import { lazySurface } from "../lazySurface";
 import { failedControl } from "../surfaceFailure";
 import { insertTranscript, type DictationSelection } from "./insertTranscript";
 import { microphoneError, startRecorder, type DictationRecorder } from "./recorder";
-import { useDictationStatus } from "./useDictationStatus";
+import { useDictationDownload } from "./useDictationDownload";
 import "./DictationControl.css";
 
 const DictationDialog = lazySurface(async () => ({
@@ -35,16 +35,11 @@ function readSelection({ value, selectionStart, selectionEnd }: HTMLTextAreaElem
 
 type Phase = "idle" | "starting" | "recording" | "transcribing";
 const recommended = DICTATION_MODELS[0];
-interface Download {
-  id: string;
-  result: Promise<DictationReply>;
-}
-let pendingDownload: Download | null = null;
 
 export function DictationControl({ ref, editor, host, disabled, onActiveChange, onInsert }: {
   ref: Ref<DictationHandle>;
   editor: RefObject<HTMLTextAreaElement | null>;
-  host: RefObject<HTMLDivElement | null>;
+  host: HTMLDivElement | null;
   disabled: boolean;
   onActiveChange: (active: boolean) => void;
   onInsert: (value: string) => boolean;
@@ -55,30 +50,19 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
   const [dialog, setDialog] = useState<{ initialError?: string } | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [ready, setReady] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [overflow, setOverflow] = useState("");
   const [levels, setLevels] = useState<number[]>([]);
   const [seconds, setSeconds] = useState(0);
   const mac = navigator.platform.includes("Mac");
-  const [download, setDownload] = useState<Download | null>(() => pendingDownload);
+  const finishDownload = useCallback((result: DictationReply) => {
+    if (result.type === "state" && result.state.selected) setReady(true);
+    else if (result.type !== "cancelled") {
+      setDialog({ initialError: result.type === "error" ? result.message : "The model is not ready. Try again." });
+    }
+  }, []);
+  const { download, install, cancel: cancelDownload } = useDictationDownload(finishDownload);
   const downloading = download !== null;
-  useDictationStatus(downloading, (state) => {
-    if (state.downloading) setProgress(state.downloading.received);
-  });
-  useEffect(() => {
-    if (!download) return;
-    let disposed = false;
-    void download.result.then((result) => {
-      if (disposed) return;
-      setDownload(null);
-      if (result.type === "state" && result.state.selected) setReady(true);
-      else if (result.type !== "cancelled") {
-        setDialog({ initialError: result.type === "error" ? result.message : "The model is not ready. Try again." });
-      }
-    });
-    return () => { disposed = true; };
-  }, [download]);
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(() => setReady(false), 6_000);
@@ -161,7 +145,7 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
   const stop = async (session: Session): Promise<void> => {
     if (session !== active.current || session.finishing || !session.recorder) return;
     session.finishing = true;
-    if (document.activeElement === trigger.current || host.current?.contains(document.activeElement)) {
+    if (document.activeElement === trigger.current || host?.contains(document.activeElement)) {
       editor.current?.focus({ preventScroll: true });
     }
     setPhase("transcribing");
@@ -178,21 +162,10 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
     }
   };
 
-  const install = (session: Session): void => {
-    end(session, false);
-    setProgress(0);
-    const { id } = session;
-    const result = window.inertia!.dictation({ type: "download", id, model: recommended.id })
-      .catch((): DictationReply => ({ type: "error", message: "The model could not be downloaded. Check your connection and try again." }))
-      .finally(() => { if (pendingDownload?.id === id) pendingDownload = null; });
-    pendingDownload = { id, result };
-    setDownload(pendingDownload);
-  };
-
   const start = async (): Promise<void> => {
     const input = editor.current;
     setDialog(null);
-    if (disabled || active.current || pendingDownload || !input || input.disabled || input.readOnly || composing.current) return;
+    if (disabled || active.current || downloading || !input || input.disabled || input.readOnly || composing.current) return;
     setReady(false);
     setError(null);
     setOverflow("");
@@ -208,7 +181,8 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
       const result = await window.inertia!.dictation({ type: "prepare", id: session.id });
       if (session !== active.current) return;
       if (result.type === "state") {
-        install(session);
+        end(session, false);
+        void install(session.id);
         return;
       }
       if (result.type !== "ready") {
@@ -232,11 +206,7 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
   };
 
   const cancel = (): void => {
-    if (download) {
-      if (pendingDownload === download) pendingDownload = null;
-      setDownload(null);
-      void window.inertia!.dictation({ type: "cancel", id: download.id }).catch(() => undefined);
-    }
+    if (download) cancelDownload();
     if (active.current) end(active.current, true);
     setError(null);
     setReady(false);
@@ -283,11 +253,11 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
     </IconButton>
     {dialog && <Suspense fallback={null}><DictationDialog initialError={dialog.initialError} onClose={() => setDialog(null)}
       onStart={disabled ? undefined : () => void start()} /></Suspense>}
-    {host.current && (downloading || phase !== "idle" || error || ready) && createPortal(<div className="dictation-strip" onKeyDown={handleKey}>
+    {host && (downloading || phase !== "idle" || error || ready) && createPortal(<div className="dictation-strip" onKeyDown={handleKey}>
       {downloading ? <>
         <span role="status">Downloading {recommended.name}</span>
-        <span className="dictation-time">{Math.floor(100 * progress / recommended.bytes)}%</span>
-        <progress aria-label="Model download" max={recommended.bytes} value={progress} />
+        <span className="dictation-time">{Math.floor(100 * download.received / recommended.bytes)}%</span>
+        <progress aria-label="Model download" max={recommended.bytes} value={download.received} />
       </> : ready ? <span role="status">Voice input is ready. Click the microphone to start.</span>
         : error ? <><div role="alert">{error}{overflow && <textarea readOnly value={overflow} aria-label="Transcript" onFocus={(event) => event.currentTarget.select()} />}</div>
         <IconButton label="Dictation settings" onClick={() => setDialog({})}><Settings2 size={16} /></IconButton></>
@@ -301,6 +271,6 @@ export function DictationControl({ ref, editor, host, disabled, onActiveChange, 
         </> : <span role="status">{phase === "starting" ? "Preparing microphone…" : "Transcribing on this device…"}</span>}
       <IconButton label={downloading ? "Cancel download" : error || ready ? "Dismiss dictation message" : "Discard dictation"}
         shortcut="Esc" onClick={cancel}><X size={16} /></IconButton>
-    </div>, host.current)}
+    </div>, host)}
   </>;
 }

@@ -15,7 +15,7 @@ export function openWhenQuiet(open: () => void): () => void {
     || dragging
     || holdsDraft(document.activeElement)
     || modalIsOpen()
-    || document.querySelector('[role="alertdialog"]') !== null;
+    || document.querySelector('[role="alertdialog"], [data-dictating]') !== null;
   const wait = (): void => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {

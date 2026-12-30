@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DictationBridge, DictationReply, DictationState } from "../../src/shared/dictation";
 import { MAX_CHAT_MESSAGE_CHARS } from "../../src/shared/diff-review";
@@ -77,6 +77,28 @@ describe("composer dictation", () => {
     expect(startRecorder).toHaveBeenCalledOnce();
   });
 
+  it("keeps a single download visible and cancellable across split panes before the first byte", async () => {
+    const { props, dictation, unmount } = await fixture();
+    const download = deferred<DictationReply>();
+    const state: DictationState = { selected: null, installed: [], language: "", downloading: null };
+    const sibling = render(<Composer {...props} conversation={conversation("two")} />);
+    dictation.mockResolvedValueOnce({ type: "state", state }).mockReturnValueOnce(download.promise);
+    fireEvent.click(screen.getAllByRole("button", { name: "Start dictation" })[0]);
+    await within(sibling.container).findByText("Downloading Whisper Base");
+    expect(screen.getAllByRole("progressbar")).toHaveLength(2);
+    expect(dictation.mock.calls.filter(([request]) => request.type === "status")).toHaveLength(1);
+    unmount();
+    const third = render(<Composer {...props} conversation={conversation("three")} />);
+    expect(screen.getAllByText("0%")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Cancel download" })[1]);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(dictation.mock.calls.filter(([request]) => request.type === "cancel")).toHaveLength(1);
+    expect(startRecorder).not.toHaveBeenCalled();
+    await act(async () => download.resolve({ type: "error", message: "Too late" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    third.unmount();
+  });
+
   it("cancels the first download and ignores a late completion", async () => {
     const { dictation } = await fixture();
     const download = deferred<DictationReply>();
@@ -98,12 +120,14 @@ describe("composer dictation", () => {
     input().setSelectionRange(7, 11);
     await begin();
     expect(document.activeElement).toBe(input());
+    expect(document.querySelector("[data-dictating]")).not.toBeNull();
     expect((button(/^Send/) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(input(), { key: "Enter" });
     fireEvent.keyDown(input(), { key: "Enter" });
     await screen.findByText("Transcribing on this device…");
     expect(finish).toHaveBeenCalledOnce();
     await speak("  the diff ");
+    expect(document.querySelector("[data-dictating]")).toBeNull();
     expect(input().value).toBe("Review the diff, please.");
     expect(dictation.mock.calls.map(([request]) => request.type)).toEqual(["prepare", "transcribe"]);
     expect(onSend).not.toHaveBeenCalled();

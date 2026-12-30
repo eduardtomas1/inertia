@@ -155,7 +155,9 @@ describe("turn provider host-tool route authority", () => {
     const queued = runtime.controller.queue({ conversationId: runtime.conversationId, content: "Use my desktop." });
     expect(runtime.controller.start(queued.turn.id)).toBe(true);
     const tools = runtime.provider.callbacks?.hostTools;
+    expect(runtime.provider.input?.prompt).not.toContain("UNRELATED_TOOLS");
     if (enabled && trusted) {
+      expect(runtime.provider.input?.prompt).toContain(`[${DESKTOP_INSTRUCTION.label}]\n${DESKTOP_INSTRUCTION.text}`);
       expect(tools?.definitions.map(({ name }) => name)).toEqual([...DESKTOP_TOOL_NAMES]);
       expect(tools?.instructions).toEqual([DESKTOP_INSTRUCTION]);
       const call: ProviderHostToolCall = {
@@ -169,6 +171,7 @@ describe("turn provider host-tool route authority", () => {
       expect(invoke).toHaveBeenCalledWith(expect.objectContaining({ imageInputAvailable: false }));
     } else {
       expect(tools).toBeUndefined();
+      expect(runtime.provider.input?.prompt).not.toContain(DESKTOP_INSTRUCTION.text);
     }
     runtime.provider.resolve();
     await flushTurnControllerTestPromises();

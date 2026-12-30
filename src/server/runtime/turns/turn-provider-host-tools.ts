@@ -17,6 +17,7 @@ import {
 import type { RuntimeStore } from "../../database";
 import { importedSession } from "../../cli-import/resume-cwd";
 import type { ActiveTurn, TurnControllerHooks, TurnProviderRuntime } from "./turn-controller-types";
+import { withoutInternalProviderInstructions } from "./request-context";
 
 export function applyTurnHostToolExposure(
   bridge: ProviderHostToolBridge,
@@ -63,6 +64,14 @@ function cursorSdkDesktopTools(bridge: ProviderHostToolBridge): ProviderHostTool
       ? bridge.invoke({ ...call, imageInputAvailable: false })
       : { success: false, text: "That Inertia tool is unavailable on this connection." },
   };
+}
+
+export function inputForTurnHostTools(
+  { providerInput, capabilityOffer }: ActiveTurn,
+  hostTools: ProviderHostToolBridge | undefined,
+): ActiveTurn["providerInput"] {
+  if (hostTools || !capabilityOffer || !cursorSdkDesktopRoute(providerInput)) return providerInput;
+  return { ...providerInput, prompt: withoutInternalProviderInstructions(providerInput.prompt, [DESKTOP_INSTRUCTION]) };
 }
 
 export function resolveTurnHostTools(

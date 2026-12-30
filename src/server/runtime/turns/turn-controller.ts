@@ -89,7 +89,7 @@ import {
 } from "./turn-live-adoption";
 import { requestProviderCancellation } from "./turn-provider-cancellation";
 import { updateInterruptionMessage } from "./turn-update-interruption";
-import { resolveTurnHostTools } from "./turn-provider-host-tools";
+import { inputForTurnHostTools, resolveTurnHostTools } from "./turn-provider-host-tools";
 import { TurnSecretRequests } from "./turn-secret-output";
 import { activeTurnIdentity, sameTurnOwner, type TurnOwnerIdentity } from "./turn-ownership";
 import { applyFreshSessionFallback, importedSessionUnavailableMessage, providerSessionUnavailable, recordRejectedProviderResume, releaseUnavailableProviderSession, reportsReplacedSession, REUSED_PROVIDER_SESSION_MESSAGE, reusedProviderSessionFailure } from "./turn-fresh-session-fallback";
@@ -835,7 +835,7 @@ export class TurnController {
       active.providerRunStarted = true;
       // Read after recording ownership, which can itself replace the attempt.
       const startedAttemptId = active.attemptId = this.store.orchestration.currentAttemptId(active.turn.runId);
-      const result = this.providers.run(active.providerInput, {
+      const result = this.providers.run(inputForTurnHostTools(active, hostTools), {
         hostTools, historyInjection: turnHistoryInjection(this.store, active, startedAttemptId),
         onStarted: () => {
           if (active.runState.isTerminal() || this.closing) {

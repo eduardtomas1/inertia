@@ -16,7 +16,7 @@ export function followUrl({ repository, number }: PullRequestFollow): string {
 export function followedEvidenceChanged(follow: PullRequestFollow | undefined, evidence: GitPreMergeConfidence | null): boolean {
   const pr = evidence?.github;
   if (!follow || !pr || pr.number !== follow.number || pr.repository.toLowerCase() !== follow.repository.toLowerCase()) return false;
-  if (follow.problem && pr.head !== follow.head) return true;
+  if (follow.problem === "head-changed" && pr.head !== follow.head) return true;
   return Boolean(follow.lastSuccessfulAt && Date.parse(follow.lastSuccessfulAt) >= Date.parse(evidence.generatedAt)
     && (follow.state !== "open" || follow.head !== pr.head));
 }

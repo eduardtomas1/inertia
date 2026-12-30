@@ -184,6 +184,27 @@ describe("following a PR from Confidence", () => {
     expect(screen.queryByText(/The evidence has expired/u)).toBeNull();
   });
 
+  it.each(["unavailable", "signed-out", "rate-limited", "incomplete"] as const)(
+    "keeps fresh evidence for a new head after an older poll was %s",
+    async (problem) => {
+      const previous = {
+        ...healthy, problem, head: "f".repeat(40), lastSuccessfulAt: new Date(Date.now() - 120_000).toISOString(),
+      };
+      const run = runner();
+      const props = { ...scope, authorityRef, repositoryPath: healthy.repositoryPath, run, onClose: vi.fn() };
+      const view = render(<PreMergeConfidenceDialog open {...props} pullRequestFollow={previous} />);
+      expect(await screen.findByText("merge-ready")).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Refresh pre-merge evidence" }));
+      expect(await screen.findByText("merge-ready")).toBeVisible();
+      expect(run).toHaveBeenCalledTimes(2);
+      view.rerender(<PreMergeConfidenceDialog open {...props} pullRequestFollow={{
+        ...previous, problem: null, lastSuccessfulAt: new Date().toISOString(),
+      }} />);
+      expect(screen.queryByText("merge-ready")).toBeNull();
+      expect(screen.getByText(/The evidence has expired/u)).toBeVisible();
+    },
+  );
+
   it("explains stale evidence in the actual dialog without enabling follow", async () => {
     const run = runner(evidence({ generatedAt: new Date(0).toISOString() }));
     render(<PreMergeConfidenceDialog open {...scope} authorityRef={authorityRef}

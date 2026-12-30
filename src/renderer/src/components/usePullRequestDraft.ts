@@ -23,6 +23,9 @@ const focusRefreshIntervalMs = 2_000;
 function readFailure(error: unknown, fallback = verificationFailed): string {
   const message = error instanceof Error ? error.message : "";
   if (message.startsWith("gh is not installed or could not be started.")) return cliUnavailable;
+  if (message.startsWith("This filesystem authorization expired or no longer matches the request.")) {
+    return "Repository access has changed. Copy your draft, refresh Changes and reopen the form.";
+  }
   return [PULL_REQUEST_HEAD_MISMATCH, PULL_REQUEST_SOURCE_CHANGED, cliUnavailable, repositoryMoved]
     .find((detail) => message.startsWith(detail))
     ?? fallback;

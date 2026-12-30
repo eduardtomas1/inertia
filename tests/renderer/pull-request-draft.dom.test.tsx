@@ -298,6 +298,8 @@ describe("pull request draft", () => {
     ["gh is not installed or could not be started.", "GitHub CLI is not installed or could not be started."],
     ["The GitHub repository moved. Update the remote and check the revision again.",
       "The GitHub repository moved. Update the remote and check the revision again."],
+    ["This filesystem authorization expired or no longer matches the request. Refresh and try again.",
+      "Repository access has changed. Copy your draft, refresh Changes and reopen the form."],
   ])("shows an actionable safe message for %s", async (message, expected) => {
     const { run } = fixture();
     run.mockRejectedValueOnce(new Error(message + " private CLI output"));

@@ -13,7 +13,7 @@ import { QueuedMessageLimitError, queuedRouteIdentity, releasesQueue } from "../
 import { publicRuntimeError, RuntimeRequestError } from "../runtime-errors";
 import { hasIncompleteWorktreeSetup } from "../workspace-path-authority";
 import { defineRuntimeCommandHandler } from "./commands/command-router";
-import { QUEUE_ATTRIBUTION_STALE_CODE, sendMessageCommand } from "./commands/message-send-command";
+import { assertNoIsolatedRun, QUEUE_ATTRIBUTION_STALE_CODE, sendMessageCommand } from "./commands/message-send-command";
 import { createTurnInteractionCommandHandler, type TurnInteractionCommandDependencies } from "./commands/turn-interaction-commands";
 import type { QueuedMessagePersistence } from "./commands/turn-interaction-types";
 import { commandRejection } from "./commands/command-rejection";
@@ -31,6 +31,7 @@ import { executeSteerViaEffectRuntime } from "./run-control-effect-handlers";
 import { bindSteerEffectId } from "./turns/turn-follow-up-coordinator";
 import {
   buildQueueResult,
+  createQueueAdmissionRetry,
   hasWorktreeRetryReleaseAuthority,
   isResumeIntentFulfilled,
   isUsageLimitHeldForSelection,
@@ -64,7 +65,6 @@ import {
   type QueueOperationsContext,
 } from "./queued-message-operations";
 
-const ADMISSION_RETRY_MS = 1_000;
 export const QUEUED_DOCUMENTS_WAIT_FOR_TURN_END = "The agent can't take documents while it works. This message will send when the turn ends.";
 
 type QueueIntake =
@@ -84,7 +84,7 @@ export interface DelegatedQueueHooks {
 interface QueuedMessageRuntimeOptions {
   signal: AbortSignal;
   track<T>(operation: () => Promise<T>): Promise<T>;
-  onWatcherNoteUndelivered?(note: WatcherNoteAttribution, reason: string, unreadMessageId: string | null): void;
+  onWatcherNoteUndelivered?(note: WatcherNoteAttribution, reason: string, unreadMessageId: string | null, blockedItemId?: string): void;
   cancelStaleWatcherNote?(conversationId: string, itemId: string): boolean;
   cancelStaleChildQuestionWake?(conversationId: string, itemId: string, wake: ChildQuestionWakeAttribution): boolean;
   cancelStaleScheduledTask?(conversationId: string, itemId: string, scheduledTask: ScheduledTaskQueueAttribution): boolean;
@@ -155,9 +155,9 @@ export function createQueuedMessageRuntime(
     return conversation;
   };
 
-  const undelivered = (note: WatcherNoteAttribution | undefined, reason: string, unreadMessageId: string | null = null): void => {
+  const undelivered = (note: WatcherNoteAttribution | undefined, reason: string, unreadMessageId: string | null, blockedItemId?: string): void => {
     if (!note) return;
-    try { options.onWatcherNoteUndelivered?.(note, reason, unreadMessageId); } catch {}
+    try { options.onWatcherNoteUndelivered?.(note, reason, unreadMessageId, blockedItemId); } catch {}
   };
 
   const scheduledCancelled = (itemId: string, reason: string): void => {
@@ -169,7 +169,7 @@ export function createQueuedMessageRuntime(
 
   const blockItem = (
     conversationId: string,
-    entry: { id: string; watcherNote?: WatcherNoteAttribution },
+    entry: Pick<QueuedMessage, "id" | "watcherNote" | "userMessageId">,
     blockedReason: string,
     detail: string,
   ): void => {
@@ -178,7 +178,8 @@ export function createQueuedMessageRuntime(
     } else {
       store.queuedMessages.block(conversationId, entry.id, detail);
     }
-    undelivered(entry.watcherNote, detail);
+    const note = entry.userMessageId ? unreadFollowUpMessage(conversationId, entry.userMessageId)?.watcherNote : entry.watcherNote;
+    undelivered(note, detail, entry.userMessageId, entry.id);
     scheduledCancelled(entry.id, detail);
   };
 
@@ -220,11 +221,7 @@ export function createQueuedMessageRuntime(
     void turns.waitForProviderCleanup([conversationId]).then(() => schedule(conversationId)).catch(() => undefined);
   };
 
-  const retryAfterDelay = (conversationId: string): void => {
-    if (options.signal.aborted) return;
-    const timer = setTimeout(() => { void schedule(conversationId).catch(() => undefined); }, ADMISSION_RETRY_MS);
-    timer.unref?.();
-  };
+  const retryAfterDelay = createQueueAdmissionRetry(options.signal, schedule);
 
   const waitingDelivery = (
     conversationId: string,
@@ -282,17 +279,22 @@ export function createQueuedMessageRuntime(
     if (options.signal.aborted || !dependencies.enableProviders || turns.isClosing() || turns.isActive(conversationId)) return false;
     if (options.compacting?.(conversationId)) return false;
     if (requestedId === undefined && !hasPendingWork(conversationId)) return false;
+    if (requestedId === undefined && dependencies.isolatedRuns.has(conversationId)) {
+      retryAfterDelay(conversationId);
+      return false;
+    }
     if (!await turns.waitForProviderCleanup([conversationId], Date.now() + 30_000)) {
       retryAfterCleanup(conversationId);
       return false;
     }
     if (options.signal.aborted || turns.isClosing() || turns.isActive(conversationId) || options.compacting?.(conversationId)) return false;
     const conversation = store.conversation(conversationId);
+    if (conversation.archivedAt !== null) return false;
+    if (requestedId !== undefined) assertNoIsolatedRun(dependencies, conversationId);
     if (store.orchestration.hasPendingCleanup(conversationId) || dependencies.isolatedRuns.has(conversationId)) {
       retryAfterDelay(conversationId);
       return false;
     }
-    if (conversation.archivedAt !== null) return false;
     if (hasIncompleteWorktreeSetup(db, conversationId)) {
       const unheld = queue.listActive(conversationId).filter((item) => !item.queueHeld);
       if (unheld.length > 0) {

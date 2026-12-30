@@ -214,23 +214,26 @@ export class WatcherDeliveryService {
     const wake = this.#deps.store.watcherLinks.getWake(attribution.wakeId);
     if (!wake || wake.linkId !== attribution.linkId || !wake.delivery) return;
     const { state, mode } = wake.delivery;
-    if (state !== "queued" && !(state === "failed" && mode === "queue")) return;
+    if (state !== "queued" && state !== "failed") return;
+    const started = this.#startedTurn(message);
+    if (state === "failed" && (wake.deliveredMessageId === message.id ? !started : mode !== "queue")) return;
     const updated = this.#deps.store.watcherLinks.setDelivery(wake.wakeId, {
       mode: mode ?? attribution.delivery,
       state: "sent",
-      detail: this.#startedTurn(message) ? WATCHER_DELIVERY_DETAIL.dispatchedLater : WATCHER_DELIVERY_DETAIL.steeredFromQueue,
+      detail: started ? WATCHER_DELIVERY_DETAIL.dispatchedLater : WATCHER_DELIVERY_DETAIL.steeredFromQueue,
       deliveredMessageId: message.id,
     }, this.#deps.now());
     if (updated) this.#deps.changed(attribution.linkId);
   }
 
-  noteUndelivered(attribution: WatcherNoteAttribution, reason: string, unreadMessageId: string | null = null): void {
+  noteUndelivered(attribution: WatcherNoteAttribution, reason: string, unreadMessageId: string | null = null, blockedItemId?: string): void {
     const wake = this.#deps.store.watcherLinks.getWake(attribution.wakeId);
     if (!wake || wake.linkId !== attribution.linkId || wake.delivery?.state !== (unreadMessageId ? "sent" : "queued")) return;
     const updated = this.#deps.store.watcherLinks.setDelivery(wake.wakeId, {
       mode: wake.delivery.mode ?? "queue",
       state: "failed",
       unreadMessageId,
+      queuedMessageId: blockedItemId,
       detail: reason.trim() || WATCHER_DELIVERY_DETAIL.removed,
     }, this.#deps.now());
     if (updated) this.#deps.changed(attribution.linkId);
@@ -247,7 +250,8 @@ export class WatcherDeliveryService {
 
   #withdrawQueuedNote(conversationId: string, itemId: string, reason: "stale" | "withdrawn", detail?: string): boolean {
     const v2 = this.#deps.store.orchestration.queue.getItem(itemId);
-    if (v2 && v2.threadId === conversationId && v2.kind === "watcher-note" && (v2.state === "waiting" || v2.state === "blocked")) {
+    if (v2 && v2.threadId === conversationId && (v2.state === "waiting" || v2.state === "blocked")
+      && queuedWatcherNote(this.#deps.store, v2)) {
       this.#deps.store.orchestration.queue.cancel({
         conversationId,
         itemId,
@@ -261,8 +265,15 @@ export class WatcherDeliveryService {
   }
 
   #reconcileQueued(link: WatcherLinkRecord, wake: WatcherWakeRecord): WatcherWakeRecord {
-    if (wake.delivery?.state !== "queued" || wake.queuedMessageId === null || link.watchedConversationId === null) return wake;
+    if (wake.queuedMessageId === null || link.watchedConversationId === null) return wake;
+    if (wake.delivery?.state !== "queued" && wake.delivery?.state !== "failed") return wake;
     const v2 = this.#deps.store.orchestration.queue.getItem(wake.queuedMessageId);
+    if (wake.delivery.state === "failed") {
+      if (v2?.threadId === link.watchedConversationId && v2.state === "dispatching") {
+        throw new RuntimeRequestError("This finding is being sent.");
+      }
+      return wake;
+    }
     const entry = this.#deps.store.queuedMessages.get(link.watchedConversationId, wake.queuedMessageId);
     let update: Parameters<RuntimeStore["watcherLinks"]["setDelivery"]>[1] | null = null;
     if (v2 && v2.threadId === link.watchedConversationId) {

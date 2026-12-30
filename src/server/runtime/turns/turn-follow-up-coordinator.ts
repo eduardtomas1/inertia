@@ -14,6 +14,7 @@ import type {
   FollowUpAdmissionLease,
   FollowUpSteerOptions,
   FollowUpSteerResult,
+  TurnControllerHooks,
   TurnProviderRuntime,
 } from "./turn-controller-types";
 
@@ -222,7 +223,12 @@ const STEER_DELIVERY_NOT_CONFIRMED_TITLE = "Steer delivery not confirmed";
  * On Stop, unread steers are NOT requeued; instead, a visible N14 notice is
  * recorded with each steer's text so the user can resend it if needed.
  */
-export function recordUnreadFollowUps(store: RuntimeStore, active: ActiveTurn, result: ProviderRunResult): void {
+export function recordUnreadFollowUps(
+  store: RuntimeStore,
+  active: ActiveTurn,
+  result: ProviderRunResult,
+  onUndelivered?: TurnControllerHooks["onWatcherNoteUndelivered"],
+): void {
   flushAllPendingSteerReads(store, active);
   const fromResult = (result.unreadFollowUps ?? [])
     .flatMap((steerId) => active.followUpMessagesBySteerId?.get(steerId) ?? []);
@@ -237,12 +243,14 @@ export function recordUnreadFollowUps(store: RuntimeStore, active: ActiveTurn, r
     || store.orchestration.runControl.interruptRequested(active.conversation.id);
   if (stopped) {
     for (const messageId of unreadMessageIds) {
-      let text = "";
+      let message;
       try {
-        text = store.message(messageId).content.trim();
+        message = store.message(messageId);
       } catch {
         continue;
       }
+      if (message.conversationId !== active.conversation.id || message.turnId !== active.turn.id) continue;
+      const text = message.content.trim();
       if (!text) continue;
       const snippet = text.length > 500 ? `${text.slice(0, 500)}…` : text;
       store.addActivity({
@@ -254,6 +262,11 @@ export function recordUnreadFollowUps(store: RuntimeStore, active: ActiveTurn, r
         detail: `Steer delivery not confirmed before the run stopped. Resend it if needed: "${snippet}"`,
         status: "completed",
       });
+      if (message.watcherNote) {
+        try {
+          onUndelivered?.(message.watcherNote, "The agent did not confirm reading this note before the turn stopped. Check the chat before resending.", messageId);
+        } catch {}
+      }
     }
     return;
   }

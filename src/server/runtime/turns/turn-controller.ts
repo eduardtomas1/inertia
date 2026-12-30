@@ -857,8 +857,11 @@ export class TurnController {
         },
         onEvent: (event) => { this.handleProviderEvent(event, startedAttemptId); },
         onSteerRead: (steerId, readAt) => { recordActiveTurnSteerRead(this.store, active, steerId, readAt); },
-        freshSessionFallback: (prior) => applyFreshSessionFallback(this.store, this.hooks, active, this.now(), prior,
-          (attemptId) => (event) => { this.handleProviderEvent(event, attemptId); }),
+        freshSessionFallback: (prior) => {
+          const fallback = applyFreshSessionFallback(this.store, this.hooks, active, this.now(), prior,
+            (attemptId) => (event) => { this.handleProviderEvent(event, attemptId); });
+          return fallback ? { ...fallback, prompt: inputForTurnHostTools(active, hostTools).prompt } : null;
+        },
       });
       void result.then(
         (providerResult) => {
@@ -1119,7 +1122,7 @@ export class TurnController {
       persistActiveTurnConversationSession(this.store, active, result.sessionId);
     }
     if (!outcomeAlreadyRequested) this.streams.reconcileAssistant(active, result);
-    if (!outcomeAlreadyRequested) recordUnreadFollowUps(this.store, active, result);
+    if (!outcomeAlreadyRequested) recordUnreadFollowUps(this.store, active, result, this.hooks.onWatcherNoteUndelivered);
     recordProviderStopReason(active, result);
     if (result.status === "completed") {
       if (!outcomeAlreadyRequested && active.runState.hasLiveDescendants()) {

@@ -375,7 +375,7 @@ export async function sendMessageCommand(
   return "handled";
 }
 
-function assertNoIsolatedRun(dependencies: TurnInteractionCommandDependencies, conversationId: string): void {
+export function assertNoIsolatedRun(dependencies: TurnInteractionCommandDependencies, conversationId: string): void {
   if (dependencies.isolatedRuns.has(conversationId)) {
     throw new RuntimeRequestError("Wait for the current run or read-only review to finish first.", MESSAGE_ADMISSION_UNAVAILABLE);
   }

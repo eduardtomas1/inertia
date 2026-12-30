@@ -70,6 +70,16 @@ function read(result: DesktopResult) {
 afterEach(() => vi.useRealTimers());
 
 describe("native window inspection", () => {
+  it("protects oversized editable values without exposing a write target", async () => {
+    const { field, target } = fixture();
+    field.value = "x".repeat(65_537);
+    field.focused = true;
+    const tree = await inspectControls(target, frame.width, frame.height, true, true);
+    expect(tree.protectedFocus).toBe(true);
+    expect(tree.protectedBounds).toContainEqual(field.bounds);
+    expect(tree.controls.some(({ element }) => element.name === field.name)).toBe(false);
+  });
+
   it.each([true, false])("protects editable fields that contain credentials even with generic labels (desktop=%s)", async (desktop) => {
     const { field, target } = fixture();
     field.value = "Bearer " + "x".repeat(24);

@@ -615,7 +615,7 @@ export class WatcherLinkRepository {
       const wake = this.getWake(wakeId);
       if (!wake || wake.state !== "settled" || wake.outcome !== "finding" || wake.finding === null) return null;
       if (update.unreadMessageId != null) {
-        if (wake.delivery?.state !== "sent" || wake.delivery.mode !== "steer" || update.mode !== "steer"
+        if (wake.delivery?.state !== "sent" || wake.delivery.mode !== update.mode
           || update.state !== "failed" || wake.deliveredMessageId !== update.unreadMessageId) return null;
       } else if (!DELIVERY_TRANSITIONS[wake.delivery?.state ?? "none"].includes(update.state)) return null;
       this.database.prepare(`

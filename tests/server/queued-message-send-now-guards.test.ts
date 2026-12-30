@@ -1,6 +1,7 @@
 // @inertia-test-suite portable
 import { randomUUID } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import type WebSocket from "ws";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConversationAttachmentStore } from "../../src/node/conversation-attachment-store";
 import { handlePrivateConnectQueueCommand, projectPrivateConnectQueue } from "../../src/server/private-connect/queue-gateway";
 import { createQueuedMessageRuntime } from "../../src/server/runtime/queued-message-runtime";
@@ -44,7 +45,7 @@ async function fixture() {
     return id;
   };
   return {
-    ...runtime, queue, queued,
+    ...runtime, queue, queued, dependencies,
     close: async () => {
       abort.abort();
       await flushTurnControllerTestPromises();
@@ -56,6 +57,46 @@ async function fixture() {
 }
 
 describe("Private Connect send now", () => {
+  it.each(["held", "blocked"])("rejects Send now on a %s item during review and accepts the same request after it ends", async (state) => {
+    const f = await fixture();
+    try {
+      const id = f.queued(state === "held");
+      const conversationId = f.conversationId;
+      const queue = f.store.orchestration.queue;
+      if (state === "blocked") queue.block({ conversationId, itemId: id, blockedReason: "dispatch-failed", detail: "Offline" });
+      const before = queue.getItem(id);
+      const reviewing = vi.spyOn(f.dependencies.isolatedRuns, "has").mockReturnValue(true);
+      const requestId = randomUUID();
+      const send = () => f.queue.handler(null as unknown as WebSocket, {
+        type: "message.queue.send", requestId, payload: { conversationId, id },
+      });
+      await expect(send()).rejects.toThrow("read-only review");
+      await expect(f.queue.sendNow(conversationId, id, randomUUID())).rejects.toThrow("read-only review");
+      expect(queue.getItem(id)).toEqual(before);
+      expect(queue.getState(conversationId)?.pendingSendIntent).toBeFalsy();
+      expect(f.provider.runCount).toBe(0);
+      reviewing.mockReturnValue(false);
+      await send();
+      await vi.waitFor(() => expect(f.provider.runCount).toBe(1));
+      expect(queue.getItem(id)?.state).toBe("delivered");
+    } finally { await f.close(); }
+  });
+
+  it("coalesces repeated wakeups while a review is running", async () => {
+    const f = await fixture();
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    try {
+      f.queued();
+      vi.spyOn(f.dependencies.isolatedRuns, "has").mockReturnValue(true);
+      for (let i = 0; i < 4; i += 1) await f.queue.schedule(f.conversationId);
+      expect(timers.mock.calls.filter(([, ms]) => ms === 1_000)).toHaveLength(1);
+      expect(f.provider.runCount).toBe(0);
+    } finally {
+      timers.mockRestore();
+      await f.close();
+    }
+  });
+
   it("refuses to steer a queued message into the running turn during an update hold", async () => {
     const f = await fixture();
     let owner: number | undefined;
@@ -104,6 +145,9 @@ describe("Private Connect send now", () => {
         undefined, { isActive },
       );
       const held = f.queued(true);
+      const reviewing = vi.spyOn(f.dependencies.isolatedRuns, "has").mockReturnValue(true);
+      await expect(send(held)).resolves.toMatchObject({ ok: false, code: "busy", message: expect.stringContaining("read-only review") });
+      reviewing.mockReturnValue(false);
       owner = hold();
       await expect(send(held)).resolves.toMatchObject({ ok: false, code: "busy", message: UPDATE_HOLD_MESSAGE });
       release(owner);

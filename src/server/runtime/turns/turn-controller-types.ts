@@ -260,6 +260,7 @@ export interface TurnControllerHooks {
    * a newer active turn.
    */
   onTurnSettled?(turn: AgentTurn, settlement: TurnSettledEvidence): void | Promise<void>;
+  onWatcherNoteUndelivered?(note: WatcherNoteAttribution, reason: string, unreadMessageId: string): void;
   onReadOnlyViolation?(turn: AgentTurn, violation: ReadOnlyWatcherViolation): void;
   onPlanHandoff?(turn: AgentTurn, text: string): void;
   /** Benchmark-only stage attribution; absent in ordinary runtime instances. */

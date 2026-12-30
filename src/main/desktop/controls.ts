@@ -52,7 +52,7 @@ export async function verifyField(tree?: DesktopTree, write?: FieldWrite) {
 
 function sensitiveControl(element: Element): boolean {
   if (element.password || /password|secure/iu.test(element.role + " " + String(element.raw.ax_subrole ?? element.raw.atspi_role ?? ""))) return true;
-  if (element.value && containsDesktopCredential(element.value)) return true;
+  if (element.value && (element.value.length > 65_536 || containsDesktopCredential(element.value))) return true;
   return [element.name, element.stableId, element.placeholder, element.description].some((value) => value && (value.length > 1200
     || containsDesktopCredential(value)
     || sensitive.test((value.match(words) ?? []).join(" ").toLowerCase())));

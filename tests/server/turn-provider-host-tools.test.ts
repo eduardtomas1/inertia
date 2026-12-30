@@ -29,6 +29,7 @@ import {
   cleanupTurnControllerTestDirectories,
   createTurnControllerTestRuntime,
   flushTurnControllerTestPromises,
+  turnControllerTestIdentity,
   turnControllerTestProviderInfo,
 } from "../support/turn-controller-runtime";
 
@@ -152,10 +153,19 @@ describe("turn provider host-tool route authority", () => {
       modelSelection: { ...providerNativeModelSelection({ providerId: "cursor", modelId: "sdk-fixture" }), harnessId: "cursor-sdk" },
     });
     vi.spyOn(runtime.provider, "providerCapabilityAvailable").mockReturnValue(trusted);
+    const first = runtime.controller.queue({ conversationId: runtime.conversationId, content: "Remember the active window." });
+    runtime.controller.start(first.turn.id);
+    runtime.provider.emit({ ...turnControllerTestIdentity(runtime), type: "session", sessionId: "saved-session" });
+    runtime.provider.resolve({ status: "completed", sessionId: "saved-session", text: "Ready." });
+    await flushTurnControllerTestPromises();
     const queued = runtime.controller.queue({ conversationId: runtime.conversationId, content: "Use my desktop." });
     expect(runtime.controller.start(queued.turn.id)).toBe(true);
     const tools = runtime.provider.callbacks?.hostTools;
     expect(runtime.provider.input?.prompt).not.toContain("UNRELATED_TOOLS");
+    expect(runtime.provider.input?.sessionId).toBe("saved-session");
+    const fallback = runtime.provider.freshSession();
+    expect(fallback?.prompt).toContain("Use my desktop.");
+    expect(fallback?.prompt.includes(DESKTOP_INSTRUCTION.text)).toBe(enabled && trusted);
     if (enabled && trusted) {
       expect(runtime.provider.input?.prompt).toContain(`[${DESKTOP_INSTRUCTION.label}]\n${DESKTOP_INSTRUCTION.text}`);
       expect(tools?.definitions.map(({ name }) => name)).toEqual([...DESKTOP_TOOL_NAMES]);

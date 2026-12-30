@@ -255,6 +255,7 @@ export async function createWatcherFixture(options: WatcherFixtureOptions = {}) 
     captureGitArtifacts: ({ turn }) => { gitArtifacts.push(turn.id); },
     onReadOnlyViolation: (turn, violation) => watchers?.onReadOnlyViolation(turn, violation),
     onPlanHandoff: (turn, text) => watchers?.onPlanHandoff(turn, text),
+    onWatcherNoteUndelivered: (...args) => watchers?.delivery.noteUndelivered(...args),
     onTurnSettled: async (turn) => {
       queue?.onTurnSettled(turn);
       await watchers?.onTurnSettled(turn);

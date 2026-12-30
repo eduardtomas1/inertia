@@ -61,6 +61,8 @@ pull request through review.
   until the download or recording finishes.
 - The project actions menu stays open when Git finishes loading, even
   when the header needs to move its buttons into the overflow menu.
+- An OpenCode check that could hang at launch no longer blocks **Restart
+  to update** or keeps OpenCode unavailable. This affected Linux updates.
 - Updated provider SDKs and dependencies, fixed privacy mask placement in
   cropped screenshots and stopped stalled OpenCode readers on cancellation.
 - Release checks can recover when a hosted runner never picks up a job.

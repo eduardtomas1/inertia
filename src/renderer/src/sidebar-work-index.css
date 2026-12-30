@@ -130,6 +130,7 @@
 }
 
 .activity-thread-topline,
+.activity-thread-meta,
 .activity-thread-context {
   display: flex;
   min-width: 0;
@@ -188,8 +189,8 @@
   color: var(--text-muted);
 }
 
-.activity-thread-context > .activity-thread-provider {
-  color: var(--text-faint);
+.activity-thread-meta > .activity-thread-context {
+  flex: 1;
 }
 
 .activity-thread-time {
@@ -268,7 +269,7 @@
 .thread-inline-actions {
   position: absolute;
   z-index: 2;
-  right: 6px;
+  right: 26px;
   bottom: 1px;
   display: flex;
   height: 24px;

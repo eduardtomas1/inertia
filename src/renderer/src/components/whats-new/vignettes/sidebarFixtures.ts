@@ -86,7 +86,7 @@ export function vignetteRowContext(
     threadViewsById: new Map(chats.map((chat) => [chat.conversation.id, chat])),
     projectById: new Map(projects.map((project) => [project.id, project])),
     providerLabel: () => "",
-    lookalikes: new Map(),
+    lookalikes: new Set(),
     delegatedRequests: new Map(),
     waiting: vignetteWaiting(asks),
     detachedConversationIds: new Set(),

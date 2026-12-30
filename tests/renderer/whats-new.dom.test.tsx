@@ -153,6 +153,7 @@ describe("What’s new", () => {
     fireEvent.keyDown(dialog, { key: "ArrowRight" });
     fireEvent.click(button("Read the full release notes"));
     expect(props.onOpenPage).toHaveBeenCalledExactlyOnceWith(`https://example.test/${previous.version}`);
+    expect(button(`Back to what’s new in ${release.version}`)).toBeVisible();
     fireEvent.click(button("All changes"));
     expectPanel(0);
     expect(button("Take a look")).toHaveFocus();

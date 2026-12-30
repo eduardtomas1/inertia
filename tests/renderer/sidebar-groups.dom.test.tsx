@@ -147,7 +147,7 @@ describe("sidebar chat groups", () => {
     expect(row("Loose chat").closest(".work-group-member")).toBeNull();
   });
 
-  it("names the project on every member row and adds the branch or provider only when they differ", () => {
+  it("shows the project and provider on every group member and the branch when it differs", () => {
     const docs: Project = { ...project, id: "project-docs", name: "Docs", path: "/workspace/docs" };
     renderGroups([
       member("first", "Plan the launch", 1, LAUNCH, { branch: "launch/plan" }),
@@ -161,17 +161,18 @@ describe("sidebar chat groups", () => {
     const branched = row("Plan the launch");
     expect(branched.querySelector(".activity-thread-branch")).toHaveTextContent(/^launch\/plan$/u);
     expect(branched.querySelector(".activity-thread-context-text")).toHaveTextContent(/^Studio$/u);
-    expect(branched.querySelector(".activity-thread-provider")).toBeNull();
+    expect(branched.querySelector(".activity-thread-provider [data-provider-id=codex]")).not.toBeNull();
 
     const mixed = row("Update the guide");
     expect(mixed.querySelector(".activity-thread-context-text")).toHaveTextContent(/^Docs$/u);
-    expect(mixed.querySelector(".activity-thread-provider")).not.toBeNull();
+    expect(mixed.querySelector(".activity-thread-provider [data-provider-id=claude]")).not.toBeNull();
     expect(mixed.querySelector(".activity-thread-branch")).toBeNull();
     expect(row("Rotate the keys").querySelector(".activity-thread-context-text")).toHaveTextContent(/^Studio$/u);
 
     const alike = row("Tidy the board");
     expect(alike.querySelector(".activity-thread-context")).toHaveTextContent(/Studio$/u);
-    expect(alike.querySelector(".activity-thread-branch, .activity-thread-provider")).toBeNull();
+    expect(alike.querySelector(".activity-thread-branch")).toBeNull();
+    expect(alike.querySelector(".activity-thread-provider [data-provider-id=codex]")).not.toBeNull();
     expect(alike).toHaveAccessibleName(/, Studio,/u);
   });
 

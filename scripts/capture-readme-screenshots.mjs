@@ -828,6 +828,9 @@ try {
   await page.getByRole("group", { name: "Git actions", exact: true }).waitFor();
   await waitForBranchMenus(page, 1);
   const sidebar = page.getByRole("complementary", { name: "Project navigation", exact: true });
+  for (const provider of ["codex", "claude", "cursor", "opencode"]) {
+    await sidebar.locator(`.activity-thread-provider [data-provider-id="${provider}"]`).first().waitFor();
+  }
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("");
   await page.mouse.move(1100, 350);
   await capture(page, "inertia-dark.png");

@@ -15,6 +15,7 @@ const ALIKE = [
   ["opencode", "opencode/offline-assets"],
   ["antigravity", "antigravity/headless-provider"],
   ["grok", "grok/acp-provider"],
+  ["pi", "pi/native-provider"],
 ] as const;
 
 test("keeps two-line Work sidebar geometry", async ({
@@ -121,7 +122,18 @@ test("keeps two-line Work sidebar geometry", async ({
     await expect(row.locator(".activity-thread-time svg")).toHaveCount(0);
     await expect(row.locator(".activity-thread-context-text")).toBeVisible();
     await expect(row.locator(".activity-thread-branch")).toHaveCount(0);
-    await expect(row.locator(".activity-thread-provider")).toHaveCount(0);
+    const provider = row.locator('.activity-thread-provider [data-provider-id="codex"]');
+    await expect(provider).toBeVisible();
+    const providerBox = await provider.boundingBox();
+    const timeBox = await row.locator(".activity-thread-time").boundingBox();
+    expect(providerBox!.x + providerBox!.width).toBeCloseTo(timeBox!.x + timeBox!.width, 0);
+    await row.hover();
+    const actions = row.locator("..").locator(".thread-inline-actions");
+    await expect(actions).toBeVisible();
+    const actionsBox = await actions.boundingBox();
+    expect(actionsBox!.x + actionsBox!.width).toBeLessThan(providerBox!.x);
+    expect(await provider.boundingBox()).toEqual(providerBox);
+    await newChat.hover();
     await expect(sidebar.getByRole("heading", { name: `Idle ${ALIKE.length + 3}`, exact: true })).toBeVisible();
     const alike = sidebar.locator(".activity-thread").filter({ hasText: ALIKE_TITLE });
     await expect(alike).toHaveCount(ALIKE.length);
@@ -183,7 +195,8 @@ test("keeps two-line Work sidebar geometry", async ({
         return box.width > 0 && box.left >= bounds.left && box.right <= bounds.right;
       });
       return element.scrollWidth <= element.clientWidth
-        && inside(".activity-thread-dot") && inside(".activity-thread-time") && inside(".activity-thread-mark");
+        && inside(".activity-thread-dot") && inside(".activity-thread-time") && inside(".activity-thread-mark")
+        && inside(".activity-thread-provider") && element.querySelectorAll(".activity-thread-provider").length === 1;
     }))).toBe(true);
     await expect(row.locator(".activity-thread-time")).toBeVisible();
     expect(await sidebar.locator(".project-list").evaluate((element) => (

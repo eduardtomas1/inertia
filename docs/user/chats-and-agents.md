@@ -49,6 +49,8 @@ Codex does the same at about 95% of the model's context. **Auto-compact Codex ch
 
 ## Local dictation
 
+Dictation works on macOS and Linux on both x64 and ARM64. On Windows, it requires the x64 build.
+
 1. Click the microphone in a desktop chat or press **Ctrl+Shift+D** (**Cmd+Shift+D** on macOS) in the message box. On first use, Inertia downloads Whisper Base (85 MB) and verifies the file. You can cancel with **Esc**. To choose another model first, right-click the microphone.
 2. Once the model is ready, click the microphone again and allow microphone access. Future clicks start recording directly. The timer and sound level show when Inertia is listening.
 3. Select **Finish**, press the shortcut again, or press **Enter** to transcribe. **Esc** discards the recording. Recording stops automatically at five minutes.

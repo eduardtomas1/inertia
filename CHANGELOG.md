@@ -35,11 +35,14 @@ pull request through review.
 
 ### On the desktop
 
+- The sidebar shows the provider icon on every chat again, including
+  chats in groups. The icon updates when you switch providers.
 - On Windows and macOS, turn on **Computer use** for a project to let an
   agent use desktop apps. In Supervised mode, review what the agent wants
   to see or control before granting access for the turn.
 - Dictate a draft offline after downloading a speech model. Edit the
   transcript before sending or press Escape to discard a recording.
+  On Windows, dictation requires the x64 build.
 - Preview a prompt and its reply from the index on the left of a chat.
   Select a mark to jump to that turn.
 - Pick from nine new 3D mascots. Pin a chat to the bubble, or choose

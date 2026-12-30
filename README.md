@@ -38,7 +38,7 @@ Inertia is a desktop app for working with coding agents. Each chat belongs to a 
 
 ## What’s new in 0.0.98
 
-Give a [chat group a shared brief](docs/user/chats-and-agents.md#share-a-group-brief), ask a [watcher](docs/user/watcher.md#send-findings-automatically) to flag mistakes while an agent works, or [review one diff with a team](docs/user/review-and-ship.md#review-with-a-team). [Follow a pull request](docs/user/review-and-ship.md#pull-requests) to see new blockers in the chat that created it.
+Give a [chat group a shared brief](docs/user/chats-and-agents.md#share-a-group-brief), ask a [watcher](docs/user/watcher.md#send-findings-automatically) to flag mistakes while an agent works, or [review one diff with a team](docs/user/review-and-ship.md#review-with-a-team). [Follow a pull request](docs/user/review-and-ship.md#pull-requests) from a chat to see new blockers there.
 
 The update tour also includes the changes from 0.0.97. To reopen it, press **Cmd+K** on macOS or **Ctrl+K** on Windows and Linux, then search for **What’s new**.
 
@@ -46,7 +46,7 @@ The update tour also includes the changes from 0.0.97. To reopen it, press **Cmd
 
 ## Built for the coding loop
 
-- **[Dictate a draft](docs/user/chats-and-agents.md#local-dictation).** Click the microphone to download a speech model once. Dictate offline, edit the text and send when you're ready.
+- **[Dictate a draft](docs/user/chats-and-agents.md#local-dictation).** Click the microphone to download a speech model once. Dictate offline, edit the text and send when you're ready. On Windows, dictation requires the x64 build.
 - **Give the agent context.** Attach images, PDFs, text, Markdown, CSV, JSON and spreadsheets. Type `@` to reference a project file or another chat, `$` to insert a provider skill, and `/` for Inertia's commands and the provider's own.
 - **Decide how it works.** Choose the model, reasoning level, response speed, work mode and access from the composer. `/plan` and `/build` switch modes; in Plan mode the agent proposes steps before touching anything.
 - **Keep follow-ups moving.** While an agent works, Enter sends a follow-up and Tab queues it for the next turn.

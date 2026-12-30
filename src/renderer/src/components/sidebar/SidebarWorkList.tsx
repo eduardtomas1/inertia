@@ -110,7 +110,7 @@ export function SidebarWorkList({
             position={item.position}
             setSize={setSize}
             sectionId={item.sectionId}
-            memberDifferences={item.member?.block.differs}
+            groupBranchesDiffer={item.member?.block.branchesDiffer}
             context={rowContext}
           />
         );

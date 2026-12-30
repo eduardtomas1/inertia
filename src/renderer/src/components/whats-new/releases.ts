@@ -111,7 +111,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         id: "dictation",
         icon: Mic,
         title: "Dictate a draft offline",
-        body: "Click the microphone in a desktop chat to download a speech model once. Click again to record, then choose Finish to put the words in your draft.",
+        body: "Click the microphone to download a speech model. Click again to record, then choose Finish to transcribe. On Windows, dictation requires the x64 build.",
         points: [
           "Audio stays in memory on your computer. Press Escape to discard the recording.",
           "Read and edit the text before sending. Right-click the microphone to choose a model or language.",
@@ -125,7 +125,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
         body: "On Windows and macOS, enable Computer use for a project to let an agent work in apps and check the result on screen.",
         points: [
           "Hide private windows first. Anything visible on a shared display may reach the provider.",
-          "In Supervised mode, check the requested window and permissions before allowing access for the turn.",
+          "In Supervised mode, check whether the agent wants access to one window or the whole desktop before you approve.",
         ],
         visual: ComputerUseVignette,
       },
@@ -143,6 +143,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
       },
     ],
     also: [
+      "The sidebar shows each chat’s current provider again. Look below the time, on the right of the project name.",
       "Preview a pull request with its template, screenshots and measurements. Check revision tells you if either branch has moved.",
       "Confidence distinguishes the checks GitHub requires from the additional checks in a strict review.",
       "Use the index on the left edge of a chat to preview a prompt and its answer, then jump back to that turn.",

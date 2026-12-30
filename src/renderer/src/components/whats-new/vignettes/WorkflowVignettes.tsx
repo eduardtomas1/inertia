@@ -191,13 +191,15 @@ export function ComputerUseVignette({ playing }: VignetteProps): React.JSX.Eleme
         <StatusItem id="request" kind="activity" icon={<Monitor size={14} />} title="Checking the sign-up form" />
       ) : (
         <StatusItem id="permission" kind="approval" tone="approval" icon={<ShieldCheck size={14} />}
-          title="Computer use" detail="Control one window for this turn" defaultExpanded={scene === "result"}
+          title="Computer use" detail="Allow control of your desktop?" defaultExpanded={scene === "result"}
           footer={<div className="status-panel-actions">
             <StatusAction>Decline</StatusAction>
             <StatusAction>Allow for this turn</StatusAction>
           </div>}>
-          <p className="status-panel-title">Control one window for this turn</p>
-          <p className="status-panel-text">Check keyboard navigation in the sign-up form.</p>
+          <div className="status-approval">
+            <p className="status-panel-title">Allow control of your desktop?</p>
+            <p className="status-panel-text">Codex can see and control your desktop. Hide anything private first.</p>
+          </div>
         </StatusItem>
       )}
     </ChatStatus>

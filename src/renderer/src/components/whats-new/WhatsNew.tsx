@@ -221,7 +221,7 @@ export function WhatsNew({
             )}
             {otherReleases.map((other) => (
               <button key={other.version} type="button" className="subtle-button" onClick={() => showRelease(other)}>
-                {`See what was new in ${other.version}`}
+                {other === overview ? `Back to what’s new in ${other.version}` : `See what was new in ${other.version}`}
               </button>
             ))}
           </div>

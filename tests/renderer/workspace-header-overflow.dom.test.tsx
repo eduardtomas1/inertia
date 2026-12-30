@@ -202,6 +202,46 @@ describe("workspace header overflow", () => {
     }
   });
 
+  it.each(["selection", "Escape", "focus out"])("keeps actions open when Git arrives and folds after %s", async (close) => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    });
+    try {
+      const props = headerProps({ gitStatus: null });
+      const view = render(<WorkspaceHeader {...props} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Project action options" }));
+      const action = await screen.findByRole("menuitem", { name: /Dev server/u });
+      await waitFor(() => expect(action).toHaveFocus());
+      view.rerender(<WorkspaceHeader {...props} gitStatus={gitStatus} />);
+      await screen.findByRole("group", { name: "Git actions" });
+      Object.defineProperty(view.container.querySelector(".workspace-header")!, "clientWidth", { value: 737 });
+      Object.defineProperties(view.container.querySelector(".header-title-text")!, {
+        clientWidth: { value: 134 }, scrollWidth: { value: 167 },
+      });
+      act(() => { for (const observer of observers) observer([], {} as ResizeObserver); });
+
+      expect(action).toHaveFocus();
+      expect(props.onRunAction).not.toHaveBeenCalled();
+      const outside = screen.getByRole("button", { name: "Toggle project navigation" });
+      if (close === "selection") fireEvent.click(action);
+      else if (close === "Escape") fireEvent.keyDown(action, { key: "Escape" });
+      else act(() => outside.focus());
+
+      const overflow = await screen.findByRole("button", { name: "More header actions" });
+      expect(overflow).toBeVisible();
+      if (close === "selection") expect(props.onRunAction).toHaveBeenCalledExactlyOnceWith(props.actions[0]);
+      else expect(props.onRunAction).not.toHaveBeenCalled();
+      if (close === "Escape") await waitFor(() => expect(overflow).toHaveFocus());
+      if (close === "focus out") expect(outside).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("measures the title only when it or the room for it changes, not on every render", async () => {
     const observed: Array<{ callback: ResizeObserverCallback; targets: Element[] }> = [];
     vi.stubGlobal("ResizeObserver", class implements ResizeObserver {

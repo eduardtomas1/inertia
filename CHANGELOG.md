@@ -59,6 +59,8 @@ pull request through review.
   removed or still unconfirmed when you stopped the turn.
 - Split panes share one speech model download. The update tour waits
   until the download or recording finishes.
+- The project actions menu stays open when Git finishes loading, even
+  when the header needs to move its buttons into the overflow menu.
 - Updated provider SDKs and dependencies, fixed privacy mask placement in
   cropped screenshots and stopped stalled OpenCode readers on cancellation.
 - Release checks can recover when a hosted runner never picks up a job.

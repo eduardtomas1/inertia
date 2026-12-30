@@ -168,6 +168,7 @@ test("creates, edits and switches profiles from the sidebar footer", async ({ br
   await expect(chip("Side projects")).toHaveCount(0);
 
   const pill = sidebar.locator(".profile-label-pill");
+  await expect(pill).toHaveCount(0);
   const labelPills = await recordLabelPills(sidebar);
   await chip("All projects").click();
   await expect(chip("All projects")).toHaveAttribute("aria-pressed", "true");

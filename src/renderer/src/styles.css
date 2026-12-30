@@ -42,7 +42,7 @@
   --terminal-bg: #fcfcff;
   --terminal-fg: #26262a;
   --terminal-selection: #d5d6f5;
-  --sidebar-width: 276px;
+  --sidebar-width: 256px;
   --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, "Segoe UI Emoji", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --focus-ring: var(--accent);

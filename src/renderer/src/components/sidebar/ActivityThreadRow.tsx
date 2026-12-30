@@ -396,6 +396,7 @@ const ThreadRow = memo(function ThreadRow({
           <button
             type="button"
             className="thread-inline-settle"
+            title={conversation.settledAt ? "Reopen thread" : "Settle thread"}
             aria-label={`${conversation.settledAt ? "Reopen" : "Settle"} ${conversation.title}`}
             onClick={() => {
               actions.closePreview();

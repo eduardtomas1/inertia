@@ -23,6 +23,7 @@ import { defaultProjectPreferences } from "../../src/shared/project-preference-d
 import { INTERFACE_LOCALE } from "../../src/renderer/src/lib/locale";
 import { WATCHED_ID, WATCHER_ID, link } from "./watcher-fixtures";
 import { resetWatcherDockStore, watcherDockStorageKey } from "../../src/renderer/src/hooks/useWatcherDock";
+import { WORK_ROW_HEIGHT } from "../../src/renderer/src/hooks/useSidebarWorkIndex";
 import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 import { applyConversationShellEvent } from "../../src/renderer/src/utils/runtimeSnapshotProjection";
 import { provideWindowPendingInteractions } from "../../src/renderer/src/utils/waitingRequests";
@@ -792,6 +793,7 @@ describe("compact Work sidebar", () => {
     const navigation = view.container.querySelector<HTMLElement>(".project-list")!;
     const mounted = () => [...view.container.querySelectorAll(".activity-thread")]
       .map((row) => row.getAttribute("data-sidebar-motion-id"));
+    Object.defineProperty(navigation, "clientHeight", { configurable: true, value: 12 * WORK_ROW_HEIGHT });
     navigation.scrollTop = 5;
     fireEvent.scroll(navigation);
     const before = mounted();

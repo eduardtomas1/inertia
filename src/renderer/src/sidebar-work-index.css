@@ -83,7 +83,7 @@
 
 .activity-thread {
   --thread-actions-width: 96px;
-  --thread-row-height: 44px;
+  --thread-row-height: 52px;
   --thread-title-line: 20px;
   --thread-mark-slot: 14px;
   position: relative;
@@ -120,7 +120,7 @@
   min-width: 0;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: 6px;
   padding: 0 10px;
   border-radius: inherit;
   color: var(--text);
@@ -393,6 +393,20 @@
 
 .sidebar.is-compact .thread-inline-actions {
   bottom: 0;
+}
+
+.sidebar.is-compact:not(.is-wide) .activity-thread {
+  --thread-actions-width: 50px;
+}
+
+.sidebar.is-compact:not(.is-wide) .thread-inline-settle {
+  width: 24px;
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar.is-compact:not(.is-wide) .thread-inline-settle > span {
+  display: none;
 }
 
 @media (hover: none) {

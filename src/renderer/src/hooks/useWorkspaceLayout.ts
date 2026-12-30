@@ -29,6 +29,7 @@ import { layoutStorage } from "../utils/layoutStorage";
 
 const RESIZE_HANDLE_SIZE = 7;
 export const SIDEBAR_MIN_WIDTH = 220;
+export const SIDEBAR_DEFAULT_WIDTH = 256;
 const SIDEBAR_MAX_WIDTH = 420;
 const CHAT_MIN_WIDTH = RIGHT_PANEL_SIBLING_MIN_WIDTH;
 const CHAT_MIN_HEIGHT = 320;
@@ -204,9 +205,15 @@ export function useWorkspaceLayout(
   const activeToolState = workspaceScope
     ? activeRightPanelSurface(panelState)
     : null;
+  const [initialSidebarWidth] = useState(() => {
+    const previous = Number(layoutStorage.getItem("inertia:layout:sidebar-width:v1"));
+    return previous >= SIDEBAR_MIN_WIDTH && previous <= SIDEBAR_MAX_WIDTH && previous !== 276
+      ? previous
+      : SIDEBAR_DEFAULT_WIDTH;
+  });
   const [persistedSidebarWidth, setPersistedSidebarWidth] = usePersistedSize(
-    "inertia:layout:sidebar-width:v1",
-    276,
+    "inertia:layout:sidebar-width:v2",
+    initialSidebarWidth,
     { min: SIDEBAR_MIN_WIDTH, max: SIDEBAR_MAX_WIDTH },
   );
   const [persistedToolsWidth, setPersistedToolsWidth] = usePersistedSize(

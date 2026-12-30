@@ -143,7 +143,7 @@ const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
       },
     ],
     also: [
-      "The sidebar shows each chat’s current provider again. Look below the time, on the right of the project name.",
+      "The sidebar starts a little narrower, with taller rows. Each chat shows its current provider below the time.",
       "Preview a pull request with its template, screenshots and measurements. Check revision tells you if either branch has moved.",
       "Confidence distinguishes the checks GitHub requires from the additional checks in a strict review.",
       "Use the index on the left edge of a chat to preview a prompt and its answer, then jump back to that turn.",

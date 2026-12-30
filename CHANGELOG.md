@@ -35,8 +35,8 @@ pull request through review.
 
 ### On the desktop
 
-- The sidebar shows the provider icon on every chat again, including
-  chats in groups. The icon updates when you switch providers.
+- The sidebar starts a little narrower, with taller chat rows. Every chat
+  shows its current provider again, including chats in groups.
 - On Windows and macOS, turn on **Computer use** for a project to let an
   agent use desktop apps. In Supervised mode, review what the agent wants
   to see or control before granting access for the turn.
@@ -52,6 +52,11 @@ pull request through review.
 
 ### Reliability
 
+- Queued messages wait for active reviews. When a watcher pauses after a
+  usage limit or a blocked write, it withdraws pending automatic notes.
+  The dock also flags unread notes that could not be delivered.
+- Split panes share one speech model download. The update tour waits
+  until you finish recording.
 - Updated provider SDKs and dependencies, fixed privacy mask placement in
   cropped screenshots and stopped stalled OpenCode readers on cancellation.
 - Release checks can recover when a hosted runner never picks up a job.

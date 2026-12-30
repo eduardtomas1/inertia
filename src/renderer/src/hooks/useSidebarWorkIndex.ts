@@ -23,7 +23,7 @@ import "../sidebar-work-index.css";
 const WORK_INDEX_VIRTUALIZATION_THRESHOLD = 60;
 const WORK_INDEX_INITIAL_HEIGHT = 720;
 const WORK_INDEX_OVERSCAN = 8;
-export const WORK_ROW_HEIGHT = 46;
+export const WORK_ROW_HEIGHT = 54;
 export const WORK_ROW_COMPACT_HEIGHT = 40;
 const WORK_WATCHER_ROW_HEIGHT = 30;
 export const WORK_SECTION_HEIGHT = 34;

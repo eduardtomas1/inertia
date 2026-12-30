@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/readme-0-0-98.yml
       - scripts/capture-readme-screenshots.mjs
+      - src/renderer/src/sidebar-work-index.css
 
 permissions:
   contents: read

@@ -139,6 +139,34 @@ describe("What’s new", () => {
     expectPanel(3);
   });
 
+  it("shows both updates together and keeps navigation and release links on the chosen update", () => {
+    const { dialog, props } = renderDialog();
+    const previous = RELEASE_SHOWCASES.find(({ version }) => version === release.recapVersion)!;
+    const recap = within(screen.getByRole("list", { name: `Previous release ${previous.version}` }));
+    expect(recap.getAllByRole("button").map((item) => item.textContent))
+      .toEqual(previous.highlights.map(({ title }) => title));
+    const last = previous.highlights.at(-1)!;
+    fireEvent.click(recap.getByRole("button", { name: last.title }));
+    expect(dialog).toHaveAccessibleName(last.title);
+    expect(button("Next")).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent(`${previous.highlights.length + 1} of ${previous.highlights.length + 2}`);
+    fireEvent.keyDown(dialog, { key: "ArrowRight" });
+    fireEvent.click(button("Read the full release notes"));
+    expect(props.onOpenPage).toHaveBeenCalledExactlyOnceWith(`https://example.test/${previous.version}`);
+    fireEvent.click(button("All changes"));
+    expectPanel(0);
+    expect(button("Take a look")).toHaveFocus();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps a standalone opening when the recap is unavailable", () => {
+    renderDialog({ releases: [release] });
+    expect(screen.getAllByRole("list")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "All changes" })).toBeNull();
+    fireEvent.click(button("Take a look"));
+    expectPanel(1);
+  });
+
   it("moves with the arrow keys and stops at both ends", () => {
     const { dialog, props } = renderDialog();
 

@@ -2,6 +2,57 @@
 
 The useful changes in each Inertia release, in plain language.
 
+## 0.0.98 — 2026-12-30
+
+Watchers can catch mistakes while an agent is still working. A group can
+share a brief, a team can review the same diff, and a chat can follow its
+pull request through review.
+
+### Watchers and chat groups
+
+- Choose **Live** to let a watcher send findings during a turn. When the main
+  agent cannot accept a note mid-turn, the note waits for the next turn.
+  Existing watchers keep their delivery settings.
+- **Review the last turn** works while a turn is running. The dock shows what
+  the watcher saw and which findings it sent, queued or marked as resolved.
+- Open **Group brief** to record decisions and assign an owner, branch or
+  pull request to each chat. Pick what to share, check the destination and
+  preview the text before adding it to a draft.
+
+### Review and Git
+
+- Save a team of up to six reviewers. Check the files each reviewer will
+  receive, compare their reports and turn selected findings into a draft.
+  A changed diff needs a fresh review.
+- Insert the repository’s pull request template, add links to screenshots
+  and recordings, include before and after measurements and preview the
+  result. Check whether the branches moved before publishing.
+- **Confidence** separates GitHub’s required checks from stricter local
+  checks. **Follow this PR** brings new check failures, requested changes,
+  unresolved review threads and merge conflicts into **Needs you**.
+- Choose a trusted project action to prepare new worktrees. If setup fails,
+  the worktree and chat stay available for a retry.
+
+### On the desktop
+
+- On Windows and macOS, turn on **Computer use** for a project to let an
+  agent use desktop apps. In Supervised mode, review what the agent wants
+  to see or control before granting access for the turn.
+- Dictate a draft offline after downloading a speech model. Edit the
+  transcript before sending or press Escape to discard a recording.
+- Preview a prompt and its reply from the index on the left of a chat.
+  Select a mark to jump to that turn.
+- Pick from nine new 3D mascots. Pin a chat to the bubble, or choose
+  **Status only** to keep names and messages out of sight.
+- The **What’s new** window shows this update and 0.0.97 together. Reopen
+  it from Search to explore either version.
+
+### Reliability
+
+- Updated provider SDKs and dependencies, fixed privacy mask placement in
+  cropped screenshots and stopped stalled OpenCode readers on cancellation.
+- Release checks can recover when a hosted runner never picks up a job.
+
 ## 0.0.97 — 2026-12-27
 
 A sidebar sorted by what needs you, chat groups, profiles, one place for

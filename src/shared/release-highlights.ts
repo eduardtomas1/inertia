@@ -1,4 +1,4 @@
-export const RELEASE_HIGHLIGHT_VERSIONS = ["0.0.97"] as const;
+export const RELEASE_HIGHLIGHT_VERSIONS = ["0.0.97", "0.0.98"] as const;
 
 export type ReleaseHighlightVersion = (typeof RELEASE_HIGHLIGHT_VERSIONS)[number];
 

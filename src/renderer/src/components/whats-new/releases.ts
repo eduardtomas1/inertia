@@ -1,4 +1,7 @@
-import { Gauge, ListTree, MessageSquareText, PanelLeft, SlidersHorizontal, UsersRound, type LucideIcon } from "lucide-react";
+import {
+  ClipboardList, Eye, Gauge, GitBranch, GitPullRequest, ListTree, MessageSquareText, Mic,
+  Monitor, PanelLeft, PawPrint, SlidersHorizontal, UsersRound, type LucideIcon,
+} from "lucide-react";
 import {
   compareReleaseVersions,
   RELEASE_HIGHLIGHT_VERSIONS,
@@ -6,6 +9,10 @@ import {
 } from "@shared/release-highlights";
 
 import type { WhatsNewActionId } from "./actions";
+import {
+  BriefVignette, ComputerUseVignette, DictationVignette, FollowVignette,
+  MascotVignette, ReviewVignette, WatcherVignette, WorktreeVignette,
+} from "./vignettes/WorkflowVignettes";
 import { EnvironmentVignette } from "./vignettes/EnvironmentVignette";
 import { GroupsVignette } from "./vignettes/GroupsVignette";
 import { ProfilesVignette } from "./vignettes/ProfilesVignette";
@@ -28,6 +35,7 @@ export interface ReleaseHighlight {
 interface ReleaseShowcaseContent {
   headline: string;
   summary: string;
+  recapVersion?: ReleaseHighlightVersion;
   highlights: readonly ReleaseHighlight[];
   also: readonly string[];
 }
@@ -37,6 +45,109 @@ export interface ReleaseShowcase extends ReleaseShowcaseContent {
 }
 
 const SHOWCASES: Record<ReleaseHighlightVersion, ReleaseShowcaseContent> = {
+  "0.0.98": {
+    headline: "Review changes as you work",
+    summary: "Share a brief across chats, catch mistakes while an agent works and follow a pull request through review.",
+    recapVersion: "0.0.97",
+    highlights: [
+      {
+        id: "watcher",
+        icon: Eye,
+        title: "Live feedback from a watcher",
+        body: "A watcher can flag a problem while the main agent is still working. Choose Live to send findings as they arrive.",
+        points: [
+          "If the agent cannot take a note mid-turn, the note waits for the next turn.",
+          "Keep Manual to choose what to send, or use After turn to wait until the agent finishes.",
+          "Review the last turn works even while that turn is running.",
+        ],
+        visual: WatcherVignette,
+      },
+      {
+        id: "brief",
+        icon: ClipboardList,
+        title: "A shared brief for a chat group",
+        body: "Open Group brief from a group heading. Write down the goal and decisions, then give each chat an owner, a branch or a pull request.",
+        points: [
+          "The brief stays local to the group, even when its chats span projects.",
+          "Choose the details to share and preview them before adding them to a draft.",
+        ],
+        visual: BriefVignette,
+        action: "create-group",
+      },
+      {
+        id: "reviews",
+        icon: UsersRound,
+        title: "Review one diff with a team",
+        body: "In Changes, choose Review with team. Save up to six reviewers with their own roles, models and effort levels.",
+        points: [
+          "Check the files you will share. Each reviewer gets the same diff with tools disabled.",
+          "Compare reports and draft fixes for the findings you select. If the diff changes, review it again first.",
+        ],
+        visual: ReviewVignette,
+      },
+      {
+        id: "follow",
+        icon: GitPullRequest,
+        title: "Follow a pull request in chat",
+        body: "Choose Follow this PR in Confidence. After the first check, new blockers move the chat to Needs you.",
+        points: [
+          "See failed required checks, requested changes, unresolved reviews and merge conflicts.",
+          "Open the evidence or draft a request for the agent. You decide when to send it.",
+        ],
+        visual: FollowVignette,
+      },
+      {
+        id: "worktree",
+        icon: GitBranch,
+        title: "Set up new worktrees",
+        body: "In Project settings, choose a saved action to run when you create a worktree. Check the command before you trust it.",
+        points: [
+          "Queued messages wait for setup to finish. Drafts stay in the composer.",
+          "If setup fails, the chat and worktree stay in place. Check what ran before you retry or continue without setup.",
+        ],
+        visual: WorktreeVignette,
+      },
+      {
+        id: "dictation",
+        icon: Mic,
+        title: "Dictate a draft offline",
+        body: "Click the microphone in a desktop chat to download a speech model once. Click again to record, then choose Finish to put the words in your draft.",
+        points: [
+          "Audio stays in memory on your computer. Press Escape to discard the recording.",
+          "Read and edit the text before sending. Right-click the microphone to choose a model or language.",
+        ],
+        visual: DictationVignette,
+      },
+      {
+        id: "computer-use",
+        icon: Monitor,
+        title: "Let an agent use the desktop",
+        body: "On Windows and macOS, enable Computer use for a project to let an agent work in apps and check the result on screen.",
+        points: [
+          "Hide private windows first. Anything visible on a shared display may reach the provider.",
+          "In Supervised mode, check the requested window and permissions before allowing access for the turn.",
+        ],
+        visual: ComputerUseVignette,
+      },
+      {
+        id: "mascot",
+        icon: PawPrint,
+        title: "Nine new desktop mascots",
+        body: "Open Settings, then Notifications and Desktop mascot. Preview the new characters and pick one to show when a chat needs you.",
+        points: [
+          "Click the bubble to open the chat, or pin a chat to follow it.",
+          "Turn on Status only to hide names, messages and previews while sharing your screen.",
+        ],
+        visual: MascotVignette,
+        action: "open-settings",
+      },
+    ],
+    also: [
+      "Preview a pull request with its template, screenshots and measurements. Check revision tells you if either branch has moved.",
+      "Confidence distinguishes the checks GitHub requires from the additional checks in a strict review.",
+      "Use the index on the left edge of a chat to preview a prompt and its answer, then jump back to that turn.",
+    ],
+  },
   "0.0.97": {
     headline: "Chat groups, profiles and a new sidebar",
     summary: "Chats that need you come first, related chats stay together, and a profile shows one set of projects at a time.",

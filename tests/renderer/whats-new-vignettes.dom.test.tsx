@@ -12,6 +12,10 @@ import {
   SettingsVignette,
 } from "../../src/renderer/src/components/whats-new/vignettes/SettingsVignette";
 import { SIDEBAR_TIMELINE, SidebarVignette } from "../../src/renderer/src/components/whats-new/vignettes/SidebarVignette";
+import {
+  BriefVignette, ComputerUseVignette, DictationVignette, FollowVignette,
+  MascotVignette, ReviewVignette, WatcherVignette, WorktreeVignette, WORKFLOW_TIMELINE,
+} from "../../src/renderer/src/components/whats-new/vignettes/WorkflowVignettes";
 import type { SettingsSummaryContext } from "../../src/renderer/src/components/settings/settingsSummaries";
 import { SETTINGS_SECTION_GROUPS } from "../../src/renderer/src/components/settingsSections";
 import { COLOR_THEME_OPTIONS } from "../../src/renderer/src/utils/colorThemes";
@@ -19,6 +23,14 @@ import { DEFAULT_APP_KEYBINDINGS } from "../../src/shared/keybindings";
 import type { Vignette } from "../../src/renderer/src/components/whats-new/vignettes/vignetteProps";
 
 const VIGNETTES: ReadonlyArray<readonly [name: string, Vignette, VignetteTimeline<string>]> = [
+  ["watcher", WatcherVignette, WORKFLOW_TIMELINE],
+  ["brief", BriefVignette, WORKFLOW_TIMELINE],
+  ["reviews", ReviewVignette, WORKFLOW_TIMELINE],
+  ["follow", FollowVignette, WORKFLOW_TIMELINE],
+  ["worktree", WorktreeVignette, WORKFLOW_TIMELINE],
+  ["dictation", DictationVignette, WORKFLOW_TIMELINE],
+  ["computer-use", ComputerUseVignette, WORKFLOW_TIMELINE],
+  ["mascot", MascotVignette, WORKFLOW_TIMELINE],
   ["sidebar", SidebarVignette, SIDEBAR_TIMELINE],
   ["groups", GroupsVignette, GROUPS_TIMELINE],
   ["profiles", ProfilesVignette, PROFILES_TIMELINE],

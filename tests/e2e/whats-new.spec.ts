@@ -1,5 +1,5 @@
 // @inertia-e2e-resource isolated
-import { readFile, rm } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -33,6 +33,27 @@ test("shows the release showcase once to a profile that updated, then only on re
 
     await expect.poll(recorded).toEqual({ acknowledgedVersion: INERTIA_VERSION });
     await expectNoShowcase(app.page);
+
+    const upgrade = await app.restart({
+      afterQuit: () => writeFile(statePath, JSON.stringify({ acknowledgedVersion: "0.0.97" })),
+    });
+    const overview = showcase(upgrade.page);
+    await expect(overview).toBeVisible({ timeout: 30_000 });
+    await app.resizeWindow(1280, 800);
+    const current = overview.getByRole("list", { name: "In this release" });
+    await expect(current.getByRole("button").last()).toBeInViewport({ ratio: 1 });
+    const previous = overview.getByRole("list", { name: "Previous release 0.0.97" });
+    await expect(previous.getByRole("button").last()).toBeInViewport({ ratio: 1 });
+    await previous.getByRole("button", { name: "Profiles for sets of projects" }).click();
+    const profiles = upgrade.page.getByRole("dialog", { name: "Profiles for sets of projects" });
+    await expect(profiles).toContainText("What’s new in Inertia 0.0.97");
+    await expect(profiles.getByRole("button", { name: "Next", exact: true })).toBeFocused();
+    await profiles.getByRole("button", { name: "All changes" }).click();
+    await overview.getByRole("button", { name: "Live feedback from a watcher", exact: true }).click();
+    await expect(overview.locator(".vg-watcher")).toBeVisible();
+    await overview.getByRole("button", { name: "Skip" }).click();
+    await expect.poll(recorded).toEqual({ acknowledgedVersion: INERTIA_VERSION });
+    await expectNoShowcase(upgrade.page);
 
     const updated = await app.restart({ afterQuit: () => rm(statePath) });
     const dialog = showcase(updated.page);

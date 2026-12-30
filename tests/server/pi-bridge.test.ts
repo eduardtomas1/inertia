@@ -78,6 +78,11 @@ describe("shipped Pi managed extension",()=>{
   });
   it("enforces read-only and auto-edit modes without trusting tools that impersonate builtins",async()=>{
     const readonly=await bridge({mode:"read-only"});
+    expect(readonly.active()).toEqual(["read"]);
+    expect(readonly.bash).not.toHaveBeenCalled();
+    const windows = await bridge({mode:"read-only",platform:"win32"});
+    expect(windows.active()).toEqual(["read"]);
+    expect(windows.powershell).not.toHaveBeenCalled();
     expect(await readonly.handlers.get("tool_call")!({toolName:"read",input:{}},readonly.context)).toBeUndefined();
     expect(await readonly.handlers.get("tool_call")!({toolName:"bash",input:{}},readonly.context)).toMatchObject({block:true});
     const edit=await bridge({mode:"auto-edit"});

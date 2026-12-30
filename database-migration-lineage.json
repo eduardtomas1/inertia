@@ -1027,6 +1027,11 @@
       "version": 143,
       "name": "PersistWorktreeSetup",
       "digest": "a5ec56c8c6954e3ce8566d019985862f3bfb2fccf44bbdd4e5d3ee005cc4cd83"
+    },
+    {
+      "version": 144,
+      "name": "PersistWatcherLiveDelivery",
+      "digest": "26e75b680bb7dffb57ba3a458e31c4c4b8a3a836c4810ac72983de165ba98ad4"
     }
   ]
 }

@@ -322,6 +322,10 @@ export function composerRouteReadiness(input: {
     | "harnessId"
   > & Partial<Pick<ModelSelection, "modelId">>;
 }): ComposerRouteReadiness {
+  if (input.selection.harnessId === "cursor-sdk"
+    && input.selection.backendProfileId === providerNativeBackendProfile("cursor").id) {
+    return { ready: true };
+  }
   const nativeBackendId = input.provider
     ? providerNativeBackendProfile(input.provider.id).id
     : null;

@@ -24,7 +24,7 @@ export async function stagePiBridge(options: AgentHarnessStartOptions, host?: Pr
       INERTIA_PI_NATIVE_TOOLS: options.providerNativeToolsAvailable ? "1" : "0",
       INERTIA_PI_TOOL_ENV: JSON.stringify(credentialFreeProviderEnvironment(options.environment)),
       INERTIA_PI_INSTRUCTIONS: [options.input.systemInstruction, options.input.sessionInstruction,
-        options.input.interactionMode === "plan" ? "Prepare a plan. Do not modify files or run mutating commands." : "",
+        options.input.interactionMode === "plan" && !options.input.readOnlyProfile ? "Prepare a plan. Do not modify files or run mutating commands." : "",
         ...(options.input.skills ?? []).map((skill) => `The user selected Pi skill ${JSON.stringify(skill.name)}. Read and follow ${JSON.stringify(skill.path)}.`),
       ].filter(Boolean).join("\n\n"),
       ...(host ? { INERTIA_PI_MCP_URL: host.url, INERTIA_PI_MCP_TOKEN: host.bearerToken } : {}),

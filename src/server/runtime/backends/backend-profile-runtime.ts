@@ -150,6 +150,14 @@ export class BackendProfileRuntime {
     return this.providerInfo.get(providerId);
   }
 
+  hasCursorSdkModel(id: string): boolean {
+    return this.providers?.hasCursorSdkModel(id) ?? false;
+  }
+
+  async prepareCursorSdk(): Promise<void> {
+    await this.providers?.ensureCursorSdkCatalog();
+  }
+
   claudeProfile(profileId: string): ClaudeCompatibleBackendProfile | undefined {
     return this.claudeProfiles.get(profileId);
   }

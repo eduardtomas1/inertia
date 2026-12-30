@@ -23,6 +23,7 @@ import { CONVERSATION_GROUP_CONTEXT_SCHEMA_VERSION } from "../../src/server/pers
 import { PULL_REQUEST_FOLLOWS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/pull-request-follows";
 import { REVIEW_TEAMS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/review-teams";
 import { WORKTREE_SETUP_SCHEMA_VERSION } from "../../src/server/persistence/migrations/worktree-setup";
+import { WATCHER_LIVE_DELIVERY_SCHEMA_VERSION } from "../../src/server/persistence/migrations/watcher-live-delivery";
 import { PROJECT_PROFILES_SCHEMA_VERSION } from "../../src/server/persistence/migrations/project-profiles";
 import { removeDelegatedTasksFromFixture } from "../support/legacy-project-settings-schema";
 import { CUSTOM_AGENTS_SCHEMA_VERSION } from "../../src/server/persistence/migrations/custom-agents";
@@ -108,6 +109,7 @@ const queueItemColumns = [
 ];
 
 function labelSchema(database: Database.Database, version: number): void {
+  if (version < WATCHER_LIVE_DELIVERY_SCHEMA_VERSION) database.exec("ALTER TABLE watcher_links DROP COLUMN steer_during_turn");
   if (version < WORKTREE_SETUP_SCHEMA_VERSION) {
     database.exec(`
       DROP INDEX conversation_worktree_setup_incomplete_idx;
@@ -399,6 +401,7 @@ describe("database health check for settings and subagent columns", () => {
     { version: WORKTREE_SETUP_SCHEMA_VERSION, sql: "ALTER TABLE projects DROP COLUMN worktree_setup_json" },
     { version: WORKTREE_SETUP_SCHEMA_VERSION, sql: "DROP INDEX conversation_worktree_setup_incomplete_idx; ALTER TABLE conversation_worktree_ownership DROP COLUMN setup_state" },
     { version: WORKTREE_SETUP_SCHEMA_VERSION, sql: "DROP INDEX conversation_worktree_setup_incomplete_idx" },
+    { version: WATCHER_LIVE_DELIVERY_SCHEMA_VERSION, sql: "ALTER TABLE watcher_links DROP COLUMN steer_during_turn" },
   ])("skips a schema $version backup after $sql", async ({ version, sql }) => {
     const { older, report, messages } = await backups(version, (database) => database.exec(sql));
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: older.filename, invalidBackupsSkipped: 1 });
@@ -412,6 +415,7 @@ describe("database health check for settings and subagent columns", () => {
     PULL_REQUEST_FOLLOWS_SCHEMA_VERSION,
     REVIEW_TEAMS_SCHEMA_VERSION,
     WORKTREE_SETUP_SCHEMA_VERSION,
+    WATCHER_LIVE_DELIVERY_SCHEMA_VERSION,
   ])("restores a complete schema %i backup and upgrades it", async (version) => {
     const { databasePath, newer, report, messages } = await backups(version, () => undefined);
     expect(report).toMatchObject({ outcome: "restored", restoredBackup: newer.filename, invalidBackupsSkipped: 0 });

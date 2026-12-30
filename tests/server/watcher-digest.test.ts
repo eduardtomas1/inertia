@@ -697,21 +697,32 @@ describe("buildWatcherDigest", () => {
     expect(digest.stats.moreFollows).toBe(true);
   });
 
-  it("flags a continuation once a check reads a full page of activities, and not below it", () => {
+  it("only flags a continuation when another activity exists beyond the page", () => {
     const read = (count: number) => {
       const source = new FakeSource();
       source.activities = Array.from({ length: count }, (_, index) => activity(index + 1, { detail: null }));
       return buildWatcherDigest(source, link({ cursor: seenCursor(0) }), options())!;
     };
     const full = read(200);
-    expect(full.stats).toMatchObject({ moreFollows: true, eventsCovered: 200 });
-    expect(full.content).toContain("More activity followed; the next check covers it.");
+    expect(full.stats).toMatchObject({ moreFollows: false, eventsCovered: 200 });
+    expect(full.content).not.toContain("More activity followed");
+    const extra = read(201);
+    expect(extra.stats).toMatchObject({ moreFollows: true, eventsCovered: 200 });
+    expect(extra.content).toContain("More activity followed; the next check covers it.");
     const partial = read(199);
     expect(partial.stats).toMatchObject({ moreFollows: false, eventsCovered: 199 });
     expect(partial.content).not.toContain("More activity followed");
   });
 
-  it("flags a continuation once a check reads a full page of replies, so the final pass reaches the last one", () => {
+  it("does not suggest an unavailable context tool when the last check omits activity", () => {
+    const source = new FakeSource();
+    source.activities = Array.from({ length: 201 }, (_, index) => activity(index + 1));
+    const digest = buildWatcherDigest(source, link(), options({ lastPage: true, contextAccess: false }))!;
+    expect(digest.content).toContain("More activity followed");
+    expect(digest.content).not.toContain("inertia_request_context");
+  });
+
+  it("flags a continuation when more replies follow, so the final pass reaches the last one", () => {
     const source = new FakeSource();
     source.turns = [turn({ status: "completed", completedAt: at(40) })];
     source.activities = [activity(1), activity(2), activity(3)];
@@ -742,7 +753,7 @@ describe("buildWatcherDigest", () => {
       content: index === 19 ? "HEAD-OF-ANSWER" : `SEGMENT-${index + 1}.`,
     }));
     const first = buildWatcherDigest(source, link({ cursor: seenCursor(0) }), options())!;
-    expect(first.stats.moreFollows).toBe(true);
+    expect(first.stats.moreFollows).toBe(false);
     expect(first.content).toContain("> HEAD-OF-ANSWER");
     expect(first.cursor.messageAt).toBe(at(28));
     expect(first.openReply).toEqual({ messageId: "m20", bytes: bytes("HEAD-OF-ANSWER") });

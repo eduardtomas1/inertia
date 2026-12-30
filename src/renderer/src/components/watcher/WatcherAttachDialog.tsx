@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { accessModeUnavailableReason } from "@shared/access-modes";
@@ -23,6 +23,7 @@ import {
   DEFAULT_WATCHER_SHARING,
   MAX_WATCHER_INSTRUCTIONS_CHARS,
   WATCHER_BUDGET_LIMITS,
+  WATCHER_DELIVERY_POLICIES,
   WATCHER_PRESET_LABELS,
   WATCHER_PRESETS,
   watcherHarnessAllowed,
@@ -43,6 +44,7 @@ import { useRovingRadios } from "../../hooks/useRovingRadios";
 import { resultEvent, type CommandWithoutId } from "../../lib/runtimeCommands";
 import { runtimeCommandDelivery } from "../../utils/connectionMessages";
 import { watcherErrorText } from "../../utils/watcherCopy";
+import { watcherSupportsLiveFeedback } from "../../utils/watcherLinks";
 import {
   composerRouteReadiness,
   type ComposerRouteRepair,
@@ -57,6 +59,7 @@ import { captureModalFocus, trapModalFocus } from "../../utils/modalFocus";
 import { DialogPresence } from "../DialogPresence";
 import { DialogShell } from "../DialogShell";
 import { ModelChooser } from "../ModelChooser";
+import { CursorSdkContext } from "../cursor-sdk/CursorSdkContext";
 import { ACCESS_MODE_LABELS, INTERACTION_MODE_LABELS } from "../composer/config";
 import { LoadingMark, Switch } from "../ui";
 import type { WatcherAttachTarget } from "../../hooks/useWatcherSurface";
@@ -94,6 +97,9 @@ const READ_ONLY_UNAVAILABLE = "Read-only isn't available on this agent.";
 const ACCESS_FROM_FAVORITE = "Set from the favorite.";
 
 function readOnlyStatement(tier: WatcherReadOnlyEnforcement, agent: string, harnessId: string): string {
+  if (tier === "read-only-tools") {
+    return "Inertia gives the watcher file reading and search tools without shell or edit tools.";
+  }
   if (tier === "inertia" && harnessId === "codex-app-server") {
     return `Inertia enforces it: approvals are declined, ${agent} runs its own known-safe commands inside its read-only sandbox, and a change to files pauses the watcher.`;
   }
@@ -117,6 +123,13 @@ const SPEED_LABELS: Readonly<Record<WatcherSpeed, string>> = { standard: "Standa
 function accessLabel(access: WatcherAccess): string {
   return access === "read-only" ? "Read-only" : ACCESS_MODE_LABELS[access];
 }
+
+const DELIVERY_LABELS = { manual: "Manual", auto: "After turn", live: "Live" };
+const DELIVERY_HINTS = {
+  manual: "Choose which findings to send from the watcher dock.",
+  auto: "Send findings automatically after the current turn, or right away when the chat is idle.",
+  live: "Send feedback automatically while the agent works. If it can’t take notes mid-turn, they wait in the queue.",
+};
 
 const SHARING_FIELDS: ReadonlyArray<{ key: keyof WatcherSharing; label: string }> = [
   { key: "brief", label: "The brief" },
@@ -320,6 +333,7 @@ export function WatcherAttachDialog({
   const watched = snapshot.conversations.find(({ id }) => id === watchedConversationId) ?? null;
   const labels = settings.providerIdentityLabels;
   const [selection, setSelection] = useState<ModelSelection | null>(() => initialSelection(snapshot, watched, labels));
+  const [sdkRoute, setSdkRoute] = useState<ComposerModelRoute | null>(null);
   const [preset, setPreset] = useState<WatcherPreset>("reviewer");
   const [instructions, setInstructions] = useState("");
   const [sharing, setSharing] = useState<WatcherSharing>({ ...DEFAULT_WATCHER_SHARING });
@@ -353,10 +367,11 @@ export function WatcherAttachDialog({
   const selectedChoice = selection
     ? choices.find((choice) => sameSelection(choice.route.selection, selection)) ?? null
     : null;
-  const routeReady = selectedChoice?.ready === true;
-  const selectedRoute = selection
+  const sdkOnline = useContext(CursorSdkContext)?.status === "online";
+  const routeReady = sdkRoute ? sdkRoute.selectable && sdkOnline : selectedChoice?.ready === true;
+  const selectedRoute = sdkRoute ?? (selection
     ? selectedModelSearchRoute(choices.map(({ route }) => route), selection)
-    : null;
+    : null);
   const routeProviderId = selection ? providerIdForHarness(selection.harnessId) : null;
   const watchedProviderId = watched?.providerId ?? null;
   const routeState = useMemo(() => {
@@ -569,7 +584,8 @@ export function WatcherAttachDialog({
             }}
             disabled={submitting}
             onSelect={(route) => {
-              if (!route.selectable) return;
+              if (!route.selectable || !watcherHarnessAllowed(route.harnessId)) return;
+              setSdkRoute(route.harnessId === "cursor-sdk" ? route : null);
               setSelection(cloneSelection(route.selection));
               if (route.configuration) {
                 const favoriteAccess = route.configuration.accessMode;
@@ -591,9 +607,11 @@ export function WatcherAttachDialog({
             <span>
               <strong>{choices.length === 0 ? "No watcher route" : selectedChoice?.title ?? "Model route unavailable"}</strong>
               <span>
-                {choices.length === 0
-                  ? "Check Settings → Agents."
-                  : selectedChoice?.detail ?? "Choose a ready route."}
+                {sdkRoute && !sdkOnline
+                  ? "Reconnect to use the selected Cursor SDK model."
+                  : choices.length === 0
+                    ? "Check Settings → Agents."
+                    : selectedChoice?.detail ?? "Choose a ready route."}
               </span>
             </span>
             {selectedChoice?.repair && (
@@ -694,15 +712,18 @@ export function WatcherAttachDialog({
         ))}
       </fieldset>
 
-      <section className="watcher-attach-section watcher-attach-toggle">
-        <Switch
-          id="watcher-attach-auto-send"
-          checked={delivery === "auto"}
-          disabled={submitting}
-          onChange={(checked) => setDelivery(checked ? "auto" : "manual")}
-        />
-        <label htmlFor="watcher-attach-auto-send">Send findings to the main chat automatically</label>
-      </section>
+      <WatcherChoiceGroup
+        id="watcher-attach-delivery"
+        title="Send findings"
+        options={WATCHER_DELIVERY_POLICIES}
+        value={delivery}
+        label={(option) => DELIVERY_LABELS[option]}
+        description={delivery === "live" && !watcherSupportsLiveFeedback(watched)
+          ? "Checks run while the agent works. The latest finding waits in the queue until after the turn."
+          : DELIVERY_HINTS[delivery]}
+        disabled={submitting}
+        onPick={setDelivery}
+      />
 
       <section className="watcher-attach-section watcher-attach-toggle">
         <Switch

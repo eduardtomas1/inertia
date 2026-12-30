@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppSnapshot, ConversationLatestTurnSummary, ProviderId, ProviderInfo } from "../../src/shared/contracts";
 import { defaultSettings } from "../../src/shared/contracts";
+import { CURSOR_SDK_VERSION } from "../../src/shared/cursor-sdk-auth";
+import { CursorSdkContext, type CursorSdkTransport } from "../../src/renderer/src/components/cursor-sdk/CursorSdkContext";
 import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 import type { WatcherLinkView } from "../../src/shared/watcher";
@@ -133,7 +135,7 @@ async function attachPayload(dialog: HTMLElement, request: ReturnType<typeof rec
 async function openChooser(dialog: HTMLElement) {
   const section = within(dialog).getByRole("heading", { name: "Model route" }).closest("section")!;
   fireEvent.click(section.querySelector<HTMLButtonElement>("button[aria-controls]")!);
-  return screen.findByRole("dialog", { name: "Choose model" });
+  return screen.findByRole("dialog", { name: "Choose model" }, { timeout: 3_000 });
 }
 
 async function chooseRoute(dialog: HTMLElement, source: string, harnessId: string) {
@@ -241,11 +243,13 @@ describe("watcher attach dialog", () => {
     const attach = within(dialog).getByRole("button", { name: "Add watcher" });
     expect(index(preset)).toBeGreaterThan(-1);
     const access = within(dialog).getByRole("radio", { name: "Read-only" });
-    expect(order.filter((element) => element.getAttribute("role") === "radio")).toEqual([preset, access]);
+    const delivery = within(dialog).getByRole("radio", { name: "Manual" });
+    expect(order.filter((element) => element.getAttribute("role") === "radio")).toEqual([preset, access, delivery]);
     expect(index(preset)).toBeLessThan(index(access));
     expect(index(access)).toBeLessThan(index(instructions));
     expect(index(instructions)).toBeLessThan(index(brief));
-    expect(index(brief)).toBeLessThan(index(budgets));
+    expect(index(brief)).toBeLessThan(index(delivery));
+    expect(index(delivery)).toBeLessThan(index(budgets));
     expect(index(budgets)).toBeLessThan(index(attach));
   });
 
@@ -275,19 +279,20 @@ describe("watcher attach dialog", () => {
     });
   });
 
-  it("offers automatic sending as a plain switch, off by default, and attaches with the chosen policy", async () => {
+  it.each([["After turn", "auto"], ["Live", "live"]])("explains %s delivery and attaches with the selected policy", async (label, delivery) => {
     const request = recordingRequest(() => ({ kind: "watcher.link", link: link() })).request;
     const { dialog } = await openDialog(snapshot([ready("codex", "Codex")]), { request });
-    const toggle = within(dialog).getByRole("switch", { name: "Send findings to the main chat automatically" });
-    expect(toggle).toHaveAttribute("aria-checked", "false");
-    expect(toggle).not.toHaveAttribute("aria-describedby");
+    const choices = within(dialog).getByRole("radiogroup", { name: "Send findings" });
+    expect(within(choices).getByRole("radio", { name: "Manual" })).toHaveAttribute("aria-checked", "true");
     const sharing = within(dialog).getByRole("group", { name: "What the watcher sees" });
-    expect(sharing.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(sharing.compareDocumentPosition(choices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const option = within(choices).getByRole("radio", { name: label });
+    fireEvent.click(option);
+    expect(option).toHaveAttribute("aria-checked", "true");
+    expect(choices).toHaveAccessibleDescription(delivery === "live" ? /while the agent works/u : /after the current turn/u);
     fireEvent.click(within(dialog).getByRole("button", { name: "Add watcher" }));
     await waitFor(() => expect(request).toHaveBeenCalled());
-    expect(payloadOf(request.mock.calls[0]![0])).toMatchObject({ delivery: "auto" });
+    expect(payloadOf(request.mock.calls[0]![0])).toMatchObject({ delivery });
   });
 
   it("lists routes on every ready agent", async () => {
@@ -296,10 +301,16 @@ describe("watcher attach dialog", () => {
       ready("kimi", "Kimi Code"),
       ready("antigravity", "Antigravity"),
       ready("codex", "Codex"),
+      ready("claude", "Claude"),
+      ready("pi", "Pi"),
+      ready("grok", "Grok"),
       ready("opencode", "OpenCode", { authState: "unauthenticated", canRun: false }),
     ]));
     const chooser = await openChooser(dialog);
-    for (const [source, harnessId] of [["Codex", "codex-app-server"], ["Cursor", "cursor-acp"], ["Kimi Code", "kimi-acp"], ["Antigravity", "antigravity-acp"]] as const) {
+    for (const [source, harnessId] of [
+      ["Codex", "codex-app-server"], ["Claude", "claude-agent-sdk"], ["Cursor", "cursor-acp"], ["Kimi Code", "kimi-acp"],
+      ["Antigravity", "antigravity-acp"], ["Pi", "pi-rpc"], ["Grok", "grok-acp"],
+    ] as const) {
       fireEvent.click(await within(chooser).findByRole("button", { name: new RegExp(`^${source}, `, "u") }));
       const rows = [...chooser.querySelectorAll<HTMLElement>("[data-model-route-key]")];
       expect(rows.length).toBeGreaterThan(0);
@@ -307,6 +318,44 @@ describe("watcher attach dialog", () => {
       expect(rows.some((row) => row.getAttribute("aria-disabled") !== "true")).toBe(true);
     }
     expect(within(chooser).queryByRole("button", { name: /^OpenCode, /u })).not.toBeInTheDocument();
+  });
+
+  it("uses a discovered Cursor SDK watcher when the Cursor CLI is unavailable", async () => {
+    const request = recordingRequest(() => ({ kind: "watcher.link", link: link() })).request;
+    const transport: CursorSdkTransport = {
+      status: "online",
+      subscribe: () => () => undefined,
+      sendCommand: async (command) => ({
+        type: "request.result", requestId: command.requestId,
+        result: command.type === "provider.cursor-sdk.status"
+          ? { kind: "provider.cursor-sdk.status", available: true, hasCredential: true, sdkVersion: CURSOR_SDK_VERSION }
+          : { kind: "provider.cursor-sdk.models", models: [{ id: "sdk-test", displayName: "SDK Test" }] },
+      }),
+    };
+    const value = snapshot([ready("cursor", "Cursor", { canRun: false, available: false })], "cursor");
+    const surface = (status: CursorSdkTransport["status"]) => (
+      <CursorSdkContext.Provider value={{ ...transport, status }}><Harness value={value} request={request} /></CursorSdkContext.Provider>
+    );
+    const { rerender } = render(surface("online"));
+    fireEvent.click(screen.getByRole("button", { name: "Add a watcher…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a watcher" });
+    const chooser = await openChooser(dialog);
+    fireEvent.click(await within(chooser).findByRole("button", { name: "Load Cursor SDK models" }));
+    fireEvent.click(await within(chooser).findByRole("button", { name: /SDK Test · Cursor SDK/u }));
+    rerender(surface("offline"));
+    const attach = within(dialog).getByRole("button", { name: "Add watcher" });
+    expect(within(dialog).getByText(/Reconnect to use the selected Cursor SDK model/u)).toBeVisible();
+    expect(attach).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(attach);
+    expect(request).not.toHaveBeenCalled();
+    rerender(surface("online"));
+    expect(within(dialog).getByRole("button", { name: "Add watcher" })).not.toHaveAttribute("aria-disabled");
+    expect(within(dialog).getByText(/without shell or edit tools/u)).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Live" }));
+    expect(within(dialog).getByRole("radiogroup", { name: "Send findings" })).toHaveAccessibleDescription(/after the turn/u);
+    expect(await attachPayload(dialog, request)).toMatchObject({
+      readOnly: true, delivery: "live", modelSelection: { harnessId: "cursor-sdk", modelId: "sdk-test", reasoningEffort: null },
+    });
   });
 
   it("keeps Attach disabled until a watcher route is ready", async () => {

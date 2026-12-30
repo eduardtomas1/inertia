@@ -104,9 +104,10 @@ interface WatcherLinkCoordinatorDependencies {
   route(selection: ModelSelection): Promise<WatcherRouteReadiness>;
   scheduler: Pick<
     WatcherWakeScheduler,
-    "track" | "requestWake" | "pause" | "resume" | "forget" | "onWatchedTurnSettled"
+    "track" | "requestWake" | "pause" | "resume" | "forget" | "onWatchedTurnSettled" | "pendingEvents"
   >;
   forgetLink(linkId: string): void;
+  withdrawAutomaticNotes(link: WatcherLinkRecord): void;
   index: WatcherLinkIndex;
   broadcast(event: RuntimeMutationEvent): void;
   broadcastSnapshot(): void;
@@ -243,7 +244,7 @@ export class WatcherLinkCoordinator {
     }
     const { link } = created;
     if (!created.created) return this.#detail(link);
-    const latest = store.latestAgentTurnForConversation(watched.id);
+    const latest = store.watcherLinks.digest.latestTurn(watched.id);
     const running = this.#deps.turns.isActive(watched.id);
     if (latest && running) store.watcherLinks.beginWatchedTurn(link.id, latest.id, this.#deps.now());
     this.#deps.index.track(link);
@@ -268,6 +269,8 @@ export class WatcherLinkCoordinator {
       throw policyError(error);
     }
     if (!updated) throw new RuntimeRequestError("This watcher is no longer attached.");
+    if (patch.delivery === "manual") this.#deps.withdrawAutomaticNotes(updated);
+    if (patch.delivery !== undefined || patch.sharing !== undefined) this.#deps.scheduler.track(linkId);
     return this.#detail(this.publish(linkId) ?? updated);
   }
 
@@ -279,6 +282,7 @@ export class WatcherLinkCoordinator {
     );
     if (!paused) throw new RuntimeRequestError("This watcher changed meanwhile. Try again.");
     this.#deps.scheduler.pause(linkId);
+    this.#deps.withdrawAutomaticNotes(paused);
     return this.#detail(this.publish(linkId) ?? paused);
   }
 
@@ -311,6 +315,11 @@ export class WatcherLinkCoordinator {
     const link = this.#require(linkId);
     if (link.status === "paused") throw new RuntimeRequestError("Resume the watcher before asking it to check.");
     if (link.status === "waking") throw new RuntimeRequestError("The watcher is already checking.");
+    const retryEndedTurn = link.finalPassTurnId === link.cursor.turnId
+      && link.latest?.outcome !== "silent" && link.latest?.outcome !== "finding";
+    if (link.cursor.turnId === null || retryEndedTurn || this.#deps.store.orchestration.history.rolledBack(link.cursor.turnId)) {
+      return this.review(linkId);
+    }
     this.#deps.scheduler.requestWake(linkId, "manual");
     return this.#detail(link);
   }
@@ -320,12 +329,14 @@ export class WatcherLinkCoordinator {
     const link = this.#require(linkId);
     if (link.status === "paused") throw new RuntimeRequestError("Resume the watcher before asking it to review the last turn.");
     if (link.status === "waking") throw new RuntimeRequestError("The watcher is already checking.");
-    const latest = link.watchedConversationId === null ? null : store.latestAgentTurnForConversation(link.watchedConversationId);
+    const latest = link.watchedConversationId === null ? null : store.watcherLinks.digest.latestTurn(link.watchedConversationId);
     if (!latest) throw new RuntimeRequestError("The main chat has no turn to review yet.");
     const now = this.#deps.now();
     if (link.cursor.turnId !== latest.id) {
       store.watcherLinks.beginWatchedTurn(linkId, latest.id, now);
-      if (!this.#deps.turns.isActive(link.watchedConversationId!)) store.watcherLinks.markFinalPass(linkId, latest.id, now);
+      const running = this.#deps.turns.isActive(link.watchedConversationId!);
+      this.#deps.scheduler.track(linkId, { watchedTurnId: latest.id, watchedRunning: running });
+      if (!running) store.watcherLinks.markFinalPass(linkId, latest.id, now);
     }
     const rewound = store.watcherLinks.rewindCursor(linkId, latest.id, now);
     if (!rewound) throw new RuntimeRequestError("This watcher changed meanwhile. Try again.");
@@ -342,6 +353,7 @@ export class WatcherLinkCoordinator {
     const detached = store.watcherLinks.transition(linkId, ATTACHED, { status: "detached", reason: "user" }, this.#deps.now());
     if (!detached) throw new RuntimeRequestError("This watcher changed meanwhile. Try again.");
     this.#deps.scheduler.forget(linkId);
+    this.#deps.withdrawAutomaticNotes(link);
     this.#deps.forgetLink(linkId);
     this.#deps.index.untrack(linkId);
     this.#deps.broadcastSnapshot();
@@ -391,6 +403,7 @@ export class WatcherLinkCoordinator {
     const paused = this.#deps.store.watcherLinks.transition(link.id, ATTACHED, pause, this.#deps.now());
     if (!paused) return;
     this.#deps.scheduler.pause(link.id);
+    this.#deps.withdrawAutomaticNotes(paused);
     if (this.#deps.turns.isActive(link.watcherConversationId)) this.#deps.turns.cancel(link.watcherConversationId);
     this.publish(link.id);
   }
@@ -399,7 +412,8 @@ export class WatcherLinkCoordinator {
     const { store } = this.#deps;
     for (const link of store.watcherLinks.active()) {
       this.#deps.index.track(link);
-      if (store.watcherLinks.notePendingEvents(link.id, 0, this.#deps.now())) this.publish(link.id);
+      const pending = this.#deps.scheduler.pendingEvents(link.id);
+      if (store.watcherLinks.notePendingEvents(link.id, pending, this.#deps.now())) this.publish(link.id);
       const watchedId = link.watchedConversationId;
       const running = watchedId !== null && this.#deps.turns.isActive(watchedId);
       this.#deps.scheduler.track(link.id, { watchedTurnId: link.cursor.turnId, watchedRunning: running });

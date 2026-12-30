@@ -41,7 +41,7 @@ Yes. Open two chats in [split view](working-side-by-side.md), move a chat into i
 
 ### Can a second agent check the work while it happens?
 
-Yes. Add a [watcher](watcher.md) from the chat's actions with **Add a watcher…**. Any agent can be one. It follows the chat in a side dock, read-only unless you give it chat access when you add it, and sends nothing to the main chat until you choose **Send**, unless you turn on automatic sending.
+Yes. Choose **Add a watcher…** from the chat's actions. Any agent can follow the work in a side dock. By default, the [watcher](watcher.md) is read-only and you choose which findings to send. To let the main agent use feedback before it finishes, choose **Live** under **Send findings**. For an existing watcher, choose [**More watcher actions → Send live feedback**](watcher.md#send-findings-automatically).
 
 ### Can I check on my agents from my phone?
 

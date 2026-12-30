@@ -32,6 +32,7 @@ export const WATCHER_COMMAND_RULE = [
 
 export const WATCHER_ENFORCEMENT_RULES: Readonly<Record<WatcherReadOnlyEnforcement, string>> = Object.freeze({
   inertia: WATCHER_COMMAND_RULE,
+  "read-only-tools": "For workspace files, use only the available reading and search tools. Shell commands and edits are unavailable.",
   approvals: "Your edits and anything needing approval are declined; there is no sandbox, so only read.",
   provider: "You run in plan mode; do not edit or run anything that writes.",
 });
@@ -69,6 +70,9 @@ const QUOTED_RULE =
 const CHECK_RULE = "Each check arrives as a message from Inertia that lists what changed in the watched chat since your previous check.";
 
 function deliveryRule(delivery: WatcherDeliveryPolicy): string {
+  if (delivery === "live") {
+    return "Inertia sends your findings automatically, even while the main agent is working. Flag actionable issues as soon as the evidence is clear. Do not repeat feedback the agent already received.";
+  }
   return delivery === "auto"
     ? "the user chose to have Inertia send your findings to the main chat automatically."
     : "the user decides what reaches the main chat.";

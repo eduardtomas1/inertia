@@ -242,7 +242,7 @@ export class ProviderRunCoordinator {
       ...(runInput.backendProfile.source === "custom" && runInput.harnessId === "codex-app-server"
         ? ["provider-native-tools" as const] : []),
       ...(providerCapabilityManifest(runInput.harnessId) ? ["text-streaming" as const] : []),
-      ...(runInput.interactionMode === "plan" ? ["plans" as const] : []),
+      ...(runInput.interactionMode === "plan" && runInput.readOnlyProfile !== "watcher" ? ["plans" as const] : []),
       ...(runInput.reasoningEffort || runInput.modelSelection.reasoningEffort ? ["reasoning" as const] : []),
       ...(runInput.sessionId ? ["session-resume" as const] : []),
       ...(runInput.imagePaths?.length ? ["images" as const] : []),

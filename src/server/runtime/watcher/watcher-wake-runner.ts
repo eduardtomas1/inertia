@@ -17,6 +17,7 @@ import { publicRuntimeError } from "../../runtime-errors";
 import { isHeld } from "../update-hold";
 import type { WatcherCheckoutGuard, WatcherGuardOutcome, WatcherGuardWindow } from "./watcher-checkout-guard";
 import { WATCHER_PROVIDER_NAMES, type WatcherDeliveryService } from "./watcher-delivery";
+import { watcherCanAutoDeliver } from "./watcher-note-state";
 import { conversationOrNull } from "./watcher-link-coordinator";
 import { buildWatcherDigest, type WatcherDigest, type WatcherOpenReply } from "./watcher-digest";
 import { watcherInstruction } from "./watcher-instructions";
@@ -68,7 +69,7 @@ interface WatcherWakeRunnerDependencies {
   refreshConversation?(conversationId: string): void;
   detailChanged?(conversationId: string): void;
   turnDiff?(turnId: string): Promise<WatcherTurnDiffSnapshot>;
-  delivery?(): Pick<WatcherDeliveryService, "deliver">;
+  delivery?(): Pick<WatcherDeliveryService, "deliver" | "cancelIfStale">;
   now(): string;
   id(): string;
 }
@@ -178,9 +179,11 @@ export class WatcherWakeRunner {
     this.#dispatchFailures.delete(linkId);
   }
 
-  watchedTurnChanging(link: Pick<WatcherLinkRecord, "id" | "cursor" | "finalPassTurnId">, nextTurnId: string): void {
+  watchedTurnChanging(link: Pick<WatcherLinkRecord, "id" | "cursor">, nextTurnId: string): void {
     const { cursor } = link;
-    if (cursor.turnId === null || cursor.turnId === nextTurnId || link.finalPassTurnId === cursor.turnId) return;
+    if (cursor.turnId === nextTurnId) return;
+    this.#planKeys.delete(link.id);
+    if (cursor.turnId === null) return;
     this.#priorCursors.set(link.id, cursor.turnId, cursor);
   }
 
@@ -188,8 +191,9 @@ export class WatcherWakeRunner {
     const { store, turns } = this.#deps;
     const link = store.watcherLinks.get(linkId);
     if (!link || link.status === "detached" || link.watchedConversationId === null) return "skipped";
+    if (context.watchedTurnId !== null && store.orchestration.history.rolledBack(context.watchedTurnId)) return "skipped";
     const budgetFinalPass = context.final && link.status === "paused" && link.pauseReason === "wake-budget";
-    if (link.status !== "watching" && !budgetFinalPass) return "skipped";
+    if (link.status !== "watching" && !budgetFinalPass) return link.status === "paused" ? "paused" : "skipped";
     if (turns.isClosing() || isHeld()) return "transient";
     const watcher = conversationOrNull(store, link.watcherConversationId);
     const watched = conversationOrNull(store, link.watchedConversationId);
@@ -221,20 +225,22 @@ export class WatcherWakeRunner {
       if (context.final && context.watchedTurnId !== null && claimed.finalPassTurnId === context.watchedTurnId) {
         return release("skipped");
       }
+      const request = trigger === "manual" || trigger === "initial" ? trigger : null;
       const finalTurnId = context.final ? context.watchedTurnId : null;
-      const staleTurn = finalTurnId !== null && claimed.cursor.turnId !== null && claimed.cursor.turnId !== finalTurnId;
+      const target = context.watchedTurnId;
+      const staleTurn = target !== null && claimed.cursor.turnId !== null && claimed.cursor.turnId !== target;
+      if (staleTurn && !context.final && !request) return release("skipped");
       const cursor: WatcherCursor = !staleTurn
         ? claimed.cursor
-        : this.#priorCursors.get(linkId, finalTurnId)
-          ?? { turnId: finalTurnId, activityAt: null, activityId: null, messageAt: null, messageId: null, pendingRunningIds: [] };
-      const request = trigger === "manual" || trigger === "initial" ? trigger : null;
+        : this.#priorCursors.get(linkId, target)
+          ?? { turnId: target, activityAt: null, activityId: null, messageAt: null, messageId: null, pendingRunningIds: [] };
       const review = trigger === "initial" && !context.continued;
       const previousPlanKey = !staleTurn && !review && this.#planKeys.has(linkId) ? this.#planKeys.get(linkId)! : undefined;
       const remaining = claimed.counters.wakeAllowance - claimed.counters.wakesThisTurn;
       const consumesAllowance = trigger !== "manual" && trigger !== "initial" && remaining > 0;
       const spare = staleTurn ? 0 : remaining - (consumesAllowance ? 1 : 0);
       const { finalPage, requestPage, lastPage } = this.#pages(linkId, finalTurnId, request, context.continued, spare);
-      const digestTurnId = finalTurnId ?? cursor.turnId;
+      const digestTurnId = target ?? cursor.turnId;
       const reviewed = review && cursor.turnId !== null ? store.watcherLinks.digest.turn(watched.id, cursor.turnId) : null;
       const reviewsEndedTurn = reviewed !== null && isAgentTurnTerminalStatus(reviewed.status);
       const changesTurnId = finalTurnId ?? (reviewsEndedTurn ? cursor.turnId : null);
@@ -252,7 +258,7 @@ export class WatcherWakeRunner {
         watchedAgent: watcherAgentLabel(watched, WATCHER_PROVIDER_NAMES),
         sequence: claimed.counters.wakesTotal + 1,
         ...(previousPlanKey === undefined ? {} : { previousPlanKey }),
-        ...(finalTurnId === null ? {} : { turnId: finalTurnId }),
+        ...(target === null ? {} : { turnId: target }),
         openReply: review ? null : this.#openReplies.get(linkId, cursor.turnId) ?? null,
         lastPage,
         contextAccess: route.contextAccess !== false && claimed.budgets.contextReadsPerWake !== 0,
@@ -309,7 +315,6 @@ export class WatcherWakeRunner {
         linkId, wakeId: wake.wakeId, watcherConversationId: watcher.id, window, digest,
         start: cursor, finalTurnId, finalPage, request, requestPage, lastPage, restore, violations: [], pause: null, handoff: null,
       });
-      if (!staleTurn) this.#planKeys.set(linkId, digest.planKey);
       this.#deps.live.begin(linkId, watcher.id, queuedTurnId);
       this.#deps.publish(linkId);
       if (!turns.start(queuedTurnId) && !turns.isClosing()) {
@@ -362,7 +367,7 @@ export class WatcherWakeRunner {
       { status: "paused", reason: "route-unavailable", detail: watcherRouteUnavailableDetail(selection, message) },
       this.#deps.now(),
     );
-    if (!paused) return "skipped";
+    if (!paused) return this.#claimLost(linkId);
     this.#deps.scheduler().pause(linkId);
     this.#deps.publish(linkId);
     return "paused";
@@ -505,7 +510,14 @@ export class WatcherWakeRunner {
           ?? (usageLimited ? { status: "paused", reason: "usage-limit", detail: WATCHER_USAGE_LIMIT_DETAIL } : null);
       if (outcome === "silent" || outcome === "finding") {
         for (const earlier of store.watcherLinks.findingsBySequence(linkId, resolved)) {
-          store.watcherLinks.markResolved(earlier.wakeId, wake.sequence, now);
+          const fixed = store.watcherLinks.markResolved(earlier.wakeId, wake.sequence, now);
+          if (!fixed?.delivery?.automatic || fixed.delivery.state === "sent" || !fixed.queuedMessageId) continue;
+          const watchedId = store.watcherLinks.get(linkId)?.watchedConversationId;
+          if (!watchedId) continue;
+          try {
+            this.#deps.delivery?.().cancelIfStale(watchedId, fixed.queuedMessageId);
+          } catch {
+          }
         }
       }
     } finally {
@@ -522,7 +534,7 @@ export class WatcherWakeRunner {
         if (continues && !pause) {
           if (finalTurnId !== null && running) this.#finalPages.set(linkId, { turnId: finalTurnId, pages: running.finalPage });
           if (running?.request) this.#requestPages.set(linkId, running.requestPage);
-          scheduler.continueWake(linkId, finalTurnId, running?.request ?? null);
+          scheduler.continueWake(linkId, finalTurnId, running?.request ?? null, running?.digest.turnId);
           store.watcherLinks.notePendingEvents(linkId, scheduler.pendingEvents(linkId), now);
         } else if (finalTurnId !== null && this.#finalPassDue(linkId, finalTurnId, settled ? outcome : "failed")) {
           scheduler.continueWake(linkId, finalTurnId);
@@ -602,18 +614,13 @@ export class WatcherWakeRunner {
   #autoDeliver(linkId: string, wakeId: string, watchedTurnId: string | null): void {
     const { store } = this.#deps;
     const delivery = this.#deps.delivery?.();
-    if (!delivery || store.watcherLinks.get(linkId)?.delivery !== "auto") return;
-    const startedBy = watchedTurnId === null ? null : this.#turnUserMessage(watchedTurnId);
-    if (startedBy === null || store.watcherLinks.digest.watcherNoteOrigin(startedBy) !== null) return;
-    void delivery.deliver(linkId, wakeId, "queue", this.#deps.id(), true).catch(() => undefined);
-  }
-
-  #turnUserMessage(turnId: string): string | null {
-    try {
-      return this.#deps.store.agentTurn(turnId).userMessageId;
-    } catch {
-      return null;
-    }
+    const link = store.watcherLinks.get(linkId);
+    if (!delivery || !watcherCanAutoDeliver(link) || !watchedTurnId || !link.watchedConversationId) return;
+    const turn = store.watcherLinks.digest.turn(link.watchedConversationId, watchedTurnId);
+    if (!turn || (isAgentTurnTerminalStatus(turn.status) && turn.status !== "completed")) return;
+    if (store.watcherLinks.digest.watcherNoteOrigin(turn.userMessageId) !== null) return;
+    const mode = link.delivery === "live" ? "steer" : "queue";
+    void delivery.deliver(linkId, wakeId, mode, this.#deps.id(), true).catch(() => undefined);
   }
 
   #advance(linkId: string, running: RunningWake, now: string): boolean {
@@ -623,8 +630,10 @@ export class WatcherWakeRunner {
     );
     if (!link) return false;
     if (link.cursor.turnId !== digest.turnId) {
-      if (link.finalPassTurnId === digest.turnId) return false;
+      if (link.finalPassTurnId === digest.turnId && !running.request) return false;
       this.#priorCursors.set(linkId, digest.turnId, digest.cursor);
+    } else {
+      this.#planKeys.set(linkId, digest.planKey);
     }
     if (digest.openReply) this.#openReplies.set(linkId, digest.turnId, digest.openReply);
     else this.#openReplies.delete(linkId, digest.turnId);

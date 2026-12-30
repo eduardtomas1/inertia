@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveComposerRouteState } from "../../src/renderer/src/utils/composerRouteState";
+import { composerRouteReadiness } from "../../src/renderer/src/utils/composerReadiness";
 import type {
   ModelBackendProfileView,
   ProviderInfo,
@@ -108,6 +109,22 @@ function customProfile(): ModelBackendProfileView {
 }
 
 describe("exact composer route state", () => {
+  it("allows a checked Cursor SDK route to send and resume independently of the Cursor CLI", () => {
+    const selection = { ...providerNativeModelSelection({ providerId: "cursor", modelId: "sdk-test" }), harnessId: "cursor-sdk" };
+    const cli = { ...provider(), id: "cursor" as const, canRun: false, available: false, models: [] };
+    const profile = { ...customProfile(), id: selection.backendProfileId, harnessId: "cursor-acp" as const,
+      providerId: "cursor" as const, configurationRevision: selection.backendConfigurationRevision };
+    const input = { conversationProviderId: "cursor" as const, selection, providers: [cli], profiles: [profile] };
+    expect(composerRouteReadiness({ provider: cli, profile, selection })).toEqual({ ready: true });
+    expect(resolveComposerRouteState(input)).toMatchObject({
+      exactIdentity: true, historical: false, readiness: { ready: true },
+      model: { id: selection.modelId, inputModalities: ["text"], reasoningOptions: [], fastMode: null },
+    });
+    for (const change of [{ harnessId: "cursor-acp" }, { backendConfigurationRevision: 42 }, { modelId: "provider-default" }]) {
+      expect(resolveComposerRouteState({ ...input, selection: { ...selection, ...change } }).readiness.ready).toBe(false);
+    }
+  });
+
   it("keeps Provider default ready beside a fresh concrete catalog", () => {
     const state = resolveComposerRouteState({
       conversationProviderId: "codex",

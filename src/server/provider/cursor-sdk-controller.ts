@@ -7,6 +7,7 @@ import { CURSOR_SDK_VERSION } from "../../shared/cursor-sdk-auth";
 export class CursorSdkController {
   private cursorSdkLoginPending = false;
   private models = new Set<string>();
+  private catalogLoad: Promise<void> | undefined;
   private sdkInstallation: CursorSdkInstallation | undefined;
   private sdkCredentialGeneration: string | null = null;
   private cleanupUnconfirmed = false;
@@ -17,8 +18,8 @@ export class CursorSdkController {
   }
 
   private async readStatus(signal: AbortSignal): Promise<CursorSdkStatus> {
+    const previous = this.sdkInstallation;
     this.sdkInstallation = undefined;
-    this.models.clear();
     const credentials = await this.cursorSdk?.credentials?.status(CURSOR_SDK_SECRET_REFERENCE, signal);
     this.sdkCredentialGeneration = credentials?.credentialGeneration ?? null;
     let before: CursorSdkInstallation;
@@ -28,6 +29,7 @@ export class CursorSdkController {
     if (status.available) {
       const after = inspectCursorSdkInstallation(this.environment(), this.sdkCredentialGeneration);
       if (before.fingerprint !== after.fingerprint) throw new Error("Cursor SDK installation changed during discovery.");
+      if (!status.hasCredential || previous?.fingerprint !== after.fingerprint) this.models.clear();
       this.sdkInstallation = after;
     }
     return status;
@@ -37,10 +39,36 @@ export class CursorSdkController {
     return this.accountOperation(() => this.readModels(signal));
   }
 
+  async ensureCatalog(signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted();
+    if (this.catalogLoad) return this.catalogLoad;
+    if (this.cursorSdkLoginPending || !this.cursorSdk) throw new Error("Cursor SDK catalog is unavailable.");
+    this.catalogLoad = this.accountOperation(() => this.loadCatalog(signal)).finally(() => { this.catalogLoad = undefined; });
+    return this.catalogLoad;
+  }
+
+  private async loadCatalog(signal: AbortSignal): Promise<void> {
+    if (this.sdkInstallation && this.models.size > 0) {
+      const current = await this.cursorSdk?.credentials?.status(CURSOR_SDK_SECRET_REFERENCE, signal);
+      signal.throwIfAborted();
+      if (current?.hasSecret && current.credentialGeneration === this.sdkCredentialGeneration) return;
+      this.invalidate();
+      if (!current?.hasSecret) throw new Error("Cursor SDK sign-in is required.");
+    }
+    const status = await this.readStatus(signal);
+    if (!status.available || !status.hasCredential) throw new Error("Cursor SDK sign-in is required.");
+    await this.readModels(signal);
+  }
+
+  hasModel(id: string): boolean {
+    return this.sdkInstallation !== undefined && !this.cleanupUnconfirmed && !this.cursorSdkLoginPending && this.models.has(id);
+  }
+
   private async readModels(signal: AbortSignal) {
     if (!this.cursorSdk || this.cursorSdkLoginPending) throw new Error("Cursor SDK catalog is unavailable.");
     const installation = this.requireInstallation();
     const models = await cursorSdkModels(this.cursorSdk, this.environment(), signal);
+    signal.throwIfAborted();
     if (this.requireInstallation().fingerprint !== installation.fingerprint) throw new Error("Cursor SDK catalog installation changed.");
     this.models = new Set(models.map(({ id }) => id));
     return models;
@@ -48,7 +76,7 @@ export class CursorSdkController {
 
   requireModel(id: string): void {
     this.requireInstallation();
-    if (!this.models.has(id)) throw new Error("Refresh the Cursor SDK model catalog before selecting this model.");
+    if (!this.hasModel(id)) throw new Error("Refresh the Cursor SDK model catalog before selecting this model.");
   }
 
   invalidate(): void { this.sdkInstallation = undefined; this.models.clear(); }

@@ -1,7 +1,8 @@
 export const WATCHER_HARNESS_IDS = [
-  "claude-agent-sdk", "codex-app-server", "opencode-sdk", "cursor-acp", "kimi-acp", "antigravity-acp", "grok-acp", "pi-rpc",
+  "claude-agent-sdk", "codex-app-server", "opencode-sdk", "cursor-acp", "cursor-sdk", "kimi-acp", "antigravity-acp", "grok-acp", "pi-rpc",
 ] as const;
 export const WATCHER_PRESETS = ["reviewer", "scope-guard", "explainer"] as const;
+export const WATCHER_DELIVERY_POLICIES = ["manual", "auto", "live"] as const;
 
 export const WATCHER_PRESET_LABELS: Readonly<Record<(typeof WATCHER_PRESETS)[number], string>> = {
   reviewer: "Reviewer",
@@ -58,17 +59,18 @@ export function clampWatcherBudgets(input: Partial<Record<WatcherBudgetKey, unkn
   };
 }
 
-export type WatcherReadOnlyEnforcement = "inertia" | "approvals" | "provider";
+export type WatcherReadOnlyEnforcement = "inertia" | "read-only-tools" | "approvals" | "provider";
 
 export const WATCHER_READ_ONLY_ENFORCEMENT: Readonly<Record<string, WatcherReadOnlyEnforcement>> = Object.freeze({
   "claude-agent-sdk": "inertia",
   "codex-app-server": "inertia",
   "opencode-sdk": "inertia",
   "cursor-acp": "approvals",
+  "cursor-sdk": "read-only-tools",
   "kimi-acp": "approvals",
   "grok-acp": "approvals",
   "antigravity-acp": "approvals",
-  "pi-rpc": "inertia",
+  "pi-rpc": "read-only-tools",
 });
 
 export function watcherReadOnlyEnforcement(harnessId: string): WatcherReadOnlyEnforcement | null {

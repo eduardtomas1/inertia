@@ -3,6 +3,7 @@ import { Profiler, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationLatestTurnSummary, ConversationShell } from "../../src/shared/contracts";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import type { WatcherLinkView } from "../../src/shared/watcher";
 import { WatcherBar } from "../../src/renderer/src/components/watcher/WatcherBar";
 import { createWatcherActions } from "../../src/renderer/src/hooks/useWatcherActions";
@@ -44,12 +45,13 @@ function bar(
     onError?: (message: string | null) => void;
     onOpenWatcherChat?: (() => void) | null;
     watcher?: ConversationShell;
+    watched?: ConversationShell;
   } = {},
 ) {
   return (
     <WatcherBar
       link={current}
-      watched={shell(WATCHED_ID, "Refactor parser")}
+      watched={options.watched ?? shell(WATCHED_ID, "Refactor parser")}
       watcher={options.watcher ?? (current.status === "waking" ? runningWatcher() : shell(WATCHER_ID, "Watcher"))}
       agentLabel="Team Codex · fixture-model"
       headingId="watcher-heading"
@@ -103,7 +105,9 @@ describe("watcher bar", () => {
       "Pause",
       "Review the last turn",
       "Open watcher chat",
-      "Send findings automatically",
+      "Send manually",
+      "Send after turn",
+      "Send live feedback",
       "Hide from paired devices",
       "Collapse",
       "Stop watching…",
@@ -173,24 +177,44 @@ describe("watcher bar", () => {
     expect(menu).not.toHaveTextContent(/tokens/u);
   });
 
-  it("turns automatic sending on and off from the More menu and says so in the bar", async () => {
+  it("explains queued live checks on a main route without steering", () => {
+    const watched = shell(WATCHED_ID, "Refactor parser", {
+      providerId: "grok", modelSelection: providerNativeModelSelection({ providerId: "grok" }),
+    });
+    render(bar(link({ delivery: "live" }), undefined, undefined, { watched }));
+    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live · sends after turn");
+  });
+
+  it("describes the active agent while it waits for input after a model switch", () => {
+    const running = runningWatcher();
+    const watched = shell(WATCHED_ID, "Refactor parser", {
+      status: "needs-input", latestTurn: { ...running.latestTurn!, harnessId: "grok-acp" },
+    });
+    render(bar(link({ delivery: "live" }), undefined, undefined, { watched }));
+    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent("Live · sends after turn");
+  });
+
+  it.each([
+    ["auto", "Send after turn", "Sends after turn"],
+    ["live", "Send live feedback", "Live feedback"],
+  ] as const)("switches between manual and %s delivery from the More menu", async (delivery, action, phase) => {
     const runtime = watcherRuntime();
     const view = render(bar(link(), runtime));
     fireEvent.click(screen.getByRole("button", { name: "More watcher actions" }));
-    const off = await screen.findByRole("menuitemcheckbox", { name: "Send findings automatically" });
+    const off = await screen.findByRole("menuitemradio", { name: action });
     expect(off).toHaveAttribute("aria-checked", "false");
     fireEvent.click(off);
     await vi.waitFor(() => expect(runtime.commands.map(({ type }) => type)).toEqual(["watcher.update"]));
-    expect(payloadOf(runtime.commands[0])).toEqual({ linkId: LINK_ID, delivery: "auto" });
+    expect(payloadOf(runtime.commands[0])).toEqual({ linkId: LINK_ID, delivery });
     expect(screen.getByRole("button", { name: "More watcher actions" })).toHaveFocus();
     await act(async () => { await Promise.resolve(); });
 
-    view.rerender(bar(link({ delivery: "auto" }), runtime));
-    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent(/ · Reviewer · Sends findings automatically$/u);
+    view.rerender(bar(link({ delivery }), runtime));
+    expect(document.querySelector(".watcher-bar-state")).toHaveTextContent(` · Reviewer · ${phase}`);
     fireEvent.click(screen.getByRole("button", { name: "More watcher actions" }));
-    const on = await screen.findByRole("menuitemcheckbox", { name: "Send findings automatically" });
+    const on = await screen.findByRole("menuitemradio", { name: action });
     expect(on).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(on);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Send manually" }));
     await vi.waitFor(() => expect(runtime.commands).toHaveLength(2));
     expect(payloadOf(runtime.commands[1])).toEqual({ linkId: LINK_ID, delivery: "manual" });
     view.rerender(bar(link({ delivery: "auto", status: "paused", pauseReason: "user" }), runtime));

@@ -56,6 +56,17 @@ async function fixture(body?: (input: CursorSdkStart, handle: Parameters<typeof 
 }
 
 describe("Cursor SDK production harness", () => {
+  it("limits a read-only watcher to native reads even if a broader tool offer reaches the harness", async () => {
+    const f = await fixture();
+    f.options.input = { ...f.options.input, readOnlyProfile: "watcher", access: "full" };
+    f.options.hostTools = {
+      definitions: [{ name: "test", description: "Test", inputSchema: { type: "object" }, readOnly: false }],
+      invoke: vi.fn(),
+    };
+    expect(await f.start().result).toMatchObject({ status: "completed", cleanupConfirmed: true });
+    expect(f.request).toHaveBeenCalledWith("start", expect.objectContaining({ nativeTools: "read", tools: [] }), expect.any(Number));
+  });
+
   it("launches exact authority with explicit private credentials, read-only native tools and joined cleanup", async () => {
     const f = await fixture(); const result = await f.start().result;
     expect(result).toMatchObject({ status: "completed", sessionId: "native-session", text: "Done", cleanupConfirmed: true });

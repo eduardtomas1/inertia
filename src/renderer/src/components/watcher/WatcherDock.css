@@ -6,6 +6,7 @@
   min-width: 0;
   min-height: 0;
   flex: 0 0 var(--watcher-dock-width, 340px);
+  container-type: size;
   overflow: hidden;
 }
 
@@ -209,6 +210,9 @@
 
 .watcher-bar-menu.conversation-menu {
   width: 220px;
+  max-height: min(65vh, 500px, calc(100cqh - 48px));
+  overflow-y: auto;
+  scroll-padding-block: 4px;
 }
 
 .watcher-menu-anchor {
@@ -230,7 +234,14 @@
   outline-offset: -2px;
 }
 
-.watcher-menu [role="menuitemcheckbox"][aria-checked="true"]::after {
+.watcher-delivery-options {
+  display: grid;
+  margin-block: 3px;
+  padding-block: 3px;
+  border-block: 1px solid var(--line-soft);
+}
+
+.watcher-menu [aria-checked="true"]::after {
   margin-left: auto;
   color: var(--text-muted);
   content: "✓";
@@ -633,6 +644,11 @@
 
 .watcher-notice-line-title {
   color: var(--text);
+}
+
+.watcher-notice-line .watcher-text-button {
+  justify-self: start;
+  margin: 2px 0 0 -6px;
 }
 
 .watcher-receipt.is-notice:is([data-outcome="failed"], [data-outcome="write-detected"]) .watcher-notice-line-title {

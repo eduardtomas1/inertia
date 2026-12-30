@@ -13,7 +13,7 @@ import { QueuedMessageLimitError, queuedRouteIdentity, releasesQueue } from "../
 import { publicRuntimeError, RuntimeRequestError } from "../runtime-errors";
 import { hasIncompleteWorktreeSetup } from "../workspace-path-authority";
 import { defineRuntimeCommandHandler } from "./commands/command-router";
-import { sendMessageCommand } from "./commands/message-send-command";
+import { QUEUE_ATTRIBUTION_STALE_CODE, sendMessageCommand } from "./commands/message-send-command";
 import { createTurnInteractionCommandHandler, type TurnInteractionCommandDependencies } from "./commands/turn-interaction-commands";
 import type { QueuedMessagePersistence } from "./commands/turn-interaction-types";
 import { commandRejection } from "./commands/command-rejection";
@@ -374,8 +374,9 @@ export function createQueuedMessageRuntime(
         else if (pendingResume !== null) manualSendRetryKey = pendingResume.retryKey;
       }
     }
-    if (!isManual && first.watcherNote && options.cancelStaleWatcherNote?.(conversationId, first.id)) {
+    if ((first.watcherNote || first.userMessageId !== null) && options.cancelStaleWatcherNote?.(conversationId, first.id)) {
       changed(conversationId);
+      if (requestedId !== undefined) throw new RuntimeRequestError("This watcher note is no longer current.");
       return true;
     }
     if (v2Item?.attribution && "childQuestionWake" in v2Item.attribution
@@ -473,6 +474,9 @@ export function createQueuedMessageRuntime(
         releaseClaimItem,
         blockItem,
       });
+      if (error instanceof RuntimeRequestError && error.code === QUEUE_ATTRIBUTION_STALE_CODE) {
+        undelivered(fresh, error.message);
+      }
     } finally {
       changed(conversationId);
     }
@@ -675,6 +679,10 @@ export function createQueuedMessageRuntime(
     const first = entries.find((entry) => !entry.delegatedCompletion);
     if (!first || first.id !== id) throw new RuntimeRequestError("Send the first queued message first.");
     if (first.state === "dispatching") return;
+    if (first.watcherNote && options.cancelStaleWatcherNote?.(conversationId, first.id)) {
+      changed(conversationId);
+      throw new RuntimeRequestError("This watcher note is no longer current.");
+    }
     if (sendOptions?.textOnly && hasQueuedAttachments(first)) {
       throw new RuntimeRequestError(PRIVATE_CONNECT_ATTACHMENT_SEND_ERROR);
     }

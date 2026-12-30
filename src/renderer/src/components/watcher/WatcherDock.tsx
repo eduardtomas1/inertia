@@ -229,6 +229,13 @@ export function WatcherDock({ watchedId, link, surface, dock }: WatcherDockProps
   const watcher = surface.conversations.find(({ id }) => id === link.watcherConversationId);
   const project = watched ? surface.projects.find(({ id }) => id === watched.projectId) : undefined;
   const watchedRunning = watched?.status === "running" || watched?.status === "needs-input";
+  const waitingForTurn = !watchedRunning && watched?.latestTurn === null && link.watchedTurnId === null && link.counters.wakesTotal === 0;
+  const openWatcherChat = surface.openWatcherChat ? () => surface.openWatcherChat?.(link.watcherConversationId) : null;
+  const emptyHint = !surface.online || link.status !== "watching" ? null
+    : waitingForTurn ? "Send a message in the main chat to start automatic checks."
+    : watcher?.status === "running" || watcher?.status === "needs-input" ? "Checks will start when the watcher chat is free."
+    : watchedRunning ? "The watcher checks as work progresses and again when this turn ends."
+    : "Choose Check now to review the last turn. New turns are checked automatically.";
   const steerable = watched?.status === "running" && supportsActiveParentFollowUp(watched.latestTurn?.harnessId ?? null);
   const customBackend = surface.backendProfiles
     .find(({ id }) => id === watcher?.modelSelection.backendProfileId)?.source === "custom";
@@ -373,6 +380,7 @@ export function WatcherDock({ watchedId, link, surface, dock }: WatcherDockProps
           <WatcherBar
             link={link}
             watched={watched}
+            waitingForTurn={waitingForTurn}
             watcher={watcher}
             agentLabel={watcherAgentLabel(watcher, surface.providerLabels)}
             headingId={headingId}
@@ -382,9 +390,7 @@ export function WatcherDock({ watchedId, link, surface, dock }: WatcherDockProps
             resumeBlocked={resumeBlocked}
             usageTokens={feed.usageTokens}
             onCollapse={collapse}
-            onOpenWatcherChat={surface.openWatcherChat
-              ? () => surface.openWatcherChat?.(link.watcherConversationId)
-              : null}
+            onOpenWatcherChat={openWatcherChat}
             onResumeRequest={requestResume}
             onError={setError}
           />
@@ -403,6 +409,8 @@ export function WatcherDock({ watchedId, link, surface, dock }: WatcherDockProps
           <div className="watcher-dock-scroll">
             <WatcherFeed
               feed={feed}
+              emptyHint={emptyHint}
+              onOpenWatcherChat={openWatcherChat}
               actions={actions}
               headingId={headingId}
               linkId={link.id}

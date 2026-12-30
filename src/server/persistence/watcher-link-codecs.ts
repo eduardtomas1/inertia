@@ -44,7 +44,8 @@ export interface WatcherLinkRow {
   sharing_json: string;
   budgets_json: string;
   private_connect: WatcherPrivateConnect;
-  delivery: WatcherDeliveryPolicy;
+  delivery: Exclude<WatcherDeliveryPolicy, "live">;
+  steer_during_turn: number;
   read_only: number;
   status: WatcherStatus;
   pause_reason: WatcherPauseReason | null;
@@ -193,7 +194,7 @@ export function watcherLinkFromRow(row: WatcherLinkRow): WatcherLinkRecord {
     sharing: sharing.success ? sharing.data : { ...DEFAULT_WATCHER_SHARING },
     budgets: clampWatcherBudgets(typeof budgets === "object" && budgets !== null ? budgets : {}),
     privateConnect: row.private_connect,
-    delivery: row.delivery,
+    delivery: row.steer_during_turn === 1 ? "live" : row.delivery,
     readOnly: row.read_only !== 0,
     status: row.status,
     pauseReason: row.pause_reason,

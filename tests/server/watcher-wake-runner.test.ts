@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClientCommand } from "../../src/shared/contracts";
 
 import { RuntimeRequestError } from "../../src/server/runtime-errors";
+import { ProviderSteerDeliveryUnknownError } from "../../src/server/provider/contracts";
 import {
   WATCHER_ANSWERED_NOTHING,
   WATCHER_FINAL_PASS_RETRY_LIMIT,
@@ -485,6 +486,38 @@ describe("watcher wake runner", () => {
     }
   });
 
+  it("keeps a requested review when the user pauses during the last route retry", async () => {
+    let failures = 0;
+    let ready = true;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const f = await createWatcherFixture({ readiness: async () => {
+      if (ready) return null;
+      if (++failures > WATCHER_ROUTE_RETRY_LIMIT) await gate;
+      return { ready: false, message: "Sign in to continue." };
+    } });
+    try {
+      await f.startWatchedTurn();
+      await f.finishTurn(f.watched.id, "Done.");
+      const link = await f.attach();
+      ready = false;
+      await f.command("watcher.wake", { linkId: link.id });
+      for (let attempt = 0; attempt <= WATCHER_ROUTE_RETRY_LIMIT; attempt++) await f.advance(WATCHER_RETRY_MAX_MS);
+      expect(failures).toBe(WATCHER_ROUTE_RETRY_LIMIT + 1);
+      await f.command("watcher.pause", { linkId: link.id });
+      release();
+      await f.flush();
+      ready = true;
+      await f.command("watcher.resume", { linkId: link.id });
+      await f.advance(1);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      expect(f.provider.input(link.watcherConversationId).prompt).toContain("Done.");
+    } finally {
+      release();
+      await f.close();
+    }
+  });
+
   it("keeps the final pass that an unready route paused and runs it after Resume", async () => {
     let ready = true;
     const f = await createWatcherFixture({ readiness: async () => ready ? null : { ready: false, message: "Sign in to continue." } });
@@ -552,6 +585,76 @@ describe("watcher wake runner", () => {
     }
   });
 
+  it("refuses an empty check without spending a wake, then follows the first turn", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach();
+      await expect(f.command("watcher.wake", { linkId: link.id })).rejects.toThrow("no turn to review yet");
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      expect(feed(f, link.id)).toEqual([]);
+      await f.startWatchedTurn();
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      expect(f.provider.input(link.watcherConversationId).prompt).toContain("Fix the parser bug.");
+      await f.finishTurn(link.watcherConversationId, "SILENT");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each([
+    { changedFiles: true, outcome: "failed" },
+    { changedFiles: false, outcome: "failed" },
+    { changedFiles: true, outcome: "cancelled" },
+    { changedFiles: true, outcome: "usage-limited" },
+  ])("respects change sharing on Check now and retry ($changedFiles, $outcome)", async ({ changedFiles, outcome }) => {
+    const turnDiff = vi.fn(async () => ({
+      patchState: "available" as const, truncated: false,
+      patch: "diff --git a/parser.ts b/parser.ts\n--- a/parser.ts\n+++ b/parser.ts\n@@ -1 +1 @@\n-previous\n+replacement\n",
+      files: [{ path: "parser.ts", status: "M", insertions: 1, deletions: 1, untracked: false, staged: false, unstaged: true, indexStatus: " ", worktreeStatus: "M" }],
+    }));
+    const f = await createWatcherFixture({ turnDiff });
+    try {
+      const turn = await f.startWatchedTurn();
+      await f.finishTurn(f.watched.id, "Done.");
+      const link = await f.attach({ sharing: { brief: true, activities: true, partialReplies: false, changedFiles } });
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      expect(feed(f, link.id)).toEqual([]);
+      await f.command("watcher.wake", { linkId: link.id });
+      await f.command("watcher.wake", { linkId: link.id });
+      await f.advance(1);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      const { prompt } = f.provider.input(link.watcherConversationId);
+      expect(prompt).toContain("Fix the parser bug.");
+      expect(prompt.includes("+replacement")).toBe(changedFiles);
+      expect(prompt).not.toContain("Nothing new");
+      expect(prompt).not.toContain("Done.");
+      expect(turnDiff).toHaveBeenCalledTimes(changedFiles ? 1 : 0);
+      if (outcome === "cancelled") {
+        await f.finishTurn(link.watcherConversationId, null, "cancelled");
+      } else {
+        await f.finishTurn(link.watcherConversationId, null, "failed", {
+          reason: "provider-error", message: "The provider stopped.", ...(outcome === "usage-limited" ? { usageLimited: true } : {}),
+        });
+      }
+      if (outcome === "usage-limited") await f.command("watcher.resume", { linkId: link.id });
+      await f.command("watcher.wake", { linkId: link.id });
+      await f.advance(1);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      const retry = f.provider.input(link.watcherConversationId).prompt.split("Structured execution context")[0]!;
+      expect(retry.includes("+replacement")).toBe(changedFiles);
+      expect(retry).not.toContain("Done.");
+      expect(turnDiff).toHaveBeenCalledTimes(changedFiles ? 2 : 0);
+      await f.finishTurn(link.watcherConversationId, "SILENT");
+      expect(f.linkView(link.id)).toMatchObject({ finalPassTurnId: turn.id, counters: { wakesThisTurn: 0 } });
+      f.restartRuntime().resume();
+      await f.advance(60_000);
+      expect(feed(f, link.id).map((wake) => wake.outcome)).toEqual(["silent", outcome]);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("runs Check now with nothing new and records its receipt, mid-turn and after the final check", async () => {
     const f = await createWatcherFixture();
     try {
@@ -577,6 +680,31 @@ describe("watcher wake runner", () => {
       await f.finishTurn(watcherId, "SILENT");
       expect(feed(f, link.id).map(({ sequence, outcome }) => [sequence, outcome])).toEqual([[4, "silent"], [3, "silent"], [2, "silent"], [1, "silent"]]);
       expect(f.store.watcherLinks.wakeForTurn(f.provider.inputs.at(-1)!.turnId)).toMatchObject({ trigger: "manual", sequence: 4 });
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("keeps the cursor for a Check now waiting behind a finished turn as another starts", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach();
+      const first = await f.startWatchedTurn();
+      watchedActivity(f);
+      await f.finishTurn(f.watched.id, "Already reviewed.");
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      await f.finishTurn(link.watcherConversationId, "SILENT");
+      await f.command("watcher.wake", { linkId: link.id });
+      await f.startWatchedTurn("New task.");
+      await f.advance(1);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      const input = f.provider.input(link.watcherConversationId);
+      expect(f.store.watcherLinks.wakeForTurn(input.turnId)).toMatchObject({ watchedTurnId: first.id, eventsCovered: 0 });
+      const digest = input.prompt.split("Structured execution context")[0]!;
+      expect(digest).toContain("Nothing new since check 1");
+      expect(digest).not.toContain("Already reviewed.");
+      expect(digest).not.toContain("New task.");
     } finally {
       await f.close();
     }
@@ -684,6 +812,443 @@ describe("watcher wake runner", () => {
     }
   });
 
+  it("skips a rolled-back final check and reviews only the latest retained turn", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const retained = await f.startWatchedTurn("Retain this brief.");
+      await f.finishTurn(f.watched.id, "Retained answer.");
+      const link = await f.attach();
+      const removed = await f.startWatchedTurn("This brief was rolled back.");
+      await f.finishTurn(f.watched.id, "Discarded answer.");
+      const history = f.store.orchestration.history;
+      const commandId = randomUUID();
+      const payload = { conversationId: f.watched.id, turnId: retained.id };
+      history.applyPortable({
+        threadId: f.watched.id, projectId: f.project.id,
+        source: { actorId: "human", commandId, command: { type: "conversation.rollback", requestId: commandId, payload } },
+      }, randomUUID(), history.plan(f.watched.id, retained.id)!, "fixture");
+      expect(history.rolledBack(removed.id)).toBe(true);
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      expect(feed(f, link.id)).toEqual([]);
+      await f.command("watcher.wake", { linkId: link.id });
+      await f.advance(1);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      const prompt = f.provider.input(link.watcherConversationId).prompt;
+      expect(prompt).toContain("Retained answer.");
+      expect(prompt).not.toContain("Discarded answer.");
+      await f.finishTurn(link.watcherConversationId, "SILENT");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("checks the first completed tool in live mode and sends feedback into that same running turn", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      const turn = await f.startWatchedTurn();
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      expect(f.provider.runs.has(link.watcherConversationId)).toBe(false);
+      watchedActivity(f);
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      expect(f.provider.input(link.watcherConversationId).prompt).toContain("Read src/parser.ts");
+      await f.finishTurn(link.watcherConversationId, "The parser drops the last token.");
+      await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery).toMatchObject({
+        state: "sent", mode: "steer", automatic: true,
+      }));
+      expect(f.provider.steerCalls).toEqual([{ conversationId: f.watched.id, content: expect.stringContaining("[inertia-watcher-note]") }]);
+      expect(f.provider.steerCalls[0]?.content).toContain("The parser drops the last token.");
+      expect(f.events.filter((event) => event.type === "conversation.message.persisted" && event.message.watcherNote))
+        .toMatchObject([{ message: { turnId: turn.id, watcherNote: { linkId: link.id, automatic: true } } }]);
+      expect(f.store.conversationDetail(f.watched.id)?.messages.filter((message) => message.watcherNote)).toMatchObject([{
+        turnId: turn.id, watcherNote: { linkId: link.id, automatic: true, delivery: "steer" },
+      }]);
+      expect(f.provider.runs.has(f.watched.id)).toBe(true);
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["unsupported", "refused", "unconfirmed", "next-turn", "approval", "paused", "manual"])(
+    "never forces or duplicates a live note when delivery changes (%s)", async (scenario) => {
+      const f = await createWatcherFixture({ watchedSelection: watcherTestSelection(scenario === "unsupported" ? "cursor" : "codex") });
+      try {
+        const link = await f.attach({ delivery: "live" });
+        await f.startWatchedTurn();
+        const watcherId = await wakeOnce(f, link.id);
+        if (scenario === "refused") f.provider.steerSupported = false;
+        if (scenario === "unconfirmed") vi.spyOn(f.provider, "steer").mockRejectedValue(new ProviderSteerDeliveryUnknownError(false));
+        if (scenario === "next-turn") {
+          await f.finishTurn(f.watched.id, "Done.");
+          await f.startWatchedTurn("New task");
+        }
+        if (scenario === "approval") {
+          f.provider.emit(f.watched.id, { type: "approval", request: approval("check", "command") });
+          expect(f.store.latestAgentTurnForConversation(f.watched.id)?.status).toBe("waiting-for-approval");
+        }
+        if (scenario === "paused") await f.command("watcher.pause", { linkId: link.id });
+        if (scenario === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
+        await f.finishTurn(watcherId, "Check the last token.");
+        const queued = ["unsupported", "refused", "next-turn", "approval"].includes(scenario);
+        const expected = queued ? { mode: "queue", state: "queued", automatic: true }
+          : scenario === "unconfirmed" ? { mode: "steer", state: "failed", automatic: true } : null;
+        await vi.waitFor(() => expect(feed(f, link.id)[0]).toMatchObject({ outcome: "finding", delivery: expected }));
+        if (scenario === "unsupported") expect(feed(f, link.id)[0]?.delivery?.detail).toBeNull();
+        expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(queued ? 1 : 0);
+        expect(f.provider.steerCalls).toHaveLength(scenario === "refused" ? 1 : 0);
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
+  it.each(["pause", "manual", "auto", "detach"])("rechecks live delivery after waiting behind a follow-up (%s)", async (change) => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      const held = f.controller.acquireFollowUpAdmission(f.watched.id)!;
+      try {
+        await f.finishTurn(watcherId, "Check the last token.");
+        await vi.waitFor(() => expect(feed(f, link.id)[0]?.outcome).toBe("finding"));
+        if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
+        else if (change === "detach") await f.command("watcher.detach", { linkId: link.id });
+        else await f.command("watcher.update", { linkId: link.id, delivery: change });
+      } finally {
+        held.release();
+      }
+      await f.flush();
+      expect(f.provider.steerCalls).toHaveLength(0);
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(change === "auto" ? 1 : 0);
+      if (change === "auto") expect(feed(f, link.id)[0]?.delivery).toMatchObject({ state: "queued", detail: null });
+      if (change === "pause" || change === "manual") expect(feed(f, link.id)[0]?.delivery).toBeNull();
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("honors a manual send after automatic feedback is turned off while waiting for admission", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      const held = f.controller.acquireFollowUpAdmission(f.watched.id)!;
+      try {
+        await f.finishTurn(watcherId, "Check the last token.");
+        await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
+        const { wakeId } = feed(f, link.id)[0]!;
+        const send = f.watchers.delivery.deliver(link.id, wakeId, "queue", randomUUID());
+        held.release();
+        expect((await send).delivery).toMatchObject({ state: "queued", mode: "queue" });
+        expect(f.provider.steerCalls).toHaveLength(0);
+        expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+      } finally {
+        held.release();
+      }
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["auto", "live", "waiting"])("does not send automatic notes after Stop has been requested (%s)", async (scenario) => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: scenario === "auto" ? "auto" : "live" });
+      const turn = await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      const held = scenario === "waiting" ? f.controller.acquireFollowUpAdmission(f.watched.id) : null;
+      try {
+        if (held) await f.finishTurn(watcherId, "Check the last token.");
+        const { authority, runControl } = f.store.orchestration;
+        const stop = await authority.begin({
+          source: { actorId: "human", commandId: randomUUID(), command: { type: "agent.stop" } },
+          threadId: f.watched.id, projectId: f.watched.projectId, commandType: "agent.stop", rejection: null,
+        }, (ticket) => runControl.recordInterrupt(ticket, runControl.target(turn.runId)!, null, "user"));
+        if (stop.kind !== "lead") throw new Error("Stop was not admitted");
+        stop.ticket.finish(null);
+        expect(runControl.interruptRequested(f.watched.id)).toBe(true);
+        if (!held) await f.finishTurn(watcherId, "Check the last token.");
+      } finally {
+        held?.release();
+      }
+      await f.flush();
+      expect(f.provider.steerCalls).toHaveLength(0);
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(0);
+      expect(feed(f, link.id)[0]).toMatchObject({ outcome: "finding", delivery: null });
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["auto", "live"])("does not restart a stopped chat with an older final finding (%s)", async (delivery) => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery });
+      await f.startWatchedTurn();
+      await f.finishTurn(f.watched.id, "Done.");
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+      const stopped = await f.startWatchedTurn("New task");
+      await f.finishTurn(f.watched.id, null, "cancelled");
+      await f.finishTurn(link.watcherConversationId, "Check the last token.");
+      expect(f.store.latestAgentTurnForConversation(f.watched.id)?.id).toBe(stopped.id);
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(0);
+      expect(feed(f, link.id)[0]).toMatchObject({ outcome: "finding", delivery: null });
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["failed", "cancelled"] as const)("keeps a late live finding in the dock when the main turn %s", async (status) => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(f.watched.id, null, status);
+      await f.finishTurn(watcherId, "Check the last token.");
+      expect(feed(f, link.id)[0]).toMatchObject({ outcome: "finding", delivery: null });
+      expect(f.provider.runs.has(f.watched.id)).toBe(false);
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(0);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["accepted", "unconfirmed", "pending"])("does not automatically repeat a live finding in the same turn (%s)", async (scenario) => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      const held = scenario === "pending" ? f.controller.acquireFollowUpAdmission(f.watched.id) : null;
+      const steer = vi.spyOn(f.provider, "steer");
+      if (scenario === "unconfirmed") steer.mockRejectedValue(new ProviderSteerDeliveryUnknownError(false));
+      try {
+        await f.finishTurn(watcherId, "Check the last token.");
+        await wakeOnce(f, link.id);
+        await f.finishTurn(watcherId, "Check the last token.");
+      } finally {
+        held?.release();
+      }
+      await f.flush();
+      expect(steer).toHaveBeenCalledTimes(1);
+      expect(feed(f, link.id)[0]).toMatchObject({ sequence: 2, outcome: "finding", delivery: null });
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(0);
+      await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the first token too.");
+      expect(steer).toHaveBeenCalledTimes(2);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("keeps a refused live finding queued when a different live note is accepted", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      f.provider.steerSupported = false;
+      await f.finishTurn(watcherId, "Check the last token.");
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe("queued");
+      await wakeOnce(f, link.id);
+      f.provider.steerSupported = true;
+      await f.finishTurn(watcherId, "Handle empty input too.");
+      expect(feed(f, link.id)[0]?.delivery).toMatchObject({ mode: "steer", state: "sent" });
+      await f.finishTurn(f.watched.id, "Done.");
+      await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+      expect(f.provider.input(f.watched.id).prompt).toContain("Check the last token.");
+      expect(feed(f, link.id)[1]?.delivery).toMatchObject({ mode: "queue", state: "sent" });
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("shows a live note accepted after the watcher chat was deleted", async () => {
+    const f = await createWatcherFixture();
+    let acknowledge!: (accepted: boolean) => void;
+    const delayed = new Promise<boolean>((resolve) => { acknowledge = resolve; });
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      const provider = vi.spyOn(f.provider, "steer").mockReturnValueOnce(delayed);
+      await f.finishTurn(watcherId, "Check the last token.");
+      await vi.waitFor(() => expect(provider).toHaveBeenCalledOnce());
+      f.store.deleteConversation(watcherId);
+      acknowledge(true);
+      await f.flush();
+      expect(f.store.conversationDetail(f.watched.id)?.messages.filter((message) => message.watcherNote)).toHaveLength(1);
+      expect(f.events.filter((event) => event.type === "conversation.message.persisted" && event.message.watcherNote)).toHaveLength(1);
+    } finally {
+      acknowledge(false);
+      await f.close();
+    }
+  });
+
+  it.each(["pause", "manual", "active", "detach", "resolved"])("rechecks an unread Claude watcher note before redelivery (%s)", async (change) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("claude") });
+    try {
+      const steer = vi.spyOn(f.provider, "steer");
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery?.state).toBe("sent"));
+      const run = f.provider.runs.get(f.watched.id)!;
+      const finish = run.resolve;
+      const steerId = steer.mock.calls[0]![1].steerId!;
+      run.resolve = (result) => finish({ ...result, unreadFollowUps: [steerId] });
+      if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
+      if (change === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
+      if (change === "detach") await f.command("watcher.detach", { linkId: link.id });
+      if (change === "resolved") {
+        await wakeOnce(f, link.id);
+        await f.finishTurn(watcherId, "SILENT\nResolved: check 1");
+      }
+      await f.finishTurn(f.watched.id, "Done.");
+      if (change === "active") {
+        await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+        expect(f.provider.input(f.watched.id).prompt).toContain("Check the empty line case.");
+      } else {
+        expect(f.provider.inputs.filter(({ conversationId }) => conversationId === f.watched.id)).toHaveLength(1);
+      }
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["pause", "manual", "detach"])("withdraws a queued automatic finding when delivery stops (%s)", async (change) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+      if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
+      if (change === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
+      if (change === "detach") await f.command("watcher.detach", { linkId: link.id });
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe("failed");
+      if (change === "pause") await f.command("watcher.resume", { linkId: link.id });
+      if (change === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "live" });
+      await f.finishTurn(f.watched.id, "Done.");
+      expect(f.provider.runs.has(f.watched.id)).toBe(false);
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["idle", "queued"])("checks delivery again after preparing a new turn (%s)", async (path) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const pause = vi.fn(async () => { await f.command("watcher.pause", { linkId: link.id }); });
+      f.interaction.verifyProviderInstallation = pause;
+      if (path === "queued") {
+        await wakeOnce(f, link.id);
+        await f.finishTurn(link.watcherConversationId, "Check the empty line case.");
+        expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+      }
+      await f.finishTurn(f.watched.id, "Done.");
+      if (path === "idle") {
+        await f.advance(WATCHER_SETTLE_DELAY_MS + 1);
+        await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+        await f.finishTurn(link.watcherConversationId, "Check the empty line case.");
+      }
+      await vi.waitFor(() => expect(pause).toHaveBeenCalledOnce());
+      await f.flush();
+      expect(f.store.conversationDetail(f.watched.id)!.messages.some((message) => message.watcherNote)).toBe(false);
+      expect(f.provider.inputs.filter(({ conversationId }) => conversationId === f.watched.id)).toHaveLength(1);
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe("failed");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each([
+    ["pause", [], "failed"],
+    ["manual note", ["Review the first token."], "failed"],
+    ["no change", ["Review the last token."], "queued"],
+  ] as const)("rechecks the queue when a user turn starts before watcher delivery (%s)", async (change, expected, state) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach();
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Review the first token.");
+      const first = feed(f, link.id)[0]!;
+      await f.command("watcher.update", { linkId: link.id, delivery: "live" });
+      await f.finishTurn(f.watched.id, "Done.");
+      await f.advance(WATCHER_SETTLE_DELAY_MS + 1);
+      await vi.waitFor(() => expect(f.provider.runs.has(watcherId)).toBe(true));
+      const admission = await f.controller.acquireTurnAdmission(f.watched.id, 1_000);
+      expect(admission).not.toBeNull();
+      const acquire = vi.spyOn(f.controller, "acquireTurnAdmission");
+      await f.finishTurn(watcherId, "Review the last token.");
+      await vi.waitFor(() => expect(acquire).toHaveBeenCalledWith(f.watched.id, expect.any(Number)));
+      if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
+      const next = f.controller.queue({ conversationId: f.watched.id, content: "Keep going." }, undefined, admission!);
+      f.controller.start(next.turn.id);
+      if (change === "manual note") await f.watchers.delivery.deliver(link.id, first.wakeId, "queue", randomUUID());
+      await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery?.state).toBe(state));
+      await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+      expect(f.provider.input(f.watched.id).prompt).toContain("Keep going.");
+      expect(f.store.queuedMessages.list(f.watched.id).map((item) => item.content)).toEqual(expected);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("preserves a manually queued note ahead of later automatic feedback", async () => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach();
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Review the first token.");
+      await f.watchers.delivery.deliver(link.id, feed(f, link.id)[0]!.wakeId, "queue", randomUUID());
+      await f.command("watcher.update", { linkId: link.id, delivery: "live" });
+      await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Review the last token.");
+      await f.command("watcher.pause", { linkId: link.id });
+      expect(f.store.queuedMessages.list(f.watched.id)).toMatchObject([{ content: "Review the first token." }]);
+      await f.finishTurn(f.watched.id, "Done.");
+      await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+      expect(f.provider.input(f.watched.id).prompt).toContain("Review the first token.");
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("does not resend a live finding after switching to after-turn delivery", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery?.state).toBe("sent"));
+      await f.command("watcher.update", { linkId: link.id, delivery: "auto" });
+      await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      expect(f.provider.steerCalls).toHaveLength(1);
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("queues an automatic watcher's finding behind the running turn without steering", async () => {
     const f = await createWatcherFixture();
     try {
@@ -699,10 +1264,40 @@ describe("watcher wake runner", () => {
     }
   });
 
-  it("starts the idle main chat's next turn with an automatic final finding, but never auto-sends from that turn", async () => {
+  it.each(["auto", "manual"])("withdraws only automatic notes when a later check resolves a queued finding (%s)", async (delivery) => {
     const f = await createWatcherFixture();
     try {
-      const link = await f.attach({ delivery: "auto" });
+      const link = await f.attach({ delivery });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "- The parser drops the last token.");
+      const { wakeId } = feed(f, link.id)[0]!;
+      if (delivery === "manual") await f.watchers.delivery.deliver(link.id, wakeId, "queue", randomUUID());
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+      await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "SILENT\nResolved: check 1");
+      const automatic = delivery === "auto";
+      expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(automatic ? 0 : 1);
+      expect(feed(f, link.id)[1]).toMatchObject({
+        resolvedBySequence: 2,
+        delivery: automatic ? { state: "failed", detail: expect.stringContaining("resolved") } : { state: "queued" },
+      });
+      await f.finishTurn(f.watched.id, "Fixed.");
+      if (automatic) {
+        expect(f.provider.runs.has(f.watched.id)).toBe(false);
+      } else {
+        await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+        expect(f.provider.input(f.watched.id).prompt).toContain("The parser drops the last token.");
+      }
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["auto", "live"])("starts the next turn with a final finding, but never auto-sends from that turn (%s)", async (delivery) => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery });
       const watcherId = link.watcherConversationId;
       const finalPass = async (reply: string) => {
         await f.advance(WATCHER_SETTLE_DELAY_MS + 1);

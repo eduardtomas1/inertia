@@ -63,6 +63,7 @@ export function startCursorSdkRun(options: AgentHarnessStartOptions, dependencie
   resolveAgentStateRoot?: CursorSdkAgentStateRootResolver;
 } = {}): AgentHarnessRun {
   const { input } = options;
+  const readOnlyWatcher = input.readOnlyProfile === "watcher";
   const emit = createAgentHarnessEmitter("cursor", input.conversationId, options.callbacks, input.runId, input.turnId, input.cwd, "cursor-sdk");
   const controller = new AbortController();
   const authority = { conversationId: input.conversationId, turnId: input.turnId, runId: input.runId,
@@ -143,7 +144,7 @@ export function startCursorSdkRun(options: AgentHarnessStartOptions, dependencie
       if (!apiKey) throw new Error("Cursor SDK login is required.");
       redact.addSecrets([apiKey]);
       controller.signal.throwIfAborted();
-      if (options.hostTools) host = new ProviderHostToolRuntime({ bridge: options.hostTools,
+      if (options.hostTools && !readOnlyWatcher) host = new ProviderHostToolRuntime({ bridge: options.hostTools,
         conversationId: input.conversationId, turnId: input.turnId, cwd: input.cwd,
         onApproval: (request) => emit.rich({ type: "approval", request }),
         onApprovalResolved: (requestId, decision) => emit.rich({ type: "approval-resolved", requestId, decision }) });
@@ -192,7 +193,8 @@ export function startCursorSdkRun(options: AgentHarnessStartOptions, dependencie
         prompt: input.prompt, sessionId: input.sessionId, ...(storeWorkspace !== undefined ? { storeWorkspace } : {}),
         ...(agentStateRoot ? { agentStateRoot } : {}), ...(agentStateRoot && adoptFrom ? { adoptFrom } : {}),
         model: input.modelSelection.modelId,
-        nativeTools: !options.providerNativeToolsAvailable ? "none" : input.access === "full" && input.interactionMode !== "plan" ? "full" : "read",
+        nativeTools: !options.providerNativeToolsAvailable ? "none"
+          : !readOnlyWatcher && input.access === "full" && input.interactionMode !== "plan" ? "full" : "read",
         tools: host?.definitions().map(({ name, description, inputSchema, readOnly }) => ({ name, description, inputSchema, readOnly })) ?? [],
       }, CURSOR_SDK_RUN_TIMEOUT_MS));
       if (outcome.unverified === true) {

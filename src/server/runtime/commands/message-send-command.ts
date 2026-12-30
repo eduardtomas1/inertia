@@ -28,6 +28,7 @@ import { QueuedSelectionProviderUnavailableError } from "../turns/turn-request-p
 import { ConversationContextService } from "../conversation-context-service";
 import { isUntitledConversationTitle, quickConversationTitle } from "../conversation-title";
 import { isHeld, UPDATE_HOLD_MESSAGE } from "../update-hold";
+import { watcherNoteStaleReason } from "../watcher/watcher-note-state";
 import { commandRejection } from "./command-rejection";
 import { deliverFollowUpAfterTurn, sendActiveFollowUp } from "./message-follow-up-command";
 import {
@@ -678,15 +679,16 @@ async function startNewTurn(input: NewTurnInput): Promise<void> {
   if (dependencies.enableProviders) {
     try {
       await awaitMessageSendPreparation(
-        dependencies.verifyProviderInstallation?.(effectiveProviderId)
-          ?? Promise.resolve(),
+        effectiveSelection.harnessId === "cursor-sdk"
+          ? dependencies.backendProfileController.prepareCursorSdk()
+          : dependencies.verifyProviderInstallation?.(effectiveProviderId) ?? Promise.resolve(),
         preparationDeadlineAt,
       );
     } catch (error) {
       await relinquishAttachments();
       throw classifiedMessageSendError(error, "backend-readiness");
     }
-    const selectedProvider = dependencies.providerInfo().find(
+    const selectedProvider = effectiveSelection.harnessId === "cursor-sdk" ? undefined : dependencies.providerInfo().find(
       ({ id }) => id === effectiveProviderId,
     );
     try {
@@ -881,6 +883,13 @@ async function startNewTurn(input: NewTurnInput): Promise<void> {
       assertQueuedClaimCurrent(dependencies, latestConversation, selectionOverride ?? latestConversation.modelSelection);
     } else if (latestConversation.archivedAt != null) {
       throw new RuntimeRequestError("Archived chats are read-only until restored.");
+    }
+    if (dependencies.watcherDelivery?.note.automatic) {
+      const item = dependencies.queuedMessage;
+      const reason = watcherNoteStaleReason(
+        dependencies.store, conversation.id, dependencies.watcherDelivery.note, item?.createdAt ?? null, item?.userMessageId,
+      );
+      if (reason) throw new RuntimeRequestError(reason, QUEUE_ATTRIBUTION_STALE_CODE);
     }
     // A real first-message title can itself equal an untitled placeholder.
     // Capture history before queue/createMessage persists this message.

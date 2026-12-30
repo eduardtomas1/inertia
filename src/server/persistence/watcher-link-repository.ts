@@ -247,11 +247,12 @@ export class WatcherLinkRepository {
       this.database.prepare(`
         INSERT INTO watcher_links (
           id, watcher_conversation_id, watched_conversation_id, project_id, preset, instructions,
-          sharing_json, budgets_json, private_connect, delivery, read_only, status, wake_allowance, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'watching', ?, ?, ?)
+          sharing_json, budgets_json, private_connect, delivery, steer_during_turn, read_only, status, wake_allowance, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'watching', ?, ?, ?)
       `).run(
         input.link.id, conversation.id, watched.id, watched.project_id, draft.preset, draft.instructions,
-        JSON.stringify(draft.sharing), JSON.stringify(draft.budgets), draft.privateConnect, draft.delivery,
+        JSON.stringify(draft.sharing), JSON.stringify(draft.budgets), draft.privateConnect,
+        draft.delivery === "live" ? "auto" : draft.delivery, Number(draft.delivery === "live"),
         draft.readOnly ? 1 : 0, draft.budgets.wakesPerWatchedTurn, at, at,
       );
       return { link: this.require(input.link.id), conversation, created: true };
@@ -343,7 +344,8 @@ export class WatcherLinkRepository {
           sharing_json = COALESCE(@sharing, sharing_json),
           budgets_json = COALESCE(@budgets, budgets_json),
           private_connect = COALESCE(@privateConnect, private_connect),
-          delivery = COALESCE(@delivery, delivery),
+          delivery = CASE WHEN @delivery = 'live' THEN 'auto' ELSE COALESCE(@delivery, delivery) END,
+          steer_during_turn = COALESCE(@delivery = 'live', steer_during_turn),
           updated_at = @at
       WHERE id = @linkId AND status <> 'detached'
     `).run({ ...values, at, linkId }).changes;
@@ -572,6 +574,28 @@ export class WatcherLinkRepository {
       items,
       next: rows.length > pageSize ? { beforeSequence: items.at(-1)!.sequence } : null,
     };
+  }
+
+  hasNewerDelivery(linkId: string, sequence: number, requestedAt: string): boolean {
+    return cachedStatement(this.database, `
+      SELECT 1 FROM watcher_wakes AS wake
+      LEFT JOIN queued_messages AS item ON item.id = wake.queued_message_id AND item.id = wake.delivery_id
+      WHERE wake.link_id = ? AND wake.sequence > ? AND wake.delivery_state IN ('sent', 'queued')
+        AND NOT (wake.delivery_automatic = 1 AND wake.delivery_mode = 'steer')
+        AND COALESCE(item.created_at, wake.delivered_at) > ?
+      LIMIT 1
+    `).get(linkId, sequence, requestedAt) !== undefined;
+  }
+
+  hasMatchingDelivery(wake: WatcherWakeRecord, pending: Iterable<string>): boolean {
+    return cachedStatement(this.database, `
+      SELECT 1 FROM watcher_wakes
+      WHERE link_id = ? AND watched_turn_id = ? AND sequence < ?
+        AND resolved_by_sequence IS NULL AND finding_preview = ?
+        AND (delivery_state IN ('sent', 'queued', 'dismissed') OR delivery_mode = 'steer'
+          OR id IN (SELECT value FROM json_each(?)))
+      LIMIT 1
+    `).get(wake.linkId, wake.watchedTurnId, wake.sequence, wake.finding, JSON.stringify([...pending])) !== undefined;
   }
 
   setDelivery(wakeId: string, update: WatcherDeliveryUpdate, now: string): WatcherWakeRecord | null {

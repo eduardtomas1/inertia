@@ -297,6 +297,32 @@ describe("production provider lifecycle conformance", () => {
   });
 
   it.each(PRODUCTION_HARNESSES)(
+    "$harnessId admits a supervised read-only watcher independently of plan generation",
+    async (route) => {
+      const controlled = controlledManager(route, route.providerId, true);
+      const input: ProviderRunInput = { ...inputFor(route), interactionMode: "plan", readOnlyProfile: "watcher" };
+      try {
+        await controlled.detect();
+        const running = controlled.manager.run(input);
+        expect(controlled.starts[0]?.input).toMatchObject({
+          providerId: route.providerId, harnessId: route.harnessId, readOnlyProfile: "watcher",
+          interactionMode: "plan", access: "supervised",
+        });
+        controlled.resolve({
+          ...providerRunTerminal(input, "completed"), text: "SILENT", textTruncated: false,
+          exitCode: 0, signal: null, cleanupConfirmed: true,
+        });
+        await expect(running).resolves.toMatchObject({ status: "completed", cleanupConfirmed: true });
+        if (route.harnessId === "pi-rpc" || route.harnessId === "cursor-sdk") {
+          expect(() => controlled.manager.run({ ...input, readOnlyProfile: undefined })).toThrow(/plans|not verified/u);
+        }
+      } finally {
+        await controlled.manager.disposeAll();
+      }
+    },
+  );
+
+  it.each(PRODUCTION_HARNESSES)(
     "$harnessId preserves exact callback and terminal identity",
     async (route) => {
       const controlled = controlledManager(route);

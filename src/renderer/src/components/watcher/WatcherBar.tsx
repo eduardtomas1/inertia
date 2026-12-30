@@ -5,6 +5,7 @@ import { watcherAccessLabel } from "@shared/access-labels";
 import type { ConversationShell } from "@shared/contracts";
 import { isAgentTurnTerminalStatus } from "@shared/turn-lifecycle";
 import type { WatcherLinkView } from "@shared/watcher";
+import { WATCHER_DELIVERY_POLICIES } from "@shared/watcher-policy";
 import { formatCompact } from "../../lib/compactFormat";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { useWatcherLive } from "../../utils/watcherLiveStore";
@@ -16,7 +17,7 @@ import {
   watcherPhaseAttention,
   watcherPhaseText,
 } from "../../utils/watcherCopy";
-import { watcherEventsText, watcherPresetName } from "../../utils/watcherLinks";
+import { watcherEventsText, watcherPresetName, watcherSupportsLiveFeedback } from "../../utils/watcherLinks";
 import type { WatcherActions } from "../../hooks/useWatcherActions";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
 import { TooltipButton } from "../TooltipButton";
@@ -26,6 +27,7 @@ import { WatcherMenu } from "./WatcherMenu";
 interface WatcherBarProps {
   link: WatcherLinkView;
   watched: ConversationShell | undefined;
+  waitingForTurn?: boolean;
   watcher: ConversationShell | undefined;
   agentLabel: string;
   headingId: string;
@@ -73,11 +75,16 @@ function counterText(count: number): string {
   return count.toLocaleString(INTERFACE_LOCALE);
 }
 
-function stateText(link: WatcherLinkView, live: string | null): string {
+function stateText(link: WatcherLinkView, live: string | null, watched: ConversationShell | undefined): string {
   if (link.status === "waking") return live ?? "Checking…";
   if (link.status === "paused") return "Paused";
-  return link.delivery === "auto" ? "Sends findings automatically" : "Watching";
+  if (link.delivery === "live") {
+    return watched && !watcherSupportsLiveFeedback(watched) ? "Live · sends after turn" : "Live feedback";
+  }
+  return link.delivery === "auto" ? "Sends after turn" : "Watching";
 }
+
+const DELIVERY_ACTIONS = { manual: "Send manually", auto: "Send after turn", live: "Send live feedback" };
 
 function MenuNote({ children }: { children: string }): React.JSX.Element {
   return <div role="menuitem" aria-disabled="true" tabIndex={-1} className="watcher-menu-note">{children}</div>;
@@ -158,20 +165,25 @@ function WatcherBarMenuItems({
           Open watcher chat
         </button>
       )}
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        tabIndex={-1}
-        aria-checked={link.delivery === "auto"}
-        aria-disabled={pending !== null || undefined}
-        onClick={() => {
-          if (pending !== null || !actions) return;
-          close();
-          run("delivery", () => actions.update({ delivery: link.delivery === "auto" ? "manual" : "auto" }));
-        }}
-      >
-        Send findings automatically
-      </button>
+      <div role="group" aria-label="Send findings" className="watcher-delivery-options">
+        {WATCHER_DELIVERY_POLICIES.map((delivery) => (
+          <button
+            key={delivery}
+            type="button"
+            role="menuitemradio"
+            tabIndex={-1}
+            aria-checked={link.delivery === delivery}
+            aria-disabled={pending !== null || undefined}
+            onClick={() => {
+              if (pending !== null || !actions) return;
+              close();
+              if (delivery !== link.delivery) run("delivery", () => actions.update({ delivery }));
+            }}
+          >
+            {DELIVERY_ACTIONS[delivery]}
+          </button>
+        ))}
+      </div>
       {privateConnectConfigured && (
         <button
           type="button"
@@ -233,6 +245,7 @@ function WatcherBarMenuItems({
 export function WatcherBar({
   link,
   watched,
+  waitingForTurn = false,
   watcher,
   agentLabel,
   headingId,
@@ -278,12 +291,12 @@ export function WatcherBar({
       (error: unknown) => { if (mounted.current) onError(watcherErrorText(error, "The watcher could not be updated.")); },
     ).finally(() => { if (mounted.current) setPending(null); });
   };
-  const phase = stateText(link, liveForTurn ? watcherPhaseText(liveForTurn.phase, liveForTurn.label) : null);
+  const phase = stateText(link, liveForTurn ? watcherPhaseText(liveForTurn.phase, liveForTurn.label) : null, watched);
   const title = watched?.title ?? "this chat";
   const preset = watcherPresetName(link.preset);
   const summary = `Watcher for ${title}: ${agentLabel}, ${preset}`;
   const resumeUnavailable = !actions || pending !== null || resumeBlocked !== null;
-  const checkUnavailable = !actions || pending !== null || waking;
+  const checkUnavailable = !actions || pending !== null || waking || waitingForTurn;
   const reviewUnavailable = checkUnavailable || paused || link.status === "detached";
   const openChat = attention !== null && !paused ? onOpenWatcherChat : null;
   const primaryUnavailable = openChat ? false : paused ? resumeUnavailable : checkUnavailable;
@@ -311,7 +324,7 @@ export function WatcherBar({
       </div>
       <div className="watcher-bar-actions">
         <TooltipButton
-          tooltip={paused && resumeBlocked ? resumeBlocked : ""}
+          tooltip={paused ? resumeBlocked ?? "" : waitingForTurn ? "Start a turn in the main chat first." : ""}
           className="watcher-text-button"
           aria-disabled={primaryUnavailable || undefined}
           onClick={() => {

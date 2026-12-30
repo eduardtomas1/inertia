@@ -38,7 +38,7 @@ const MAX_REPLY_BYTES = 2 * 1_024;
 const FRAME_RESERVE_BYTES = 1_024;
 const HARD_CAP_MARKER = "\n\n[This check was cut at its size limit by Inertia.]";
 const EARLIER_TEXT_MARKER = "[… earlier text left out by Inertia]";
-const PAGE_LIMIT_LINE = "More activity followed than this check reads. Inertia left it out; use inertia_request_context to read the rest.";
+const PAGE_LIMIT_LINE = "More activity followed than this check reads.";
 const HUNK_SHORTENED_LINE = "> [hunk shortened by Inertia]";
 const READ_TOOLS_LINE = "Read whole files with your own read tools.";
 const FORWARDED_NOTE_LINE = "The user started this turn by forwarding a watcher's note; it is not the user's own request.";
@@ -507,13 +507,16 @@ export function buildWatcherDigest(
     ? source.activitiesByIds(watchedId, base.pendingRunningIds).filter((activity) => activity.turnId === turn.id)
     : [];
   const rereadIds = new Set(reread.map(({ id }) => id));
-  const fresh = source.activitiesAfter(
+  const activityPage = source.activitiesAfter(
     watchedId,
     turn.id,
     { at: base.activityAt, id: base.activityId },
-    MAX_WATCHER_DIGEST_ACTIVITIES,
-  ).filter(({ id }) => !rereadIds.has(id));
-  const last = fresh.at(-1);
+    MAX_WATCHER_DIGEST_ACTIVITIES + 1,
+  );
+  const moreActivities = activityPage.length > MAX_WATCHER_DIGEST_ACTIVITIES;
+  if (moreActivities) activityPage.pop();
+  const last = activityPage.at(-1);
+  const fresh = activityPage.filter(({ id }) => !rereadIds.has(id));
   const pendingRunningIds = [...new Set(
     [...reread, ...fresh].filter(({ status }) => status === "running").map(({ id }) => id),
   )].slice(0, MAX_WATCHER_PENDING_RUNNING_IDS);
@@ -533,10 +536,12 @@ export function buildWatcherDigest(
         watchedId,
         turn.id,
         { at: base.messageAt, id: base.messageId },
-        MAX_WATCHER_DIGEST_MESSAGES,
+        MAX_WATCHER_DIGEST_MESSAGES + 1,
         MAX_REPLY_BYTES * 2,
       )
     : [];
+  const moreReplies = read.length > MAX_WATCHER_DIGEST_MESSAGES;
+  if (moreReplies) read.pop();
   const quotedBefore = options.openReply ?? null;
   const replies = read.flatMap((reply): DigestReply[] => {
     if (quotedBefore?.messageId !== reply.id || reply.bytes < quotedBefore.bytes) return [reply];
@@ -546,7 +551,7 @@ export function buildWatcherDigest(
   });
   const streaming = isAgentTurnTerminalStatus(turn.status) ? null : read.at(-1) ?? null;
   const lastClosed = streaming ? read.at(-2) : read.at(-1);
-  const moreFollows = fresh.length >= MAX_WATCHER_DIGEST_ACTIVITIES || read.length >= MAX_WATCHER_DIGEST_MESSAGES;
+  const moreFollows = moreActivities || moreReplies;
   const showBrief = sharing.brief && (firstWake || options.sessionFresh);
   const somethingNew = settled.length > 0 || replies.length > 0 || planChanged || (firstWake && (showBrief || showPlan));
   if (!somethingNew && !options.final && options.requested !== true) return null;
@@ -603,11 +608,13 @@ export function buildWatcherDigest(
       ? []
       : [`For the rest of this turn, use inertia_request_context with conversationId=${watchedId} and turnId=${turnRef}.`]),
   ].join(" ");
-  const follows = moreFollows
-    ? [options.lastPage ? PAGE_LIMIT_LINE : "More activity followed; the next check covers it."]
-    : [];
+  const pageLimit = options.contextAccess === false
+    ? PAGE_LIMIT_LINE
+    : `${PAGE_LIMIT_LINE} Inertia left it out; use inertia_request_context to read the rest.`;
+  const follows = moreFollows ? [options.lastPage ? pageLimit : "More activity followed; the next check covers it."] : [];
   const body = [[...header, pointer, ...follows].join("\n"), ...sections.map(({ text }) => text)];
-  if (evidence.length === 0 || (options.requested === true && settled.length === 0 && replies.length === 0 && !planChanged)) {
+  const unchangedRequest = options.requested && !options.includeChanges && settled.length === 0 && replies.length === 0 && !planChanged;
+  if (evidence.length === 0 || unchangedRequest) {
     const ended = isAgentTurnTerminalStatus(turn.status);
     body.push(sequence > 1
       ? `Nothing new since check ${sequence - 1}; ${ended ? `the turn ended with status ${statusLabel(turn.status)}` : "the turn is still running"}.`

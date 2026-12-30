@@ -4,6 +4,7 @@ import { providerIdSchema } from "./contracts/client-command/common";
 import {
   MAX_WATCHER_INSTRUCTIONS_CHARS,
   WATCHER_BUDGET_LIMITS,
+  WATCHER_DELIVERY_POLICIES,
   WATCHER_PRESETS,
   type WatcherBudgetKey,
 } from "./watcher-policy";
@@ -24,7 +25,7 @@ export const WATCHER_WAKE_STATES = ["dispatching", "running", "settled"] as cons
 export const WATCHER_DELIVERY_MODES = ["queue", "steer"] as const;
 export const WATCHER_DELIVERY_STATES = ["queued", "sent", "dismissed", "failed"] as const;
 export const WATCHER_PRIVATE_CONNECT_VISIBILITIES = ["inherit", "hidden"] as const;
-export const WATCHER_DELIVERY_POLICIES = ["manual", "auto"] as const;
+export { WATCHER_DELIVERY_POLICIES };
 export const WATCHER_LIVE_PHASES = ["starting", "reading", "searching", "thinking", "writing", "approval", "question"] as const;
 
 export const WATCHER_NOTE_HISTORY_LABELS = Object.freeze({

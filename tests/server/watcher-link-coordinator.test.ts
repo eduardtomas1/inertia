@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProviderInfo } from "../../src/shared/contracts";
 import type { WatcherAttachPayload } from "../../src/shared/contracts/client-command/watcher";
 import { serverEventSchema } from "../../src/shared/contracts/server-event-schema";
+import { providerNativeModelSelection } from "../../src/shared/model-routing";
 import { DEFAULT_WATCHER_BUDGETS, DEFAULT_WATCHER_SHARING } from "../../src/shared/watcher-policy";
 import { MAX_ACTIVE_WATCHERS } from "../../src/shared/watcher";
+import { productionProviderCapabilityManifests } from "../../src/server/provider/capability-manifest";
 import {
   createConversationCommandHandler,
   type ConversationCommandDependencies,
@@ -156,16 +158,46 @@ describe("watcher link coordinator", () => {
     }
   });
 
-  it("attaches a read-only watcher on every provider with a read-only tier", async () => {
-    for (const providerId of ["codex", "claude", "opencode", "cursor", "kimi", "antigravity", "grok"] as const) {
-      const f = await createWatcherFixture();
-      try {
-        const link = await f.attach({ modelSelection: watcherTestSelection(providerId) });
-        expect(link.readOnly).toBe(true);
-        expect(f.store.conversation(link.watcherConversationId)).toMatchObject({ providerId, interactionMode: "plan", accessMode: "supervised" });
-      } finally {
-        await f.close();
+  it.each(productionProviderCapabilityManifests())("delivers a read-only review exactly once on $harnessId", async ({ providerId, harnessId, capabilities }) => {
+    const modelSelection = { ...providerNativeModelSelection({ providerId, modelId: "test-model" }), harnessId };
+    const f = await createWatcherFixture({ watchedSelection: modelSelection });
+    try {
+      const link = await f.attach({ modelSelection, delivery: "live" });
+      const watcherId = link.watcherConversationId;
+      expect(link.readOnly).toBe(true);
+      expect(f.store.conversation(watcherId)).toMatchObject({ providerId, interactionMode: "plan", accessMode: "supervised" });
+      const turn = await f.startWatchedTurn();
+      f.provider.emit(f.watched.id, { type: "activity", kind: "tool", phase: "completed", label: "Read a.ts", activityId: "read" });
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await vi.waitFor(() => expect(f.provider.runs.has(watcherId)).toBe(true));
+      expect(f.provider.input(watcherId)).toMatchObject({
+        providerId, harnessId, readOnlyProfile: "watcher", prompt: expect.stringContaining("Read a.ts"),
+      });
+      const finding = "Handle a missing token in the parser.";
+      await f.finishTurn(watcherId, finding);
+      const live = capabilities.some(({ id, support }) => id === "follow-up-steer" && support === "native");
+      const receipt = () => f.watchers.coordinator.feed(link.id).items[0]?.delivery;
+      await vi.waitFor(() => expect(receipt()).toMatchObject({ state: live ? "sent" : "queued", automatic: true }));
+      expect(f.provider.steerCalls).toHaveLength(live ? 1 : 0);
+      expect(f.provider.input(f.watched.id).turnId).toBe(turn.id);
+      if (!live) {
+        expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+        await f.finishTurn(f.watched.id, "Done.");
+        await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+        expect(f.provider.input(f.watched.id).turnId).not.toBe(turn.id);
+        expect(f.provider.input(f.watched.id).prompt).toContain(finding);
       }
+      const delivered = f.store.conversationDetail(f.watched.id)!.messages.filter((message) => message.watcherNote);
+      expect(delivered).toMatchObject([{
+        turnId: f.provider.input(f.watched.id).turnId, content: finding, watcherNote: { providerId, linkId: link.id, automatic: true },
+      }]);
+      expect(receipt()).toMatchObject({ state: "sent", mode: live ? "steer" : "queue" });
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+      await f.finishTurn(f.watched.id, "Fixed.");
+      await f.command("watcher.detach", { linkId: link.id });
+      expect(f.linkView(link.id).status).toBe("detached");
+    } finally {
+      await f.close();
     }
   });
 
@@ -598,6 +630,24 @@ describe("watcher link coordinator", () => {
       f.store.archiveConversation(f.watched.id, true);
       f.watchers.observe({ type: "conversation.shell.updated", conversation: f.store.conversationShell(f.watched.id)!, runs: [] } as never);
       expect(f.linkView(link.id)).toMatchObject({ status: "paused", pauseReason: "watched-archived" });
+    } finally {
+      await f.close();
+    }
+  });
+
+  it("keeps live events that arrive between startup and reconciliation", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const link = await f.attach({ delivery: "live" });
+      const runtime = f.restartRuntime();
+      await f.startWatchedTurn();
+      f.provider.emit(f.watched.id, { type: "activity", kind: "tool", phase: "completed", label: "Read a.ts", activityId: `a-${++sequence}` });
+      await f.advance(WATCHER_PENDING_PUBLISH_MS);
+      expect(f.linkView(link.id).counters.eventsPending).toBe(1);
+      runtime.resume();
+      expect(f.linkView(link.id).counters.eventsPending).toBe(1);
+      await f.advance(WATCHER_SETTLE_DELAY_MS);
+      await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
     } finally {
       await f.close();
     }

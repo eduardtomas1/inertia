@@ -25,6 +25,9 @@ const NOTE_ANSWER = "Restored the empty-line test in tests/parser.test.ts.";
 const DISMISSED = "The diff stat lists only src/parser.ts.";
 const FOLLOW_UP = "Add a changelog line for the parser fix.";
 const AUTO_FINDING = "The changelog line names the lexer, but the fix is in src/parser.ts.";
+const LIVE_BRIEF = "Check that the parser preserves quoted values.";
+const LIVE_FINDING = "Trimming the quoted value removes a space that belongs to the field.";
+const LIVE_ANSWER = "I moved trimming outside the quotes and the quoted-space test now passes.";
 const WATCHER_GUARD_DEADLINE_MS = 10_000;
 const CHECK_SETTLE_TIMEOUT_MS = TURN_GIT_ARTIFACT_FINALIZATION_TIMEOUT_MS + 2 * WATCHER_GUARD_DEADLINE_MS;
 const TURN_CAPTURE_TIMEOUT_MS = TURN_GIT_ARTIFACT_FINALIZATION_TIMEOUT_MS;
@@ -118,6 +121,16 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     if (active) finish(active, "interrupted", null);
     return;
   }
+  if (message.method === "turn/steer") {
+    const note = (message.params.input || []).map((item) => item.text || "").join("\\n");
+    if (!active || active.settled || active.id !== message.params.expectedTurnId || active.threadId !== message.params.threadId) {
+      return send({ id: message.id, error: { code: -32600, message: "No matching active turn." } });
+    }
+    if (note.includes("[inertia-watcher-note]") && note.includes(${JSON.stringify(LIVE_FINDING)})) {
+      active.feedback = (active.feedback || 0) + 1;
+    }
+    return send({ id: message.id, result: { turnId: active.id } });
+  }
   if (message.method !== "turn/start") {
     if (message.id !== undefined) send({ id: message.id, result: {} });
     return;
@@ -131,6 +144,11 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (message.params.outputSchema) return finish(turn, "completed", JSON.stringify({ title: "Parser cleanup" }));
   if (watcherThreads.has(message.params.threadId) || text.includes("[inertia-watcher]")) return waitFor(turn, claimReply, (reply) => finish(turn, "completed", reply));
   if (text.includes("[inertia-watcher-note]")) return finish(turn, "completed", ${JSON.stringify(NOTE_ANSWER)});
+  if (text.includes(${JSON.stringify(LIVE_BRIEF)})) {
+    command(turn, 0, ["", "npm test -- quoted-space", "Expected 'apple ', received 'apple'"]);
+    return waitFor(turn, gate("live-finish"), () => finish(turn, "completed",
+      turn.feedback === 1 ? ${JSON.stringify(LIVE_ANSWER)} : "The watcher did not steer this turn exactly once."));
+  }
   runSteps(turn, 0);
 });
 `;
@@ -263,6 +281,11 @@ test.describe("watcher on the fake Codex route", () => {
     expect(bounds!.y).toBeGreaterThanOrEqual(0);
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(900);
     await capture(info, "attach-dialog-light");
+    const delivery = dialog.getByRole("radiogroup", { name: "Send findings" });
+    await delivery.getByRole("radio", { name: "Live" }).click();
+    await expect(delivery).toHaveAccessibleDescription(/while the agent works/u);
+    await capture(info, "attach-live-light");
+    await delivery.getByRole("radio", { name: "Manual" }).click();
 
     const framesBeforeAttach = sentFrames.length;
     await attach.click();
@@ -284,6 +307,7 @@ test.describe("watcher on the fake Codex route", () => {
     }).toBeGreaterThanOrEqual(-1);
     await expect(handle()).toHaveCount(0);
     await expect(dock().getByText(/No checks yet/u)).toBeVisible();
+    await expect(dock().getByText(/when this turn ends/u)).toBeVisible();
     await capture(info, "gif-02-dock-open");
     await capture(info, "dock-empty-light");
     expect(app.rendererErrors).toEqual([]);
@@ -497,12 +521,12 @@ test.describe("watcher on the fake Codex route", () => {
     const page = app.page;
     await dock().getByRole("button", { name: "More watcher actions" }).click();
     const menu = page.getByRole("menu", { name: "More watcher actions" });
-    const toggle = menu.getByRole("menuitemcheckbox", { name: "Send findings automatically" });
+    const toggle = menu.getByRole("menuitemradio", { name: "Send after turn" });
     await expect(toggle).toHaveAttribute("aria-checked", "false");
     await capture(info, "dock-menu-light");
     await toggle.click();
     await expect(menu).toHaveCount(0);
-    await expect(phase()).toHaveText(/ · Reviewer · Sends findings automatically$/u);
+    await expect(phase()).toHaveText(/ · Reviewer · Sends after turn$/u);
     await capture(info, "dock-auto-send-light");
 
     await queueWatcherReply(AUTO_FINDING);
@@ -536,9 +560,98 @@ test.describe("watcher on the fake Codex route", () => {
 
     await dock().getByRole("button", { name: "More watcher actions" }).click();
     await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await toggle.click();
+    await menu.getByRole("menuitemradio", { name: "Send manually" }).click();
     await expect(phase()).toHaveText(/ · Reviewer · Watching$/u);
     expect(app.rendererErrors).toEqual([]);
+  });
+
+  test("steers the main agent with a live finding before its first command turn ends", async ({ browserName: _browserName }, info) => {
+    test.setTimeout(info.timeout + TURN_START_TIMEOUT_MS + 2 * CHECK_SETTLE_TIMEOUT_MS);
+    const page = app.page;
+    const composer = page.getByRole("region", { name: "Message composer" });
+    await dock().getByRole("button", { name: "More watcher actions" }).click();
+    await page.getByRole("menuitemradio", { name: "Send live feedback" }).click();
+    await expect(phase()).toHaveText(/ · Reviewer · Live feedback$/u);
+    await queueWatcherReply(LIVE_FINDING);
+    await composer.getByRole("textbox", { name: "Message" }).fill(LIVE_BRIEF);
+    await composer.getByRole("button", { name: "Send message" }).click();
+    const stop = composer.getByRole("button", { name: /^Stop/u });
+    await expect(stop).toBeVisible({ timeout: TURN_START_TIMEOUT_MS });
+    const card = dock().getByRole("article", { name: LIVE_FINDING });
+    await expect(card.locator(".watcher-finding-status")).toHaveText(/automatically · into the running turn$/u, {
+      timeout: CHECK_SETTLE_TIMEOUT_MS,
+    });
+    await expect(stop).toBeVisible();
+    const feedback = page.locator(".turn-follow-up-row").filter({ hasText: LIVE_FINDING });
+    await expect(feedback).toHaveCount(1);
+    await expect(feedback.getByText("From watcher", { exact: true })).toBeVisible();
+    await capture(info, "dock-live-steer-light");
+    await queueWatcherReply("SILENT");
+    await gate("live-finish");
+    await expect(page.getByText(LIVE_ANSWER, { exact: true })).toBeVisible({ timeout: TURN_START_TIMEOUT_MS });
+    await expect(stop).toHaveCount(0);
+    await expect(feedEntries().first().locator("summary")).toHaveText(/nothing to report/u, { timeout: CHECK_SETTLE_TIMEOUT_MS });
+    await expectCheckSettled();
+    await capture(info, "dock-live-complete-light");
+    await dock().getByRole("button", { name: "More watcher actions" }).click();
+    await page.getByRole("menuitemradio", { name: "Send manually" }).click();
+    await expect(phase()).toHaveText(/ · Reviewer · Watching$/u);
+    expect(app.rendererErrors).toEqual([]);
+  });
+
+  test("opens the failed check in the watcher chat and recovers on the next check", async ({ browserName: _browserName }, info) => {
+    test.setTimeout(info.timeout + 2 * CHECK_SETTLE_TIMEOUT_MS);
+    const page = app.page;
+    const check = dock().getByRole("button", { name: "Check now" });
+    await queueWatcherReply("");
+    await check.click();
+    const failure = feedEntries().first();
+    await expect(failure.getByText("The check failed.")).toBeVisible({ timeout: CHECK_SETTLE_TIMEOUT_MS });
+    const open = failure.getByRole("button", { name: "Open watcher chat" });
+    await expect(open).toBeVisible();
+    await capture(info, "dock-check-failed");
+    await open.click();
+    const close = page.getByRole("button", { name: /^Close split chat Watcher · Reviewer/u });
+    await expect(close).toBeVisible();
+    await close.click();
+    await expect(page.getByRole("main", { name: "Split conversation workspace" })).toHaveCount(0);
+    if (!await dock().isVisible()) await handle().click();
+    await queueWatcherReply("SILENT");
+    await check.click();
+    await expect(feedEntries().first().locator("summary")).toHaveText(/nothing to report/u, { timeout: CHECK_SETTLE_TIMEOUT_MS });
+    await expect(dock().getByRole("button", { name: "Open watcher chat" })).toHaveCount(0);
+    await expectCheckSettled();
+    await capture(info, "dock-check-recovered");
+    expect(app.rendererErrors).toEqual([]);
+  });
+
+  test("scrolls the watcher menu without moving the zoomed sheet", async () => {
+    const page = app.page;
+    const frame = page.locator(".watcher-dock-frame");
+    const zoom = (factor: number) => app.electronApp.evaluate(({ BrowserWindow }, value) => {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.setZoomFactor(value);
+    }, factor);
+    try {
+      await zoom(1.75);
+      await expect(frame).toHaveAttribute("data-presentation", "sheet");
+      if (await handle().getAttribute("aria-expanded") === "false") await handle().click();
+      await dock().getByRole("button", { name: "More watcher actions" }).click();
+      const menu = page.getByRole("menu", { name: "More watcher actions" });
+      const items = menu.getByRole("menuitem");
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press("End");
+      await expect(items.last()).toBeFocused();
+      await expect(items.last()).toBeInViewport({ ratio: 0.99 });
+      await expect(dock().getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 0.99 });
+      await expect.poll(() => menu.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      await page.keyboard.press("Home");
+      await expect(items.first()).toBeFocused();
+      await expect(items.first()).toBeInViewport({ ratio: 0.99 });
+      await page.keyboard.press("Escape");
+    } finally {
+      await zoom(1);
+      await expect(frame).toHaveAttribute("data-presentation", "inline");
+    }
   });
 
   test("opens as a sheet between the chat and an open right panel", async ({ browserName: _browserName }, info) => {

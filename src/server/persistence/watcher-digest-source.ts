@@ -55,6 +55,9 @@ interface WatcherDigestSourceContext {
 const ACTIVITY_COLUMNS = `id, conversation_id, run_id, turn_id, kind, title,
   substr(detail, 1, ${MAX_WATCHER_ACTIVITY_DETAIL_CHARS}) AS detail, status, created_at`;
 const USAGE_LIMITED_SQL = "EXISTS (SELECT 1 FROM usage_limited_turns WHERE usage_limited_turns.turn_id = agent_turns.id)";
+const RETAINED_TURN_SQL = `NOT EXISTS (
+  SELECT 1 FROM orchestration_v2_entities WHERE kind = 'rolled-back-turn' AND id = agent_turns.id
+)`;
 const MESSAGE_BYTES_SQL = `length(CAST(messages.content AS BLOB)) + COALESCE((
   SELECT SUM(length(CAST(chunks.content AS BLOB))) FROM message_content_chunks AS chunks
   WHERE chunks.message_id = messages.id
@@ -70,7 +73,7 @@ export class WatcherDigestSource {
   turn(conversationId: string, turnId: string): AgentTurn | null {
     const row = cachedStatement(this.context.database, `
       SELECT agent_turns.*, ${USAGE_LIMITED_SQL} AS usage_limited
-      FROM agent_turns WHERE id = ? AND conversation_id = ?
+      FROM agent_turns WHERE id = ? AND conversation_id = ? AND ${RETAINED_TURN_SQL}
     `).get(turnId, conversationId) as (AgentTurnRow & { usage_limited: number }) | undefined;
     return row ? agentTurnFromRow(row) : null;
   }
@@ -78,7 +81,7 @@ export class WatcherDigestSource {
   latestTurn(conversationId: string): AgentTurn | null {
     const row = cachedStatement(this.context.database, `
       SELECT agent_turns.*, ${USAGE_LIMITED_SQL} AS usage_limited
-      FROM agent_turns WHERE conversation_id = ?
+      FROM agent_turns WHERE conversation_id = ? AND ${RETAINED_TURN_SQL}
       ORDER BY requested_at DESC, id DESC LIMIT 1
     `).get(conversationId) as (AgentTurnRow & { usage_limited: number }) | undefined;
     return row ? agentTurnFromRow(row) : null;
@@ -87,7 +90,7 @@ export class WatcherDigestSource {
   turnBefore(conversationId: string, turn: Pick<AgentTurn, "id" | "requestedAt">): AgentTurn | null {
     const row = cachedStatement(this.context.database, `
       SELECT agent_turns.*, ${USAGE_LIMITED_SQL} AS usage_limited
-      FROM agent_turns WHERE conversation_id = ? AND (requested_at < ? OR (requested_at = ? AND id < ?))
+      FROM agent_turns WHERE conversation_id = ? AND (requested_at < ? OR (requested_at = ? AND id < ?)) AND ${RETAINED_TURN_SQL}
       ORDER BY requested_at DESC, id DESC LIMIT 1
     `).get(conversationId, turn.requestedAt, turn.requestedAt, turn.id) as (AgentTurnRow & { usage_limited: number }) | undefined;
     return row ? agentTurnFromRow(row) : null;
@@ -99,7 +102,7 @@ export class WatcherDigestSource {
     cursor: WatcherActivityCursor,
     limit: number,
   ): AgentActivity[] {
-    const bounded = boundedLimit(limit, MAX_WATCHER_DIGEST_ACTIVITIES);
+    const bounded = boundedLimit(limit, MAX_WATCHER_DIGEST_ACTIVITIES + 1);
     if (bounded === 0) return [];
     const rows = cursor.at === null
       ? cachedStatement(this.context.database, `
@@ -133,7 +136,7 @@ export class WatcherDigestSource {
     limit: number,
     maximumBytes: number,
   ): WatcherDigestMessage[] {
-    const bounded = boundedLimit(limit, MAX_WATCHER_DIGEST_MESSAGES);
+    const bounded = boundedLimit(limit, MAX_WATCHER_DIGEST_MESSAGES + 1);
     if (bounded === 0) return [];
     const rows = (cursor.at === null
       ? cachedStatement(this.context.database, `

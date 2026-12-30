@@ -55,7 +55,7 @@ interface WatcherRuntimeDependencies {
   store: RuntimeStore;
   turns: WatcherRuntimeTurns;
   providers: Pick<TurnProviderRuntime, "resolveModelRoute">;
-  backendProfileController: Pick<BackendProfileController, "validateSelection" | "readiness">;
+  backendProfileController: Pick<BackendProfileController, "validateSelection" | "readiness" | "prepareCursorSdk">;
   providerInfo(): readonly ProviderInfo[];
   policy: WatcherTurnPolicy;
   interaction?: TurnInteractionCommandDependencies;
@@ -214,11 +214,13 @@ export function createWatcherRuntime(dependencies: WatcherRuntimeDependencies): 
     route,
     scheduler: {
       track: (linkId, options) => {
-        wakeScheduler.track(linkId, options);
-        const watcherId = store.watcherLinks.get(linkId)?.watcherConversationId;
-        if (watcherId) wakeScheduler.deferWhile(linkId, () => turns.isActive(watcherId));
+        const link = store.watcherLinks.get(linkId);
+        if (!link) return;
+        wakeScheduler.track(linkId, { ...options, live: link.delivery === "live" ? link.sharing : null });
+        wakeScheduler.deferWhile(linkId, () => turns.isActive(link.watcherConversationId));
       },
       requestWake: (linkId, trigger) => wakeScheduler.requestWake(linkId, trigger),
+      pendingEvents: (linkId) => wakeScheduler.pendingEvents(linkId),
       pause: (linkId, options) => wakeScheduler.pause(linkId, options),
       resume: (linkId) => {
         runner.resumed(linkId);
@@ -228,6 +230,7 @@ export function createWatcherRuntime(dependencies: WatcherRuntimeDependencies): 
       onWatchedTurnSettled: (linkId, turnId) => wakeScheduler.onWatchedTurnSettled(linkId, turnId),
     },
     forgetLink: forget,
+    withdrawAutomaticNotes: (link) => delivery.withdrawAutomaticNotes(link),
     index,
     broadcast: (event) => dependencies.broadcast(event),
     broadcastSnapshot: () => dependencies.broadcastSnapshot(),
@@ -288,6 +291,11 @@ export function createWatcherRuntime(dependencies: WatcherRuntimeDependencies): 
   const handler = createWatcherCommandHandler({ coordinator, delivery, send: dependencies.send });
   for (const link of store.watcherLinks.active()) {
     index.track(link);
+    if (link.status === "paused") wakeScheduler.pause(link.id, { finalPass: link.pauseReason === "wake-budget" });
+    if (link.delivery === "live") {
+      wakeScheduler.track(link.id, { live: link.sharing, watchedTurnId: link.cursor.turnId });
+      wakeScheduler.deferWhile(link.id, () => turns.isActive(link.watcherConversationId));
+    }
     if (link.quietSince !== null) quietLinks.add(link.id);
   }
 

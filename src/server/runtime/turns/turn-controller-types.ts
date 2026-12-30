@@ -289,6 +289,7 @@ export interface ReadOnlyWatcherTurn {
 }
 
 export interface FollowUpSteerOptions {
+  canSteer?: () => boolean;
   providerContent?: string;
   watcherNote?: WatcherNoteAttribution;
   delegatedCompletion?: import("../../../shared/orchestration-delegation").DelegatedCompletionAttribution;

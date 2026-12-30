@@ -34,6 +34,7 @@ import {
   type WatcherWakeTrigger,
 } from "../../shared/watcher";
 import { measuredProcessedTokens } from "../usage-dashboard";
+import { hasIncompleteWorktreeSetup } from "../workspace-path-authority";
 import { requireTimestamp } from "./codecs";
 import type { ConversationContextTurnReads } from "./conversation-context-turn-reads";
 import type { ConversationRepository } from "./conversation-repository";
@@ -213,12 +214,20 @@ export class WatcherLinkRepository {
         }
         return { link: existing, conversation: this.context.conversations.get(existing.watcherConversationId), created: false };
       }
-      const watched = this.database.prepare("SELECT id, project_id, archived_at FROM conversations WHERE id = ?")
-        .get(input.link.watchedConversationId) as { id: string; project_id: string; archived_at: string | null } | undefined;
+      const watched = this.database.prepare("SELECT id, project_id, archived_at, worktree_path FROM conversations WHERE id = ?")
+        .get(input.link.watchedConversationId) as {
+          id: string; project_id: string; archived_at: string | null; worktree_path: string | null;
+        } | undefined;
       if (!watched) throw new WatcherPolicyError("The chat to watch no longer exists.");
       if (watched.archived_at !== null) throw new WatcherPolicyError(WATCHER_ARCHIVED_REFUSAL);
       if (watched.project_id !== input.conversation.projectId) {
         throw new WatcherPolicyError("A watcher must belong to the main chat's project.");
+      }
+      if (hasIncompleteWorktreeSetup(this.database, watched.id)) {
+        throw new WatcherPolicyError("Finish worktree setup before adding a watcher.");
+      }
+      if (watched.worktree_path !== (input.conversation.options.worktreePath ?? null)) {
+        throw new WatcherPolicyError("A watcher must share the main chat's worktree.");
       }
       const watchedPolicy = this.policyForConversation(watched.id);
       if (watchedPolicy && watchedPolicy.status !== "detached") {

@@ -136,7 +136,10 @@ function isolatedEnvironment(
   version2: boolean,
 ): NodeJS.ProcessEnv {
   // The credential-free base drops every inherited npm_config_* spelling, so
-  // this is the child's only npm cache setting on case-insensitive Windows.
+  // these are the child's only npm settings on case-insensitive Windows.
+  // OpenCode's embedded npm install can hang in its audit step until the
+  // plugin-allowed deadline, which also keeps an app update from installing.
+  // The proof root is discarded, so an audit of it has no use.
   const environment = credentialFreeProviderEnvironment(source);
   const home = join(root, "home");
   const temporary = join(root, "tmp");
@@ -152,6 +155,7 @@ function isolatedEnvironment(
     APPDATA: join(root, "appdata"),
     HOME: home,
     LOCALAPPDATA: join(root, "local-appdata"),
+    npm_config_audit: "false",
     npm_config_cache: npmCache,
     OPENCODE_CONFIG_DIR: configDirectory,
     OPENCODE_DISABLE_AUTOUPDATE: "1",

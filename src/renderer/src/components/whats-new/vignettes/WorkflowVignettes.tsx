@@ -63,7 +63,7 @@ export function BriefVignette({ playing }: VignetteProps): React.JSX.Element {
         <div className="vg-field"><small>Decisions</small>Save a draft after each step.</div>
         <div className="vg-field">
           <small>Simplify sign-up</small>
-          <div className="vg-step"><GitBranch size={15} />{scene === "start" ? "From chat" : "shorter-signup"}</div>
+          <div className="vg-step"><GitBranch size={14} />{scene === "start" ? "From chat" : "shorter-signup"}</div>
         </div>
         <div className="vg-options">
           {scene === "result" ? <Step done>Saved</Step> : <span className="primary-button">Save changes</span>}

@@ -126,6 +126,7 @@ interface WatcherDeliveryUpdate {
   deliveryId?: string | null;
   automatic?: boolean;
   deliveredMessageId?: string | null;
+  unreadMessageId?: string | null;
   queuedMessageId?: string | null;
 }
 
@@ -613,7 +614,10 @@ export class WatcherLinkRepository {
     return this.database.transaction(() => {
       const wake = this.getWake(wakeId);
       if (!wake || wake.state !== "settled" || wake.outcome !== "finding" || wake.finding === null) return null;
-      if (!DELIVERY_TRANSITIONS[wake.delivery?.state ?? "none"].includes(update.state)) return null;
+      if (update.unreadMessageId != null) {
+        if (wake.delivery?.state !== "sent" || wake.delivery.mode !== "steer" || update.mode !== "steer"
+          || update.state !== "failed" || wake.deliveredMessageId !== update.unreadMessageId) return null;
+      } else if (!DELIVERY_TRANSITIONS[wake.delivery?.state ?? "none"].includes(update.state)) return null;
       this.database.prepare(`
         UPDATE watcher_wakes
         SET delivery_mode = ?, delivery_state = ?, delivery_detail = ?,

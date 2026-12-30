@@ -1425,19 +1425,37 @@ describe("follow-ups the agent accepted but never read (T3 e8c4824b7)", () => {
     } finally { await f.close(); }
   });
 
+  it("keeps an unread follow-up waiting through a read-only review and retries automatically", async () => {
+    const f = await fixture({}, realClock);
+    try {
+      startRunning(f);
+      const { steerId, message } = await steer(f, "Check the last line.");
+      const reviewing = vi.spyOn(f.dependencies.isolatedRuns, "has").mockReturnValue(true);
+      complete(f, { unreadFollowUps: [steerId] });
+      await f.drain();
+      expect(unreadRows(f)).toMatchObject([{ state: "waiting", error: null }]);
+      expect(f.provider.runCount).toBe(1);
+      reviewing.mockReturnValue(false);
+      await vi.waitFor(() => expect(f.provider.runCount).toBe(2), { timeout: 4_000 });
+      expect(f.store.latestAgentTurnForConversation(f.conversationId)!.userMessageId).toBe(message.id);
+      complete(f);
+      await f.drain();
+      expect(unreadRows(f)).toEqual([]);
+    } finally { await f.close(); }
+  });
+
   it.each(["remove", "send now"] as const)("blocks a refused follow-up visibly, and %s clears it without a boot loop", async (action) => {
     const f = await fixture({}, realClock);
     try {
       startRunning(f);
       const { steerId, message } = await steer(f, "Also look at this.");
-      f.dependencies.isolatedRuns = { has: () => true } as unknown as TurnInteractionCommandDependencies["isolatedRuns"];
+      f.dependencies.verifyProviderInstallation = vi.fn().mockRejectedValueOnce(new Error("Provider unavailable."));
       complete(f, { unreadFollowUps: [steerId] });
       await f.drain();
       const [row] = unreadRows(f);
-      expect(row).toMatchObject({ state: "blocked", error: expect.stringContaining("read-only review") });
+      expect(row).toMatchObject({ state: "blocked", error: expect.stringContaining("provider readiness") });
       await restart(f);
       expect(f.provider.runCount).toBe(1);
-      f.dependencies.isolatedRuns = { has: () => false } as unknown as TurnInteractionCommandDependencies["isolatedRuns"];
       await f.command(action === "remove" ? "message.queue.remove" : "message.queue.send", row!.id);
       await f.drain();
       if (action === "remove") {

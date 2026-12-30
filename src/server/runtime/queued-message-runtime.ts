@@ -84,7 +84,7 @@ export interface DelegatedQueueHooks {
 interface QueuedMessageRuntimeOptions {
   signal: AbortSignal;
   track<T>(operation: () => Promise<T>): Promise<T>;
-  onWatcherNoteUndelivered?(note: WatcherNoteAttribution, reason: string): void;
+  onWatcherNoteUndelivered?(note: WatcherNoteAttribution, reason: string, unreadMessageId: string | null): void;
   cancelStaleWatcherNote?(conversationId: string, itemId: string): boolean;
   cancelStaleChildQuestionWake?(conversationId: string, itemId: string, wake: ChildQuestionWakeAttribution): boolean;
   cancelStaleScheduledTask?(conversationId: string, itemId: string, scheduledTask: ScheduledTaskQueueAttribution): boolean;
@@ -155,9 +155,9 @@ export function createQueuedMessageRuntime(
     return conversation;
   };
 
-  const undelivered = (entry: { watcherNote?: WatcherNoteAttribution }, reason: string): void => {
-    if (!entry.watcherNote) return;
-    try { options.onWatcherNoteUndelivered?.(entry.watcherNote, reason); } catch { /* ignore */ }
+  const undelivered = (note: WatcherNoteAttribution | undefined, reason: string, unreadMessageId: string | null = null): void => {
+    if (!note) return;
+    try { options.onWatcherNoteUndelivered?.(note, reason, unreadMessageId); } catch {}
   };
 
   const scheduledCancelled = (itemId: string, reason: string): void => {
@@ -178,7 +178,7 @@ export function createQueuedMessageRuntime(
     } else {
       store.queuedMessages.block(conversationId, entry.id, detail);
     }
-    undelivered(entry, detail);
+    undelivered(entry.watcherNote, detail);
     scheduledCancelled(entry.id, detail);
   };
 
@@ -288,7 +288,7 @@ export function createQueuedMessageRuntime(
     }
     if (options.signal.aborted || turns.isClosing() || turns.isActive(conversationId) || options.compacting?.(conversationId)) return false;
     const conversation = store.conversation(conversationId);
-    if (store.orchestration.hasPendingCleanup(conversationId)) {
+    if (store.orchestration.hasPendingCleanup(conversationId) || dependencies.isolatedRuns.has(conversationId)) {
       retryAfterDelay(conversationId);
       return false;
     }
@@ -475,7 +475,7 @@ export function createQueuedMessageRuntime(
         blockItem,
       });
       if (error instanceof RuntimeRequestError && error.code === QUEUE_ATTRIBUTION_STALE_CODE) {
-        undelivered(fresh, error.message);
+        undelivered(watcherNote, error.message, fresh.userMessageId);
       }
     } finally {
       changed(conversationId);
@@ -1000,7 +1000,8 @@ export function createQueuedMessageRuntime(
         void schedule(conversationId).catch(() => undefined);
       } else if (intake.kind === "removed") {
         const removed = intake.removed;
-        undelivered(removed, WATCHER_NOTE_REMOVED_REASON);
+        const note = removed.userMessageId ? unreadFollowUpMessage(conversationId, removed.userMessageId)?.watcherNote : removed.watcherNote;
+        undelivered(note, WATCHER_NOTE_REMOVED_REASON, removed.userMessageId);
         scheduledCancelled(removed.id, "Removed from the chat queue.");
         const candidates = removed.attachments.map(({ id }) => id);
         const referenced = store.referencedAttachmentIds(candidates);

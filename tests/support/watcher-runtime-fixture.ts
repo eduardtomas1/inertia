@@ -298,7 +298,7 @@ export async function createWatcherFixture(options: WatcherFixtureOptions = {}) 
       void task.finally(() => tasks.delete(task)).catch(() => undefined);
       return task;
     },
-    onWatcherNoteUndelivered: (note, reason) => watchers?.delivery.noteUndelivered(note, reason),
+    onWatcherNoteUndelivered: (...args) => watchers?.delivery.noteUndelivered(...args),
     cancelStaleWatcherNote: (conversationId, itemId) => watchers?.delivery.cancelIfStale(conversationId, itemId) ?? false,
   });
   const capture = vi.fn(options.captureFingerprint

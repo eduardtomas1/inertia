@@ -217,7 +217,7 @@ export function createTurnRuntime(
   let usageRuntime: ReturnType<typeof usageLimitsRuntime> | undefined;
   queuedMessages = createQueuedMessageRuntime(turnInteractionDependencies, {
     signal: runtimeLifetimeAbort.signal, track: admitBackgroundWork,
-    onWatcherNoteUndelivered: (note, reason) => boot.watchers?.delivery.noteUndelivered(note, reason),
+    onWatcherNoteUndelivered: (...args) => boot.watchers?.delivery.noteUndelivered(...args),
     cancelStaleWatcherNote: (conversationId, itemId) => boot.watchers?.delivery.cancelIfStale(conversationId, itemId) ?? false,
     cancelStaleChildQuestionWake: (conversationId, itemId, wake) => delegation?.cancelStaleChildQuestionWake(conversationId, itemId, wake) ?? false,
     cancelStaleScheduledTask: (conversationId, itemId, scheduledTask) => scheduledTasks?.service.cancelIfStale(conversationId, itemId, scheduledTask) ?? false,

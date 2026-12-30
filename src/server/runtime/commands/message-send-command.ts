@@ -375,6 +375,12 @@ export async function sendMessageCommand(
   return "handled";
 }
 
+function assertNoIsolatedRun(dependencies: TurnInteractionCommandDependencies, conversationId: string): void {
+  if (dependencies.isolatedRuns.has(conversationId)) {
+    throw new RuntimeRequestError("Wait for the current run or read-only review to finish first.", MESSAGE_ADMISSION_UNAVAILABLE);
+  }
+}
+
 function routeMessageSend(
   dependencies: TurnInteractionCommandDependencies,
   command: MessageSendCommand,
@@ -440,9 +446,7 @@ function routeMessageSend(
     }
     return { kind: "after-turn" };
   }
-  if (dependencies.isolatedRuns.has(conversation.id)) {
-    throw new RuntimeRequestError("Wait for the current run or read-only review to finish first.");
-  }
+  assertNoIsolatedRun(dependencies, conversation.id);
   const db = dependencies.store.orchestration?.effects?.connection;
   if (db && hasIncompleteWorktreeSetup(db, conversation.id)) {
     throw new RuntimeRequestError("Retry worktree setup or choose a workspace before sending.");
@@ -884,6 +888,7 @@ async function startNewTurn(input: NewTurnInput): Promise<void> {
     } else if (latestConversation.archivedAt != null) {
       throw new RuntimeRequestError("Archived chats are read-only until restored.");
     }
+    assertNoIsolatedRun(dependencies, conversation.id);
     if (dependencies.watcherDelivery?.note.automatic) {
       const item = dependencies.queuedMessage;
       const reason = watcherNoteStaleReason(

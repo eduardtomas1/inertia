@@ -757,6 +757,7 @@ export function resolveTurnRequest(
     latestTurnId: latestTurn?.id ?? null, sessionHeldLatestTurn: () => canResume && instructionDelivery.latestTurnHeldBySession() });
   const turnInstructions = [
     ...erpBuild.due,
+    ...(sdkOffer && toolOffer ? [DESKTOP_INSTRUCTION] : []),
     ...watcherInstructions,
     ...(interruptedTurnId === null ? [] : [runtimeInterruptionInstruction(
       sharesInterruptionEndpoint(

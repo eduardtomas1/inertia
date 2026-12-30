@@ -255,6 +255,7 @@ export async function createWatcherFixture(options: WatcherFixtureOptions = {}) 
     captureGitArtifacts: ({ turn }) => { gitArtifacts.push(turn.id); },
     onReadOnlyViolation: (turn, violation) => watchers?.onReadOnlyViolation(turn, violation),
     onPlanHandoff: (turn, text) => watchers?.onPlanHandoff(turn, text),
+    onWatcherNoteUndelivered: (...args) => watchers?.delivery.noteUndelivered(...args),
     onTurnSettled: async (turn) => {
       queue?.onTurnSettled(turn);
       await watchers?.onTurnSettled(turn);
@@ -298,7 +299,7 @@ export async function createWatcherFixture(options: WatcherFixtureOptions = {}) 
       void task.finally(() => tasks.delete(task)).catch(() => undefined);
       return task;
     },
-    onWatcherNoteUndelivered: (note, reason) => watchers?.delivery.noteUndelivered(note, reason),
+    onWatcherNoteUndelivered: (...args) => watchers?.delivery.noteUndelivered(...args),
     cancelStaleWatcherNote: (conversationId, itemId) => watchers?.delivery.cancelIfStale(conversationId, itemId) ?? false,
   });
   const capture = vi.fn(options.captureFingerprint

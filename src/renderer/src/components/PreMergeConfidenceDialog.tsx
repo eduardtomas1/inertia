@@ -1,12 +1,13 @@
 import { INTERFACE_LOCALE } from "../lib/locale";
 import { CircleAlert, ExternalLink, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type {
   GitPreMergeConfidence,
   ServerEvent,
 } from "@shared/contracts";
+import type { PullRequestFollow } from "@shared/pull-request-follow";
 import { useBusyTriggerFocus } from "../hooks/useBusyTriggerFocus";
 import { useNativePreviewSuspension } from "../hooks/useNativePreviewSuspension";
 import type { CommandWithoutId } from "../lib/runtimeCommands";
@@ -25,7 +26,7 @@ interface PreMergeConfidenceDialogProps {
   open: boolean;
   projectId: string;
   conversationId?: string;
-  pullRequestFollow?: import("@shared/pull-request-follow").PullRequestFollow;
+  pullRequestFollow?: PullRequestFollow;
   repositoryPath: string;
   authorityRef: string;
   run: (key: string, command: CommandWithoutId) => Promise<ServerEvent>;
@@ -57,7 +58,8 @@ export function PreMergeConfidenceDialog({
   run,
   onClose,
 }: PreMergeConfidenceDialogProps): React.JSX.Element | null {
-  const [snapshot, setConfidence] = useState<GitPreMergeConfidence | null>(null);
+  const [report, setReport] = useState<{ snapshot: GitPreMergeConfidence; followAtStart?: PullRequestFollow } | null>(null);
+  const snapshot = report?.snapshot ?? null;
   const [invalidated, setInvalidated] = useState(false);
   const [lastSuccessfulAt, setLastSuccessfulAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,7 +71,8 @@ export function PreMergeConfidenceDialog({
   const holdRefreshFocus = useBusyTriggerFocus(loading, closeRef, refreshRef);
   useNativePreviewSuspension(open);
 
-  const load = useCallback(async (): Promise<void> => {
+  const followOnOpen = useEffectEvent(() => pullRequestFollow);
+  const load = useCallback(async (followAtStart?: PullRequestFollow): Promise<void> => {
     const revision = ++requestRevision.current;
     setLoading(true);
     setError(null);
@@ -91,13 +94,13 @@ export function PreMergeConfidenceDialog({
         const collected = Date.parse(next.generatedAt);
         if (next.state === "ready" && next.requiredChecks.state !== "unknown"
           && Number.isFinite(collected) && collected <= Date.now()) setLastSuccessfulAt(collected);
-        setConfidence(next);
+        setReport({ snapshot: next, followAtStart });
         setInvalidated(false);
         setClock(Date.now());
       }
     } catch (reason) {
       if (revision === requestRevision.current) {
-        setConfidence(null);
+        setReport(null);
         setError(reason instanceof Error
           ? reason.message
           : "Pre-merge evidence could not be loaded.");
@@ -117,10 +120,10 @@ export function PreMergeConfidenceDialog({
 
   useLayoutEffect(() => {
     if (!open) return;
-    setConfidence(null);
+    setReport(null);
     setLastSuccessfulAt(null);
     setError(null);
-    void load();
+    void load(followOnOpen());
     const restoreFocus = captureModalFocus(false);
     closeRef.current?.focus();
     return () => {
@@ -130,7 +133,7 @@ export function PreMergeConfidenceDialog({
   }, [load, open]);
 
   const generatedAt = snapshot ? Date.parse(snapshot.generatedAt) : null;
-  if (!invalidated && followedEvidenceChanged(pullRequestFollow, snapshot)) setInvalidated(true);
+  if (!invalidated && followedEvidenceChanged(pullRequestFollow, snapshot, report?.followAtStart)) setInvalidated(true);
   const stale = generatedAt !== null && (invalidated || !Number.isFinite(generatedAt)
     || generatedAt > clock || clock - generatedAt >= EVIDENCE_FRESH_MS);
   const lastCheckStale = lastSuccessfulAt !== null
@@ -203,7 +206,7 @@ export function PreMergeConfidenceDialog({
           label="Refresh pre-merge evidence"
           onClick={(event) => {
             holdRefreshFocus(event.currentTarget);
-            void load();
+            void load(pullRequestFollow);
           }}
           disabled={loading}
         >
@@ -229,7 +232,7 @@ export function PreMergeConfidenceDialog({
           <CircleAlert size={14} aria-hidden="true" /><span>{issue}</span>
           {retry && <button type="button" className="text-button" onClick={(event) => {
             holdRefreshFocus(event.currentTarget);
-            void load();
+            void load(pullRequestFollow);
           }}>Retry</button>}
         </div>
       )}

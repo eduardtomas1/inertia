@@ -36,9 +36,17 @@ Inertia is a desktop app for working with coding agents. Each chat belongs to a 
   </tr>
 </table>
 
+## What’s new in 0.0.98
+
+Give a [chat group a shared brief](docs/user/chats-and-agents.md#share-a-group-brief), ask a [watcher](docs/user/watcher.md#send-findings-automatically) to flag mistakes while an agent works, or [review one diff with a team](docs/user/review-and-ship.md#review-with-a-team). [Follow a pull request](docs/user/review-and-ship.md#pull-requests) from a chat to see new blockers there.
+
+The update tour also includes the changes from 0.0.97. To reopen it, press **Cmd+K** on macOS or **Ctrl+K** on Windows and Linux, then search for **What’s new**.
+
+<img src="docs/screenshots/inertia-whats-new.png" alt="The What’s new window with links to eight features in 0.0.98 and six from 0.0.97" />
+
 ## Built for the coding loop
 
-- **[Dictate a draft](docs/user/chats-and-agents.md#local-dictation).** Click the microphone to download a speech model once. Dictate offline, edit the text and send when you're ready.
+- **[Dictate a draft](docs/user/chats-and-agents.md#local-dictation).** Click the microphone to download a speech model once. Dictate offline, edit the text and send when you're ready. On Windows, dictation requires the x64 build.
 - **Give the agent context.** Attach images, PDFs, text, Markdown, CSV, JSON and spreadsheets. Type `@` to reference a project file or another chat, `$` to insert a provider skill, and `/` for Inertia's commands and the provider's own.
 - **Decide how it works.** Choose the model, reasoning level, response speed, work mode and access from the composer. `/plan` and `/build` switch modes; in Plan mode the agent proposes steps before touching anything.
 - **Keep follow-ups moving.** While an agent works, Enter sends a follow-up and Tab queues it for the next turn.
@@ -100,7 +108,7 @@ Optional [Private Connect](docs/PRIVATE_CONNECT.md) pairs a browser on another d
 
 ## Make it yours
 
-Choose System, Light or Dark and a colour theme from the theme library, or pick one custom colour per appearance and let Inertia derive readable shades. Set the interface scale from Compact to Large, choose how running work is shown, and turn on a sound, desktop notifications or the desktop mascot when a task ends.
+Choose System, Light or Dark and a colour theme from the theme library, or pick one custom colour per appearance and let Inertia derive readable shades. Set the interface scale from Compact to Large, choose how running work is shown, and turn on a sound or desktop notifications. The [desktop mascot](docs/user/chats-and-agents.md#optional-desktop-mascot) can follow a chat or show just its status while you share your screen.
 
 <img src="docs/screenshots/inertia-light.png" alt="The same workspace in the light theme" />
 

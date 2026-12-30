@@ -10,7 +10,7 @@ type WatcherEntry =
 
 export function watcherEntryFor(
   surface: WatcherSurfaceModel,
-  conversation: Pick<Conversation, "id" | "projectId" | "archivedAt">,
+  conversation: Pick<Conversation, "id" | "projectId" | "archivedAt" | "worktreeSetup">,
 ): WatcherEntry {
   const existing = surface.links.byWatched.get(conversation.id);
   if (existing) {
@@ -23,6 +23,9 @@ export function watcherEntryFor(
   }
   if (conversation.archivedAt !== null) {
     return { kind: "unavailable", reason: "Archived chats can't be watched." };
+  }
+  if (conversation.worktreeSetup) {
+    return { kind: "unavailable", reason: "Finish worktree setup before adding a watcher." };
   }
   const project = surface.projects.find(({ id }) => id === conversation.projectId);
   if (!project || project.workspaceKind === "scratch") {

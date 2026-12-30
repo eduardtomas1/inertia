@@ -7,7 +7,7 @@ import { useProjectCommands } from "../../hooks/useProjectCommands";
 import type { useSidebarCollapseMotion } from "../../hooks/useSidebarCollapseMotion";
 import { useStableActions } from "../../hooks/useStableController";
 import type { UpdateEverythingController } from "../../hooks/useUpdateEverything";
-import { SIDEBAR_MIN_WIDTH } from "../../hooks/useWorkspaceLayout";
+import { SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MIN_WIDTH } from "../../hooks/useWorkspaceLayout";
 import type { AppShortcutLabels } from "../../utils/appShortcutLabel";
 import { useSidebarReveal } from "../../utils/sidebarRequests";
 import { PaneResizeHandle } from "../PaneResizeHandle";
@@ -143,7 +143,7 @@ export function AppSidebar({
           value={sidebar.value}
           min={SIDEBAR_MIN_WIDTH}
           max={sidebar.max}
-          defaultValue={276}
+          defaultValue={SIDEBAR_DEFAULT_WIDTH}
           onChange={sidebar.onChange}
           onCommit={sidebar.onCommit}
           valueText={(value) => `${value} pixels for project navigation`}

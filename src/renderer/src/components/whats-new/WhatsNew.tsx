@@ -108,6 +108,8 @@ export function WhatsNew({
   const current = panels[index]!;
   const releasePage = releasePages.find(({ version }) => version === release.version)?.url;
   const otherReleases = releases.filter(({ version }) => version !== release.version);
+  const recap = otherReleases.find(({ version }) => version === release.recapVersion);
+  const overview = otherReleases.find(({ recapVersion }) => recapVersion === release.version);
   const offers = whatsNewOffers(workspace, Date.now());
 
   useLayoutEffect(() => {
@@ -144,11 +146,11 @@ export function WhatsNew({
       setLeaving(null);
     }, PANEL_EXIT_MS);
   };
-  const showRelease = (next: ReleaseShowcase): void => {
+  const showRelease = (next: ReleaseShowcase, panel = 0): void => {
     setRelease(next);
     setLeaving(null);
     setDirection("forward");
-    setIndex(0);
+    setIndex(panel);
   };
   const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>): void => {
     if (event.key === "Escape") {
@@ -165,26 +167,41 @@ export function WhatsNew({
     trapModalFocus(event, event.currentTarget);
   };
 
+  const contents = (edition: ReleaseShowcase): React.JSX.Element => {
+    const active = edition === release;
+    return (
+      <div className="whats-new-edition">
+        {recap && <h3>{active ? "This release" : "Previous release"} <span>{edition.version}</span></h3>}
+        <ul className="whats-new-contents" aria-label={active ? "In this release" : `Previous release ${edition.version}`}>
+          {edition.highlights.map((highlight, i) => (
+            <li key={highlight.id} style={order(i)}>
+              <button type="button" onClick={() => active ? go(i + 1) : showRelease(edition, i + 1)}>
+                <highlight.icon size={16} aria-hidden="true" />
+                <span>{highlight.title}</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+
   const renderPanel = (panel: Panel, shown: boolean): React.JSX.Element => {
     const heading = shown ? titleId : undefined;
     const description = shown ? bodyId : undefined;
     if (panel.kind === "opening") {
       return (
-        <div className="whats-new-opening">
-          <span className="welcome-guide-logo whats-new-logo" aria-hidden="true" />
-          <h2 id={heading}>{release.headline}</h2>
+        <div className={recap ? "whats-new-opening is-paired" : "whats-new-opening"}>
+          <h2 id={heading}>
+            <span className="welcome-guide-logo whats-new-logo" aria-hidden="true" />
+            {release.headline}
+          </h2>
           <p id={description} className="whats-new-lede">{release.summary}</p>
-          <ul className="whats-new-contents" aria-label="In this release">
-            {release.highlights.map((highlight, highlightIndex) => (
-              <li key={highlight.id} style={order(highlightIndex)}>
-                <button type="button" onClick={() => go(highlightIndex + 1)}>
-                  <highlight.icon size={16} aria-hidden="true" />
-                  <span>{highlight.title}</span>
-                  <ChevronRight size={14} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="whats-new-editions">
+            {contents(release)}
+            {recap && contents(recap)}
+          </div>
         </div>
       );
     }
@@ -204,7 +221,7 @@ export function WhatsNew({
             )}
             {otherReleases.map((other) => (
               <button key={other.version} type="button" className="subtle-button" onClick={() => showRelease(other)}>
-                {`See what was new in ${other.version}`}
+                {other === overview ? `Back to what’s new in ${other.version}` : `See what was new in ${other.version}`}
               </button>
             ))}
           </div>
@@ -247,6 +264,12 @@ export function WhatsNew({
       >
         <header className="whats-new-header">
           <span className="whats-new-eyebrow">{`What’s new in ${productName} ${release.version}`}</span>
+          {overview && (
+            <button type="button" className="subtle-button whats-new-overview" onClick={() => showRelease(overview)}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              All changes
+            </button>
+          )}
           <button type="button" className="subtle-button" onClick={close}>
             {index === last ? "Close" : "Skip"}
           </button>

@@ -38,12 +38,14 @@ export function vignetteChat(
   project: Project,
   status: SidebarThreadStatus,
   minutesAgo: number,
+  providerId: Conversation["providerId"] = "codex",
 ): SidebarThreadView {
   const updatedAt = new Date(VIGNETTE_NOW - minutesAgo * 60_000).toISOString();
   const conversation = {
     id: `whats-new:${title}`,
     projectId: project.id,
     title,
+    providerId,
     status: status === "working" ? "running" : "idle",
     branch: null,
     worktreePath: null,
@@ -86,7 +88,7 @@ export function vignetteRowContext(
     threadViewsById: new Map(chats.map((chat) => [chat.conversation.id, chat])),
     projectById: new Map(projects.map((project) => [project.id, project])),
     providerLabel: () => "",
-    lookalikes: new Map(),
+    lookalikes: new Set(),
     delegatedRequests: new Map(),
     waiting: vignetteWaiting(asks),
     detachedConversationIds: new Set(),

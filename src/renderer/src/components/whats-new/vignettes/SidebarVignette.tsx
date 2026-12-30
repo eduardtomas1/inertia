@@ -15,8 +15,8 @@ const PROJECTS = [STOREFRONT, HANDBOOK, MOBILE];
 
 function list(redirectStatus: SidebarThreadStatus, phoneDone: boolean): { items: VignetteWorkItem[]; context: ActivityRowContext } {
   const redirect = vignetteChat("Fix the sign-in redirect", STOREFRONT, redirectStatus, 2);
-  const pricing = vignetteChat("Draft the pricing page", HANDBOOK, "input", 18);
-  const phone = vignetteChat("Test on a phone", MOBILE, phoneDone ? "idle" : "working", 1);
+  const pricing = vignetteChat("Draft the pricing page", HANDBOOK, "input", 18, "claude");
+  const phone = vignetteChat("Test on a phone", MOBILE, phoneDone ? "idle" : "working", 1, "cursor");
   const chats: SidebarThreadView[] = [
     redirect,
     pricing,

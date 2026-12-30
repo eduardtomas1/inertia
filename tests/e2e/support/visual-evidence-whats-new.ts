@@ -1,10 +1,20 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { openCommandPalette } from "./visual-evidence";
+import { buildHas, openCommandPalette } from "./visual-evidence";
 
 export const WHATS_NEW_SINCE = "0.0.97";
-export const WHATS_NEW_PAGES = ["opening", "sidebar", "groups", "profiles", "status", "environment", "settings", "closing"] as const;
-export type WhatsNewPage = (typeof WHATS_NEW_PAGES)[number];
+const WORKFLOWS_SINCE = "0.0.98";
+const previous = ["sidebar", "groups", "profiles", "status", "environment", "settings"] as const;
+const current = ["watcher", "brief", "reviews", "follow", "worktree", "dictation", "computer-use", "mascot"] as const;
+type WhatsNewPage = "opening" | "closing" | (typeof previous)[number] | (typeof current)[number];
+const previousPages: readonly WhatsNewPage[] = ["opening", ...previous, "closing"];
+export const WHATS_NEW_PAGES: readonly WhatsNewPage[] = buildHas(WORKFLOWS_SINCE)
+  ? ["opening", ...current, "closing"]
+  : previousPages;
+export const WHATS_NEW_SURFACES = [
+  ...previousPages.map((pageId) => ({ pageId, since: WHATS_NEW_SINCE })),
+  ...current.map((pageId) => ({ pageId, since: WORKFLOWS_SINCE })),
+];
 
 export function whatsNewDialog(page: Page): Locator {
   return page.getByRole("dialog").filter({ hasText: "What’s new in Inertia" });
@@ -22,15 +32,20 @@ export async function openWhatsNew(page: Page): Promise<Locator> {
 }
 
 export async function expectWhatsNewPage(dialog: Locator, pageId: WhatsNewPage): Promise<void> {
-  const position = WHATS_NEW_PAGES.indexOf(pageId) + 1;
-  await expect(dialog.getByRole("status")).toContainText(`${position} of ${WHATS_NEW_PAGES.length}`);
+  const pages = WHATS_NEW_PAGES.includes(pageId) ? WHATS_NEW_PAGES : previousPages;
+  const position = pages.indexOf(pageId) + 1;
+  await expect(dialog.getByRole("status")).toContainText(`${position} of ${pages.length}`);
   await expect(dialog.locator(`.whats-new-panel[data-panel="${pageId}"]:not(.is-leaving)`)).toBeVisible();
   await expect(dialog.locator(".whats-new-panel.is-leaving")).toHaveCount(0);
 }
 
 export async function showWhatsNewPage(dialog: Locator, pageId: WhatsNewPage): Promise<void> {
-  for (const next of WHATS_NEW_PAGES.slice(1, WHATS_NEW_PAGES.indexOf(pageId) + 1)) {
-    await dialog.page().keyboard.press("ArrowRight");
-    await expectWhatsNewPage(dialog, next);
+  if (!WHATS_NEW_PAGES.includes(pageId)) {
+    await dialog.getByRole("list", { name: "Previous release 0.0.97" }).getByRole("button")
+      .nth(previousPages.indexOf(pageId) - 1).click();
+  } else if (pageId !== "opening") {
+    await dialog.getByRole("navigation", { name: "Panels" }).getByRole("button")
+      .nth(WHATS_NEW_PAGES.indexOf(pageId)).click();
   }
+  await expectWhatsNewPage(dialog, pageId);
 }

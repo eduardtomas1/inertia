@@ -21,6 +21,24 @@ export const PROMPTED_RESUME_TEXT = "Continue where you left off.";
 export const NATIVE_RESUME_TEXT = "Continue from where you stopped.";
 export const PRIVATE_CONNECT_ATTACHMENT_SEND_ERROR = "Queued messages with attachments cannot be sent from a paired device.";
 
+export function createQueueAdmissionRetry(signal: AbortSignal, schedule: (conversationId: string) => Promise<void>) {
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  signal.addEventListener("abort", () => {
+    for (const timer of timers.values()) clearTimeout(timer);
+    timers.clear();
+  }, { once: true });
+
+  return (conversationId: string): void => {
+    if (signal.aborted || timers.has(conversationId)) return;
+    const timer = setTimeout(() => {
+      timers.delete(conversationId);
+      void schedule(conversationId).catch(() => undefined);
+    }, 1_000);
+    timers.set(conversationId, timer);
+    timer.unref?.();
+  };
+}
+
 export type UsageLimitHoldCheck = (
   conversationId: string,
   providerId: ProviderId,

@@ -156,6 +156,22 @@ async function capture(page, filename) {
   console.log(`Captured ${filename}`);
 }
 
+async function setAppearance(page, theme) {
+  await page.getByRole("complementary", { name: "Project navigation", exact: true })
+    .getByRole("button", { name: "Settings", exact: true }).click();
+  const sections = page.getByRole("navigation", { name: "Settings sections" });
+  const choice = page.getByRole("radio", { name: theme, exact: true });
+  await sections.or(choice).first().waitFor();
+  if (await sections.isVisible()) {
+    await sections.getByRole("button", { name: /^Appearance(?:,|$)/u }).click();
+  }
+  await choice.click();
+  await page.locator(`html[data-theme="${theme.toLowerCase()}"]`).waitFor();
+  await page.getByRole("button", { name: "Workspace", exact: true }).click();
+  await page.getByRole("group", { name: "Git actions", exact: true }).waitFor();
+  await waitForBranchMenus(page, 1);
+}
+
 async function waitForBranchMenus(page, count) {
   await page.waitForFunction(
     (expected) => document.querySelectorAll("button.checkout-branch-button").length >= expected,
@@ -809,9 +825,12 @@ try {
   await sizeWindow();
   await page.locator('.app-shell[data-connection-status="online"]').waitFor();
   await closeWorkspaceTools(page);
-  await page.getByRole("button", { name: "More Git actions", exact: true }).waitFor();
+  await page.getByRole("group", { name: "Git actions", exact: true }).waitFor();
   await waitForBranchMenus(page, 1);
   const sidebar = page.getByRole("complementary", { name: "Project navigation", exact: true });
+  for (const provider of ["codex", "claude", "cursor", "opencode"]) {
+    await sidebar.locator(`.activity-thread-provider [data-provider-id="${provider}"]`).first().waitFor();
+  }
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("");
   await page.mouse.move(1100, 350);
   await capture(page, "inertia-dark.png");
@@ -878,18 +897,20 @@ try {
   await capture(page, "inertia-add-project.png");
   await page.getByRole("button", { name: "Close add project" }).click();
   await page.getByRole("dialog", { name: "Add project" }).waitFor({ state: "hidden" });
-  await sidebar.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("radio", { name: "Light", exact: true }).click();
-  await page.getByRole("button", { name: "Workspace", exact: true }).click();
-  await page.getByRole("button", { name: "More Git actions", exact: true }).waitFor();
-  await waitForBranchMenus(page, 1);
+  await setAppearance(page, "Light");
   await page.mouse.move(1100, 350);
   await capture(page, "inertia-light.png");
 
-  // Import only our own freshly captured demo images; never send a provider turn.
-  await sidebar.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("radio", { name: "Dark", exact: true }).click();
-  await page.getByRole("button", { name: "Workspace", exact: true }).click();
+  await setAppearance(page, "Dark");
+  await page.keyboard.press("Meta+K");
+  await page.getByRole("combobox", { name: "Search commands, projects, chats, and messages" }).fill("What’s new");
+  await page.locator('[id="palette-action:whats-new"]').click();
+  const tour = page.getByRole("dialog").filter({ hasText: "What’s new in Inertia" });
+  await tour.getByRole("button", { name: "Take a look" }).waitFor();
+  await page.mouse.move(60, 60);
+  await capture(page, "inertia-whats-new.png");
+  await page.keyboard.press("Escape");
+  await tour.waitFor({ state: "hidden" });
   await app.evaluate(({ dialog }, paths) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: paths, bookmarks: [] });
   }, [join(screenshotDirectory, "inertia-light.png"), join(screenshotDirectory, "inertia-dark.png")]);

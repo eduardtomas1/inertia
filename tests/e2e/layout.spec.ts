@@ -180,7 +180,7 @@ test("resizes and persists the internal workspace panes", async () => {
   await expect.poll(async () => Number(await terminalHandle.getAttribute("aria-valuenow"))).toBeLessThan(terminalBefore);
 
   const persisted = await page.evaluate(() => ({
-    sidebar: window.localStorage.getItem("inertia:layout:sidebar-width:v1"),
+    sidebar: window.localStorage.getItem("inertia:layout:sidebar-width:v2"),
     tools: window.localStorage.getItem("inertia:layout:workspace-tools-width:v1"),
     terminal: window.localStorage.getItem("inertia:layout:terminal-split-percent:v1"),
   }));

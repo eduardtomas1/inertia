@@ -1,0 +1,154 @@
+.vg-sheet,
+.vg-chat-status,
+.vg-dictation > .vg-draft {
+  place-self: center;
+  width: min(368px, calc(100% - 32px));
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-chrome);
+}
+
+.vg-sheet,
+.vg-draft,
+.vg-bubble {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.vg-sheet,
+.vg-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.vg-sheet > strong,
+.vg-step,
+.vg-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vg-sheet > strong {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.vg-sheet > strong > span,
+.vg-field > small {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.vg-sheet > strong > span {
+  margin-left: auto;
+}
+
+.vg-field {
+  display: grid;
+  gap: 4px;
+}
+
+.vg-note,
+.vg-field > code {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+}
+
+.vg-sheet .watcher-note-row {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.vg-step > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.vg-step[data-done="true"] > svg {
+  color: var(--accent);
+}
+
+.vg-options {
+  justify-content: flex-end;
+}
+
+.vg-draft {
+  --composer-zone-padding-inline: 0px;
+  container-type: inline-size;
+  gap: 22px;
+  overflow-wrap: anywhere;
+}
+
+.vg-draft .dictation-strip {
+  margin-top: 0;
+}
+
+.vg-draft .dictation-levels i {
+  transition: transform var(--vg-move) var(--vg-ease);
+}
+
+.vg-draft .vg-options {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.vg-draft .vg-options > svg:last-child {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  color: var(--surface-raised);
+  background: var(--text);
+}
+
+.vg-chat-status .vg-options > svg:last-child {
+  margin-left: auto;
+}
+
+.vg-follow .status-row {
+  flex-wrap: wrap;
+  padding: 3px 8px;
+}
+
+.vg-follow .status-actions {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.vg-companion {
+  display: grid;
+  place-self: center;
+  justify-items: center;
+  gap: 8px;
+}
+
+.vg-bubble {
+  padding: 6px 16px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.vg-companion img {
+  object-fit: contain;
+}
+
+.vg-companion img,
+.vg-note,
+.vg-sheet .vg-step[data-done="true"],
+.vg-draft > span {
+  animation: whats-new-rise var(--dur-slow) var(--ease-fade) both;
+}
+
+@media (max-width: 700px), (max-height: 520px) {
+  .vg-sheet,
+  .vg-draft {
+    gap: 8px;
+    padding: 12px;
+  }
+}

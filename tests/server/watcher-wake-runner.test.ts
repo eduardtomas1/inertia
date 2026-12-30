@@ -1091,8 +1091,12 @@ describe("watcher wake runner", () => {
     }
   });
 
-  it.each(["pause", "manual", "active", "detach", "resolved"])("rechecks an unread Claude watcher note before redelivery (%s)", async (change) => {
-    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("claude") });
+  it.each(["queue", "dock", "dismiss", "concurrent retry"])("reports a blocked unread note and handles recovery from the %s", async (action) => {
+    let ready = true;
+    const f = await createWatcherFixture({
+      watchedSelection: watcherTestSelection("claude"),
+      readiness: async () => ready ? null : { ready: false, message: "Sign in to continue." },
+    });
     try {
       const steer = vi.spyOn(f.provider, "steer");
       const link = await f.attach({ delivery: "live" });
@@ -1100,6 +1104,58 @@ describe("watcher wake runner", () => {
       const watcherId = await wakeOnce(f, link.id);
       await f.finishTurn(watcherId, "Check the empty line case.");
       await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery?.state).toBe("sent"));
+      const { wakeId } = feed(f, link.id)[0]!;
+      const run = f.provider.runs.get(f.watched.id)!;
+      const finish = run.resolve;
+      const steerId = steer.mock.calls[0]![1].steerId!;
+      run.resolve = (result) => finish({ ...result, unreadFollowUps: [steerId] });
+      ready = false;
+      await f.finishTurn(f.watched.id, "Done.");
+      await vi.waitFor(() => expect(f.store.queuedMessages.list(f.watched.id)[0]?.state).toBe("blocked"));
+      const [item] = f.store.queuedMessages.list(f.watched.id);
+      expect(feed(f, link.id)[0]?.delivery).toMatchObject({ state: "failed", detail: expect.stringContaining("Sign in") });
+      ready = true;
+      if (action === "dismiss") f.watchers.delivery.dismiss(link.id, wakeId);
+      else if (action === "queue") await f.queue.sendNow(f.watched.id, item!.id, randomUUID());
+      else if (action === "dock") await f.watchers.delivery.deliver(link.id, wakeId, "queue", randomUUID());
+      else {
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        vi.spyOn(f.interaction.backendProfileController, "readiness").mockImplementationOnce(async () => { await gate; return null; });
+        const send = f.queue.sendNow(f.watched.id, item!.id, randomUUID());
+        try {
+          await vi.waitFor(() => expect(f.store.orchestration.queue.getItem(item!.id)?.state).toBe("dispatching"));
+          await expect(f.watchers.delivery.deliver(link.id, wakeId, "queue", randomUUID())).rejects.toThrow("being sent");
+          expect(() => f.watchers.delivery.dismiss(link.id, wakeId)).toThrow("being sent");
+        } finally {
+          release();
+          await send;
+        }
+      }
+      await f.flush();
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe(action === "dismiss" ? "dismissed" : "sent");
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+      expect(f.provider.inputs.filter(({ conversationId }) => conversationId === f.watched.id)).toHaveLength(action === "dismiss" ? 1 : 2);
+    } finally { await f.close(); }
+  });
+
+  it.each(["pause", "manual", "active", "detach", "resolved", "remove", "from queue", "stopped"])("rechecks an unread Claude watcher note before redelivery (%s)", async (change) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("claude") });
+    try {
+      const steer = vi.spyOn(f.provider, "steer");
+      const link = await f.attach({ delivery: change === "from queue" ? "auto" : "live" });
+      await f.startWatchedTurn();
+      const watcherId = await wakeOnce(f, link.id);
+      await f.finishTurn(watcherId, "Check the empty line case.");
+      if (change === "from queue") {
+        const [item] = f.store.queuedMessages.list(f.watched.id);
+        await f.queue.sendNow(f.watched.id, item!.id, randomUUID());
+      }
+      await vi.waitFor(() => expect(feed(f, link.id)[0]?.delivery?.state).toBe("sent"));
+      const { wakeId } = feed(f, link.id)[0]!;
+      const message = f.store.message(f.store.watcherLinks.getWake(wakeId)!.deliveredMessageId!);
+      f.watchers.delivery.noteUndelivered(message.watcherNote!, "Unrelated receipt", randomUUID());
+      expect(f.store.watcherLinks.getWake(wakeId)?.delivery?.state).toBe("sent");
       const run = f.provider.runs.get(f.watched.id)!;
       const finish = run.resolve;
       const steerId = steer.mock.calls[0]![1].steerId!;
@@ -1111,20 +1167,37 @@ describe("watcher wake runner", () => {
         await wakeOnce(f, link.id);
         await f.finishTurn(watcherId, "SILENT\nResolved: check 1");
       }
-      await f.finishTurn(f.watched.id, "Done.");
+      const remove = change === "remove" || change === "from queue";
+      const review = remove ? vi.spyOn(f.interaction.isolatedRuns, "has").mockReturnValue(true) : null;
+      if (change === "stopped") await f.finishTurn(f.watched.id, null, "cancelled");
+      else await f.finishTurn(f.watched.id, "Done.");
+      if (remove) {
+        const [item] = f.store.queuedMessages.list(f.watched.id);
+        await f.queue.handler(null as unknown as WebSocket, {
+          type: "message.queue.remove", requestId: randomUUID(), payload: { conversationId: f.watched.id, id: item!.id },
+        } as ClientCommand);
+      }
       if (change === "active") {
         await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
         expect(f.provider.input(f.watched.id).prompt).toContain("Check the empty line case.");
       } else {
         expect(f.provider.inputs.filter(({ conversationId }) => conversationId === f.watched.id)).toHaveLength(1);
       }
+      expect(f.store.watcherLinks.getWake(wakeId)?.delivery?.state).toBe(change === "active" ? "sent" : "failed");
       expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+      if (review) {
+        review.mockRestore();
+        await f.watchers.delivery.deliver(link.id, wakeId, "queue", randomUUID());
+        await vi.waitFor(() => expect(f.store.watcherLinks.getWake(wakeId)?.delivery?.state).toBe("sent"));
+        f.watchers.delivery.noteUndelivered(message.watcherNote!, "Old receipt", message.id);
+        expect(f.store.watcherLinks.getWake(wakeId)?.delivery?.state).toBe("sent");
+      }
     } finally {
       await f.close();
     }
   });
 
-  it.each(["pause", "manual", "detach"])("withdraws a queued automatic finding when delivery stops (%s)", async (change) => {
+  it.each(["pause", "manual", "detach", "usage-limit"])("withdraws a queued automatic finding when delivery stops (%s)", async (change) => {
     const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
     try {
       const link = await f.attach({ delivery: "live" });
@@ -1132,15 +1205,56 @@ describe("watcher wake runner", () => {
       const watcherId = await wakeOnce(f, link.id);
       await f.finishTurn(watcherId, "Check the empty line case.");
       expect(f.store.queuedMessages.list(f.watched.id)).toHaveLength(1);
+      const { wakeId } = feed(f, link.id)[0]!;
+      if (change === "usage-limit") {
+        await wakeOnce(f, link.id);
+        await f.finishTurn(watcherId, null, "failed", { reason: "provider-error", message: "Usage limit reached.", usageLimited: true });
+      }
       if (change === "pause") await f.command("watcher.pause", { linkId: link.id });
       if (change === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "manual" });
       if (change === "detach") await f.command("watcher.detach", { linkId: link.id });
       expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
-      expect(feed(f, link.id)[0]?.delivery?.state).toBe("failed");
-      if (change === "pause") await f.command("watcher.resume", { linkId: link.id });
+      expect(f.store.watcherLinks.getWake(wakeId)?.delivery?.state).toBe("failed");
+      if (change === "pause" || change === "usage-limit") await f.command("watcher.resume", { linkId: link.id });
       if (change === "manual") await f.command("watcher.update", { linkId: link.id, delivery: "live" });
       await f.finishTurn(f.watched.id, "Done.");
       expect(f.provider.runs.has(f.watched.id)).toBe(false);
+      expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });
+
+  it.each(["before", "during", "queued"])("waits for a read-only review that starts %s watcher note admission", async (path) => {
+    const f = await createWatcherFixture({ watchedSelection: watcherTestSelection("grok") });
+    try {
+      const link = await f.attach({ delivery: "live" });
+      await f.startWatchedTurn();
+      let reviewing = path === "before";
+      vi.spyOn(f.interaction.isolatedRuns, "has").mockImplementation((id) => id === f.watched.id && reviewing);
+      const verify = vi.fn(async () => { reviewing = true; });
+      f.interaction.verifyProviderInstallation = verify;
+      if (path === "queued") {
+        await wakeOnce(f, link.id);
+        await f.finishTurn(link.watcherConversationId, "Check the empty line case.");
+      }
+      await f.finishTurn(f.watched.id, "Done.");
+      if (path !== "queued") {
+        await f.advance(WATCHER_SETTLE_DELAY_MS + 1);
+        await vi.waitFor(() => expect(f.provider.runs.has(link.watcherConversationId)).toBe(true));
+        await f.finishTurn(link.watcherConversationId, "Check the empty line case.");
+      }
+      await f.flush();
+      expect(verify).toHaveBeenCalledTimes(path === "before" ? 0 : 1);
+      expect(f.provider.runs.has(f.watched.id)).toBe(false);
+      expect(f.store.queuedMessages.list(f.watched.id)).toMatchObject([{ state: "waiting" }]);
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe("queued");
+      reviewing = false;
+      verify.mockResolvedValue(undefined);
+      await f.queue.schedule(f.watched.id);
+      await vi.waitFor(() => expect(f.provider.runs.has(f.watched.id)).toBe(true));
+      expect(f.provider.input(f.watched.id).prompt).toContain("Check the empty line case.");
+      expect(feed(f, link.id)[0]?.delivery?.state).toBe("sent");
       expect(f.store.queuedMessages.list(f.watched.id)).toEqual([]);
     } finally {
       await f.close();

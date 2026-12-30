@@ -52,7 +52,7 @@ describe("visual CSS contracts", () => {
     const row = block(index, ".activity-thread-select");
     expect(row).toContain("overflow: hidden;");
     expect(row).toContain("min-width: 0;");
-    expect(block(index, ".activity-thread-topline,\n.activity-thread-context")).toContain("min-width: 0;");
+    expect(block(index, ".activity-thread-topline,\n.activity-thread-meta,\n.activity-thread-context")).toContain("min-width: 0;");
 
     expect(block(index, ".activity-thread-dot,\n.activity-thread-mark")).toContain("flex: 0 0 var(--thread-mark-slot);");
     expect(block(index, ".activity-thread-time")).toContain("flex: 0 0 auto;");

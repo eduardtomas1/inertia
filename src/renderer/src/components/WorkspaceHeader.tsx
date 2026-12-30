@@ -234,6 +234,7 @@ export function WorkspaceHeader({
   const { menu, toggleMenu, dismissMenu, setMenuTrigger, setMenuPopover } =
     useDismissibleMenu<"overflow" | "title" | "branches">();
   const overflowAnchorRef = useRef<HTMLDivElement>(null);
+  const restoreOverflowFocus = useRef(false);
   const branchAnchorRef = useRef<HTMLDivElement | null>(null);
   const dismissOnFocusOut = useCallback(() => dismissMenu("context-change"), [dismissMenu]);
   useFocusOutDismiss(overflowAnchorRef, menu === "overflow", dismissOnFocusOut);
@@ -267,7 +268,13 @@ export function WorkspaceHeader({
     && conversationMenu !== null;
   const editingTitle = renaming !== null;
   useLayoutEffect(() => {
+    if (collapsed && restoreOverflowFocus.current && document.activeElement === document.body) {
+      overflowAnchorRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    }
+    restoreOverflowFocus.current = false;
+    let pendingFold: MutationObserver | undefined;
     const checkTitleTruncation = (): void => {
+      pendingFold?.disconnect();
       const node = headerRef.current;
       const cluster = node?.querySelector<HTMLElement>(".header-actions");
       if (!node || !cluster || actionsContainer.parentElement !== cluster) return;
@@ -278,21 +285,30 @@ export function WorkspaceHeader({
       const titleText = node.querySelector<HTMLElement>(".header-breadcrumb .header-title-text");
       const overflow = titleText ? titleText.scrollWidth - titleText.clientWidth : 0;
       if (overflow > 1) {
+        if (cluster.querySelector('.header-split-chevron[aria-expanded="true"]')) {
+          pendingFold ??= new MutationObserver(checkTitleTruncation);
+          pendingFold.observe(actionsContainer, { subtree: true, childList: true, attributeFilter: ["aria-expanded"] });
+          return;
+        }
         const truncatedAt = Math.max(width + Math.ceil(overflow) - 1, record?.width ?? 0);
         if (record?.width === truncatedAt && record.actionsWidth === actionsWidth) return;
+        restoreOverflowFocus.current = pendingFold !== undefined;
         setTitleTruncation({ title, width: truncatedAt, actionsWidth });
-      } else if (record && Math.abs(record.actionsWidth - actionsWidth) > 1) {
-        setTitleTruncation(null);
+      } else {
+        pendingFold = undefined;
+        if (record && Math.abs(record.actionsWidth - actionsWidth) > 1) setTitleTruncation(null);
       }
     };
     checkTitleTruncation();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(checkTitleTruncation);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(checkTitleTruncation);
     for (const selector of [".header-breadcrumb", ".header-title-text", ".header-actions"]) {
       const node = headerRef.current?.querySelector(selector);
-      if (node) observer.observe(node);
+      if (node) observer?.observe(node);
     }
-    return () => observer.disconnect();
+    return () => {
+      observer?.disconnect();
+      pendingFold?.disconnect();
+    };
   }, [actionsContainer, collapsed, compact, editingTitle, project?.name, title, titleMenuAvailable, titleTruncation, workspaceActions]);
 
   useEffect(() => {

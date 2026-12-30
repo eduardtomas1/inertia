@@ -306,9 +306,9 @@ the default or the Large interface scale (the exclusion box is the Large-scale
 logo and name, 19 to 127 px across and 19 to 53 px down, so it reaches 141 px
 across, beyond the Large lockup's 135 px hover box); stars stay above the
 first navigation row; at most one star sits above the wordmark and at most
-three along the top edge. Stars are at least 22 px apart at the default width
-of 276 px and wider (the gap shrinks with the width, to about 17.5 px at
-220 px). Stars that could touch the inset macOS lockup at any width are hidden
+three along the top edge. Stars are at least 22 px apart at widths of 276 px
+and above. At the default 256 px the gap is about 20 px, shrinking to about
+17.5 px at 220 px. Stars that could touch the inset macOS lockup at any width are hidden
 on macOS, which shows the remaining seven. The new keyframes are named
 `sidebar-sky-*` and `sidebar-star-*`; `workspace.spec.ts` and
 `renderer-background.spec.ts` check that the band, the parallax and every

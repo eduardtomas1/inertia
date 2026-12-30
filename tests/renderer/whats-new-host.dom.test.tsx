@@ -182,6 +182,20 @@ describe("What’s new host", () => {
     expect(dialog()).not.toBeNull();
   });
 
+  it("waits while dictation is active even when the message is empty", async () => {
+    bridge();
+    await renderHost();
+    const message = screen.getByRole("textbox", { name: "Message" });
+    message.focus();
+    message.setAttribute("data-dictating", "");
+    await wait(QUIET_MS * 3);
+    expect(dialog()).toBeNull();
+    expect(message).toHaveFocus();
+    message.removeAttribute("data-dictating");
+    await wait(QUIET_MS);
+    expect(dialog()).not.toBeNull();
+  });
+
   it("never opens over a draft the person has in front of them", async () => {
     bridge();
     await renderHost();

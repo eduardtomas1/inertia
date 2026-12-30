@@ -89,7 +89,7 @@ import {
 } from "./turn-live-adoption";
 import { requestProviderCancellation } from "./turn-provider-cancellation";
 import { updateInterruptionMessage } from "./turn-update-interruption";
-import { resolveTurnHostTools } from "./turn-provider-host-tools";
+import { inputForTurnHostTools, resolveTurnHostTools } from "./turn-provider-host-tools";
 import { TurnSecretRequests } from "./turn-secret-output";
 import { activeTurnIdentity, sameTurnOwner, type TurnOwnerIdentity } from "./turn-ownership";
 import { applyFreshSessionFallback, importedSessionUnavailableMessage, providerSessionUnavailable, recordRejectedProviderResume, releaseUnavailableProviderSession, reportsReplacedSession, REUSED_PROVIDER_SESSION_MESSAGE, reusedProviderSessionFailure } from "./turn-fresh-session-fallback";
@@ -835,7 +835,7 @@ export class TurnController {
       active.providerRunStarted = true;
       // Read after recording ownership, which can itself replace the attempt.
       const startedAttemptId = active.attemptId = this.store.orchestration.currentAttemptId(active.turn.runId);
-      const result = this.providers.run(active.providerInput, {
+      const result = this.providers.run(inputForTurnHostTools(active, hostTools), {
         hostTools, historyInjection: turnHistoryInjection(this.store, active, startedAttemptId),
         onStarted: () => {
           if (active.runState.isTerminal() || this.closing) {
@@ -857,8 +857,11 @@ export class TurnController {
         },
         onEvent: (event) => { this.handleProviderEvent(event, startedAttemptId); },
         onSteerRead: (steerId, readAt) => { recordActiveTurnSteerRead(this.store, active, steerId, readAt); },
-        freshSessionFallback: (prior) => applyFreshSessionFallback(this.store, this.hooks, active, this.now(), prior,
-          (attemptId) => (event) => { this.handleProviderEvent(event, attemptId); }),
+        freshSessionFallback: (prior) => {
+          const fallback = applyFreshSessionFallback(this.store, this.hooks, active, this.now(), prior,
+            (attemptId) => (event) => { this.handleProviderEvent(event, attemptId); });
+          return fallback ? { ...fallback, prompt: inputForTurnHostTools(active, hostTools).prompt } : null;
+        },
       });
       void result.then(
         (providerResult) => {
@@ -1119,7 +1122,7 @@ export class TurnController {
       persistActiveTurnConversationSession(this.store, active, result.sessionId);
     }
     if (!outcomeAlreadyRequested) this.streams.reconcileAssistant(active, result);
-    if (!outcomeAlreadyRequested) recordUnreadFollowUps(this.store, active, result);
+    if (!outcomeAlreadyRequested) recordUnreadFollowUps(this.store, active, result, this.hooks.onWatcherNoteUndelivered);
     recordProviderStopReason(active, result);
     if (result.status === "completed") {
       if (!outcomeAlreadyRequested && active.runState.hasLiveDescendants()) {

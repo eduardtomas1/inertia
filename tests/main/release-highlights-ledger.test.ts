@@ -94,6 +94,19 @@ describe("release highlights ledger", () => {
     expect(launch(directory).ledger.pendingVersion()).toBeNull();
   });
 
+  it("offers the combined tour once after the previous tour was dismissed", async () => {
+    const directory = await profile({ earlierSessions: true });
+    const previous = launch(directory, "0.0.97");
+    previous.ledger.acknowledge();
+    previous.settle();
+    expect(await stored(directory)).toEqual({ acknowledgedVersion: "0.0.97" });
+    const updated = launch(directory, "0.0.98");
+    expect(updated.ledger.pendingVersion()).toBe("0.0.98");
+    updated.ledger.acknowledge();
+    expect(launch(directory, "0.0.97").ledger.pendingVersion()).toBeNull();
+    expect(launch(directory, "0.0.98").ledger.pendingVersion()).toBeNull();
+  });
+
   it("shows a release after an update and keeps it dismissed across a downgrade", async () => {
     const directory = await profile({ state: JSON.stringify({ acknowledgedVersion: "0.0.1" }) });
     const updated = launch(directory, "9.0.0");

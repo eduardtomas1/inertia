@@ -36,7 +36,7 @@ describe("sidebar index presentation contracts", () => {
     expect(css).not.toContain(".activity-thread-menu-button");
     expect(css).not.toContain(".activity-thread-trailing");
     expect(css).not.toContain(".activity-thread-projectline");
-    expect(css).toMatch(/\.thread-inline-actions\s*\{[^}]*position:\s*absolute;[^}]*right:\s*6px;[^}]*bottom:\s*1px;/su);
+    expect(css).toMatch(/\.thread-inline-actions\s*\{[^}]*position:\s*absolute;[^}]*right:\s*26px;[^}]*bottom:\s*1px;/su);
     expect(css).toMatch(/\.activity-thread\.has-thread-inline-actions:is\(:hover, :has\(:focus-visible\), \.has-open-menu\) \.activity-thread-context \{[^}]*mask-image: linear-gradient\(to right, black calc\(100% - var\(--thread-actions-width\) - 12px\), transparent calc\(100% - var\(--thread-actions-width\)\)\);/u);
     expect(css).not.toMatch(/\.activity-thread-context \{[^}]*padding-right:/u);
     expect(css).toMatch(/\.thread-inline-actions \.icon-button\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;/su);

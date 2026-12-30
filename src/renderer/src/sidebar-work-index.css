@@ -83,7 +83,7 @@
 
 .activity-thread {
   --thread-actions-width: 96px;
-  --thread-row-height: 44px;
+  --thread-row-height: 52px;
   --thread-title-line: 20px;
   --thread-mark-slot: 14px;
   position: relative;
@@ -120,7 +120,7 @@
   min-width: 0;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: 6px;
   padding: 0 10px;
   border-radius: inherit;
   color: var(--text);
@@ -130,6 +130,7 @@
 }
 
 .activity-thread-topline,
+.activity-thread-meta,
 .activity-thread-context {
   display: flex;
   min-width: 0;
@@ -188,8 +189,8 @@
   color: var(--text-muted);
 }
 
-.activity-thread-context > .activity-thread-provider {
-  color: var(--text-faint);
+.activity-thread-meta > .activity-thread-context {
+  flex: 1;
 }
 
 .activity-thread-time {
@@ -268,7 +269,7 @@
 .thread-inline-actions {
   position: absolute;
   z-index: 2;
-  right: 6px;
+  right: 26px;
   bottom: 1px;
   display: flex;
   height: 24px;
@@ -394,6 +395,20 @@
   bottom: 0;
 }
 
+.sidebar:not(.is-wide) .activity-thread {
+  --thread-actions-width: 50px;
+}
+
+.sidebar:not(.is-wide) .thread-inline-settle {
+  width: 24px;
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar:not(.is-wide) .thread-inline-settle > span {
+  display: none;
+}
+
 @media (hover: none) {
   .thread-inline-actions {
     visibility: visible;
@@ -496,6 +511,16 @@
 
   .activity-thread.is-active .activity-thread-select {
     forced-color-adjust: none;
+  }
+
+  .activity-thread-provider .provider-brand-icon.is-official {
+    forced-color-adjust: none;
+    background: var(--surface);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  .activity-thread-provider .provider-brand-icon.is-fallback {
+    color: inherit;
   }
 
   .activity-thread.is-active :is(

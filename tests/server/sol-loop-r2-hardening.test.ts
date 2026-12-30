@@ -2081,6 +2081,7 @@ describe("sol-loop Wave A+B R2 hardening (S39 final admission, S41-S46)", () => 
       const queueRuntime = createQueuedMessageRuntime({
         store,
         enableProviders: true,
+        isolatedRuns: { has: () => false },
         turns: {
           isActive: () => false,
           isClosing: () => false,

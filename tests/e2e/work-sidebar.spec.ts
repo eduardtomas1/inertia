@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { RuntimeStore } from "../../src/server/database";
 import { createAppFixture } from "./support/app-fixture";
+import { updateSettingsInPlace } from "./support/appearance";
 
 const ALIKE_TITLE = "Compare provider answers";
 const ALIKE = [
@@ -15,6 +16,7 @@ const ALIKE = [
   ["opencode", "opencode/offline-assets"],
   ["antigravity", "antigravity/headless-provider"],
   ["grok", "grok/acp-provider"],
+  ["pi", "pi/native-provider"],
 ] as const;
 
 test("keeps two-line Work sidebar geometry", async ({
@@ -112,16 +114,33 @@ test("keeps two-line Work sidebar geometry", async ({
         }), { message: `New chat reads in full at ${scale} scale` }).toBe(true);
       }
     };
-    await expect(app.page.getByRole("separator", { name: "Resize project navigation" })).toHaveAttribute("aria-valuenow", "276");
+    await expect(app.page.getByRole("separator", { name: "Resize project navigation" })).toHaveAttribute("aria-valuenow", "256");
     await expectWholeNewChatLabel();
     await expect(addProject).toBeVisible();
-    expect(await rowHeight()).toBeCloseTo(44, 0);
+    expect(await rowHeight()).toBeCloseTo(52, 0);
     expect(await lineHeights()).toEqual([20, 16]);
     await expect(row.locator(".activity-thread-time")).toBeVisible();
     await expect(row.locator(".activity-thread-time svg")).toHaveCount(0);
     await expect(row.locator(".activity-thread-context-text")).toBeVisible();
     await expect(row.locator(".activity-thread-branch")).toHaveCount(0);
-    await expect(row.locator(".activity-thread-provider")).toHaveCount(0);
+    const provider = row.locator('.activity-thread-provider [data-provider-id="codex"]');
+    await expect(provider).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 1 });
+    const providerBox = await provider.boundingBox();
+    const timeBox = await row.locator(".activity-thread-time").boundingBox();
+    expect(providerBox!.x + providerBox!.width).toBeCloseTo(timeBox!.x + timeBox!.width, 0);
+    await row.hover();
+    const actions = row.locator("..").locator(".thread-inline-actions");
+    await expect(actions).toBeVisible();
+    const actionsBox = await actions.boundingBox();
+    const rowBox = await row.boundingBox();
+    expect(actionsBox!.x).toBeGreaterThan(rowBox!.x + rowBox!.width / 2);
+    await expect(actions.locator(".thread-inline-settle > span")).toBeHidden();
+    expect(actionsBox!.x + actionsBox!.width).toBeLessThan(providerBox!.x);
+    expect(actionsBox!.y + actionsBox!.height / 2).toBeCloseTo(providerBox!.y + providerBox!.height / 2, 0);
+    expect(await provider.boundingBox()).toEqual(providerBox);
+    await newChat.hover();
     await expect(sidebar.getByRole("heading", { name: `Idle ${ALIKE.length + 3}`, exact: true })).toBeVisible();
     const alike = sidebar.locator(".activity-thread").filter({ hasText: ALIKE_TITLE });
     await expect(alike).toHaveCount(ALIKE.length);
@@ -171,7 +190,7 @@ test("keeps two-line Work sidebar geometry", async ({
     ))).toBe(220);
     await expectWholeNewChatLabel();
     await expect(addProject).toBeVisible();
-    expect(await rowHeight()).toBeCloseTo(44, 0);
+    expect(await rowHeight()).toBeCloseTo(52, 0);
     expect(await lineHeights()).toEqual([20, 16]);
     expect(await row.locator(".activity-thread-context-text").evaluate((element) => (
       element.scrollWidth <= element.clientWidth
@@ -183,7 +202,8 @@ test("keeps two-line Work sidebar geometry", async ({
         return box.width > 0 && box.left >= bounds.left && box.right <= bounds.right;
       });
       return element.scrollWidth <= element.clientWidth
-        && inside(".activity-thread-dot") && inside(".activity-thread-time") && inside(".activity-thread-mark");
+        && inside(".activity-thread-dot") && inside(".activity-thread-time") && inside(".activity-thread-mark")
+        && inside(".activity-thread-provider") && element.querySelectorAll(".activity-thread-provider").length === 1;
     }))).toBe(true);
     await expect(row.locator(".activity-thread-time")).toBeVisible();
     expect(await sidebar.locator(".project-list").evaluate((element) => (
@@ -204,8 +224,11 @@ test("keeps two-line Work sidebar geometry", async ({
     await app.resizeWindow(1440, 900);
     await sidebarHandle.press("End");
     await expect(sidebarHandle).toHaveAttribute("aria-valuenow", "420");
-    expect(await rowHeight()).toBeCloseTo(44, 0);
+    expect(await rowHeight()).toBeCloseTo(52, 0);
     await expect(alike.first().locator(".activity-thread-branch")).toBeVisible();
+    await row.hover();
+    await expect(actions.locator(".thread-inline-settle > span")).toBeVisible();
+    await newChat.hover();
 
     await app.page.evaluate(() => {
       document.documentElement.dataset.theme = "dark";
@@ -237,6 +260,9 @@ test("keeps two-line Work sidebar geometry", async ({
       path: wideDarkScreenshot,
       contentType: "image/png",
     });
+    await app.page.emulateMedia({ forcedColors: "active" });
+    await expect(provider).toHaveCSS("background-color", "rgb(0, 0, 0)");
+    await app.page.emulateMedia({ forcedColors: "none" });
     await expect(sidebar.getByRole("group", { name: "Filter conversations" }))
       .toHaveCount(0);
     await expect(sidebar.getByRole("button", { name: "Settled 1" }))
@@ -244,6 +270,19 @@ test("keeps two-line Work sidebar geometry", async ({
     expect(await sidebar.locator(".project-list").evaluate((element) => (
       element.scrollWidth <= element.clientWidth
     ))).toBe(true);
+    await sidebarHandle.press("Enter");
+    await expect(sidebarHandle).toHaveAttribute("aria-valuenow", "256");
+    await updateSettingsInPlace(app, { compactSidebar: true });
+    await expect(sidebar).toHaveClass(/is-compact/u);
+    await sidebarHandle.press("Home");
+    await expect(sidebarHandle).toHaveAttribute("aria-valuenow", "220");
+    expect(await rowHeight()).toBeCloseTo(38, 0);
+    await row.hover({ position: { x: 12, y: 10 } });
+    await expect(actions).toBeVisible();
+    expect(await row.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })).toBe(true);
     expect(app.rendererErrors).toEqual([]);
   } finally {
     await app.close();

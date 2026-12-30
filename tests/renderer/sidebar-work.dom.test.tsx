@@ -23,6 +23,7 @@ import { defaultProjectPreferences } from "../../src/shared/project-preference-d
 import { INTERFACE_LOCALE } from "../../src/renderer/src/lib/locale";
 import { WATCHED_ID, WATCHER_ID, link } from "./watcher-fixtures";
 import { resetWatcherDockStore, watcherDockStorageKey } from "../../src/renderer/src/hooks/useWatcherDock";
+import { WORK_ROW_HEIGHT } from "../../src/renderer/src/hooks/useSidebarWorkIndex";
 import { PendingInteractionStore } from "../../src/renderer/src/utils/pendingInteractionStore";
 import { applyConversationShellEvent } from "../../src/renderer/src/utils/runtimeSnapshotProjection";
 import { provideWindowPendingInteractions } from "../../src/renderer/src/utils/waitingRequests";
@@ -466,7 +467,7 @@ describe("compact Work sidebar", () => {
       .toHaveAccessibleName(/, Repository MyMonorepo\/packages\/Web,/u);
   });
 
-  it("lists rows under status headings, each naming its project, and keeps the rest of the metadata in the label", () => {
+  it("lists rows under status headings with the project and provider and keeps branch details in the label", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 11, 12));
     const recent = conversation(
@@ -519,7 +520,7 @@ describe("compact Work sidebar", () => {
     expect(recentRow).toHaveAttribute("aria-current", "page");
     expect(recentRow.querySelector(".activity-thread-context-text")).toHaveTextContent(/^Studio$/u);
     expect(recentRow.querySelector(".activity-thread-dot")).toBeEmptyDOMElement();
-    expect(recentRow.querySelector("[data-provider-id]")).toBeNull();
+    expect(recentRow.querySelector("[data-provider-id]")).toHaveAttribute("data-provider-id", "codex");
 
     const yesterdayRow = screen.getByRole("button", {
       name: "Review provider metadata, Anthropic, Studio, Repository acme-monorepo/apps/studio, Branch main, Done, New completion",
@@ -792,6 +793,7 @@ describe("compact Work sidebar", () => {
     const navigation = view.container.querySelector<HTMLElement>(".project-list")!;
     const mounted = () => [...view.container.querySelectorAll(".activity-thread")]
       .map((row) => row.getAttribute("data-sidebar-motion-id"));
+    Object.defineProperty(navigation, "clientHeight", { configurable: true, value: 12 * WORK_ROW_HEIGHT });
     navigation.scrollTop = 5;
     fireEvent.scroll(navigation);
     const before = mounted();
@@ -2280,27 +2282,36 @@ describe("inbox sidebar structure", () => {
     expect(document.querySelector(".thread-unread-mark")).toBeNull();
   });
 
-  it("shows the provider mark only on chats that nothing else tells apart", () => {
+  it("shows one current provider per chat even with a single provider, distinct titles or a handoff", () => {
     const codex = conversation("one", "Fix login", new Date());
     const other = conversation("two", "Tidy the docs", new Date(), {
       providerId: "claude",
       modelSelection: providerNativeModelSelection({ providerId: "claude" }),
     });
-    const view = renderSidebar([codex, other]);
-    expect(document.querySelector(".activity-thread-provider")).toBeNull();
+    const view = renderSidebar([codex]);
+    const mark = (id: string) => document.querySelectorAll(
+      `[data-sidebar-motion-id="thread:${id}"] .activity-thread-provider [data-provider-id]`,
+    );
+    expect(mark("one")).toHaveLength(1);
+    expect(mark("one")[0]).toHaveAttribute("data-provider-id", "codex");
     const twin = conversation("three", "Fix login", new Date(), {
       providerId: "claude",
       modelSelection: providerNativeModelSelection({ providerId: "claude" }),
     });
     view.rerenderSnapshot(snapshot([codex, other, twin]));
-    const marked = screen.getAllByRole("listitem")
-      .filter((row) => row.querySelector(".activity-thread-context > .activity-thread-provider") !== null)
-      .map((row) => row.getAttribute("data-sidebar-motion-id"));
-    expect(marked.sort()).toEqual(["thread:one", "thread:three"]);
+    for (const id of ["one", "two", "three"]) {
+      expect(mark(id)).toHaveLength(1);
+      expect(mark(id)[0]).toHaveAttribute("data-provider-id", id === "one" ? "codex" : "claude");
+      expect(mark(id)[0]).toHaveAttribute("aria-hidden", "true");
+    }
     expect(document.querySelector(".activity-thread-topline .activity-thread-provider")).toBeNull();
     for (const name of [/^Fix login, OpenAI,/u, /^Fix login, Anthropic,/u, /^Tidy the docs, Anthropic,/u]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+    view.rerenderSnapshot(snapshot([{ ...codex, providerId: other.providerId, modelSelection: other.modelSelection }]));
+    expect(mark("one")).toHaveLength(1);
+    expect(mark("one")[0]).toHaveAttribute("data-provider-id", "claude");
+    expect(screen.getByRole("button", { name: /^Fix login, Anthropic,/u })).toBeInTheDocument();
   });
 
   it("marks each row with the project's monogram unless the project has its own icon", () => {

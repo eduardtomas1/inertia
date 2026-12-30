@@ -76,6 +76,7 @@ function LayoutHarness({
       <output aria-label="Stacked tools">{String(layout.stackedTools)}</output>
       <output aria-label="Tool width">{layout.tools.width}</output>
       <output aria-label="Sidebar maximum">{layout.sidebar.max}</output>
+      <output aria-label="Sidebar width">{layout.sidebar.value}</output>
       <output aria-label="Tool maximum">{layout.tools.maxWidth}</output>
       <output aria-label="Tool minimum">{layout.tools.minWidth}</output>
       <button type="button" onClick={layout.toggleWorkspaceTools}>Toggle tools</button>
@@ -288,6 +289,20 @@ describe("workspace startup surface", () => {
     } finally {
       Reflect.deleteProperty(window, "inertia");
     }
+  });
+
+  it.each([
+    [null, null, 256],
+    ["276", null, 256],
+    ["320", null, 320],
+    ["bad", null, 256],
+    ["320", "276", 276],
+  ] as const)("chooses the sidebar width for previous %s and current %s", (prior, current, expected) => {
+    if (prior) window.localStorage.setItem("inertia:layout:sidebar-width:v1", prior);
+    if (current) window.localStorage.setItem("inertia:layout:sidebar-width:v2", current);
+    render(<LayoutHarness />);
+    expect(screen.getByLabelText("Sidebar width")).toHaveTextContent(String(expected));
+    expect(window.localStorage.getItem("inertia:layout:sidebar-width:v2")).toBe(String(expected));
   });
 
   it("returns to the inline panel once the sidebar can yield instead of staying a sheet", async () => {

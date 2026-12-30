@@ -167,7 +167,7 @@ export const Composer = memo(function Composer({
   const conversationIdRef = useRef(conversation.id);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dictationRef = useRef<DictationHandle>(null);
-  const dictationHost = useRef<HTMLDivElement>(null);
+  const [dictationHost, setDictationHost] = useState<HTMLDivElement | null>(null);
   const [dictating, setDictating] = useState(false);
   const citations = useComposerCitations(message, { disabled, conversationIdRef, textareaRef });
   const { messageText, reset: resetCitations } = citations;
@@ -1054,7 +1054,7 @@ export const Composer = memo(function Composer({
         editor={textareaRef} host={dictationHost} disabled={dictationDisabled}
         onActiveChange={setDictating} onInsert={toolbarActions.insertTranscript} />
     </Suspense>
-  ), [conversation.id, editId, dictationDisabled, toolbarActions]);
+  ), [conversation.id, editId, dictationDisabled, dictationHost, toolbarActions]);
   const promptStashBlockedReason = attachments.length > 0
     ? "Remove attachments before stashing text"
     : message.trim() ? null : "Type a prompt to stash";
@@ -1103,7 +1103,7 @@ export const Composer = memo(function Composer({
         <span className="composer-surface" aria-hidden="true" />
         <span className="composer-ultra-glow" aria-hidden="true" />
         <div className="composer-edit-banner-slot" ref={setEditBannerHost} />
-        <div className="composer-dictation-slot" ref={dictationHost} />
+        <div className="composer-dictation-slot" ref={setDictationHost} data-dictating={dictating || undefined} />
         {commandSurface === "resume" && resumeOptions && resumeOptions.length > 0 && (
           <Suspense fallback={null}>
             <ChatResumeControl

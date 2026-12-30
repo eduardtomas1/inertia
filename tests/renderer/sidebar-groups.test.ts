@@ -16,7 +16,7 @@ import {
   groupExpanded,
   groupStartsCollapsed,
   listedGroups,
-  lookalikeDifferences,
+  lookalikesWithDifferentBranches,
   type SidebarGroupBlock,
   type SidebarGroupPreview,
   type SidebarSectionEntry,
@@ -176,18 +176,18 @@ describe("sidebar group placement", () => {
     expect((entry as { block: SidebarGroupBlock }).block.members).toHaveLength(3);
   });
 
-  it("reports only what differs between the listed members", () => {
-    const block = (conversations: Conversation[]): SidebarGroupBlock["differs"] => (
-      (listed(views(conversations))[0] as { block: SidebarGroupBlock }).block.differs
+  it("reports branch differences independently of providers", () => {
+    const block = (conversations: Conversation[]): boolean => (
+      (listed(views(conversations))[0] as { block: SidebarGroupBlock }).block.branchesDiffer
     );
-    expect(block([member("a", IOS, 1), member("b", IOS, 2)])).toEqual({ branch: false, provider: false });
+    expect(block([member("a", IOS, 1), member("b", IOS, 2)])).toBe(false);
     expect(block([member("a", IOS, 1, { branch: "main" }), member("b", IOS, 2, { branch: "fix" })]))
-      .toEqual({ branch: true, provider: false });
+      .toBe(true);
     expect(block([member("a", IOS, 1), member("b", IOS, 2, { worktreePath: "/tmp/w" })]))
-      .toEqual({ branch: true, provider: false });
+      .toBe(true);
     expect(block([member("a", IOS, 1), member("b", IOS, 2, { projectId: "other", providerId: "claude" })]))
-      .toEqual({ branch: false, provider: true });
-    expect(block([member("solo", IOS, 1, { branch: "main" })])).toEqual({ branch: false, provider: false });
+      .toBe(false);
+    expect(block([member("solo", IOS, 1, { branch: "main" })])).toBe(false);
   });
 
   it("keys a heading by area so its collapse state survives a move between status sections", () => {
@@ -265,8 +265,8 @@ describe("sidebar group sections", () => {
 });
 
 describe("lookalike chats", () => {
-  it("names what tells apart loose chats that share a project and a title", () => {
-    const differences = lookalikeDifferences(views([
+  it("marks different branches on loose chats that share a project and a title", () => {
+    const differences = lookalikesWithDifferentBranches(views([
       chat("codex", { title: "Fix login" }),
       chat("claude", { title: "Fix login", providerId: "claude" }),
       chat("main", { title: "Tidy docs", branch: "main" }),
@@ -277,12 +277,7 @@ describe("lookalike chats", () => {
       member("grouped", IOS, 1, { title: "Fix login", providerId: "claude" }),
       chat("alone", { title: "Alone" }),
     ]));
-    expect(Object.fromEntries(differences)).toEqual({
-      codex: { branch: false, provider: true },
-      claude: { branch: false, provider: true },
-      main: { branch: true, provider: false },
-      fix: { branch: true, provider: false },
-    });
+    expect(differences).toEqual(new Set(["main", "fix"]));
   });
 });
 
@@ -569,7 +564,7 @@ describe("sidebar group drop planning", () => {
       group,
       sectionId,
       members: [],
-      differs: { branch: false, provider: false },
+      branchesDiffer: false,
     });
     const open = block("idle", IOS);
     const folded = block("idle", WEB);

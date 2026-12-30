@@ -201,6 +201,19 @@ describe("watcher link coordinator", () => {
     }
   });
 
+  it("refuses a watcher while a worktree is being created without a checkout path", async () => {
+    const f = await createWatcherFixture();
+    try {
+      const release = f.store.conversationWorktrees.guardPreflight(f.watched.id);
+      await refused(f, {}, "worktree");
+      expect(f.store.watcherLinks.active()).toHaveLength(0);
+      release();
+      expect((await f.attach()).watchedConversationId).toBe(f.watched.id);
+    } finally {
+      await f.close();
+    }
+  });
+
   it("checks that a watched worktree is the checkout it records", async () => {
     const f = await createWatcherFixture();
     try {

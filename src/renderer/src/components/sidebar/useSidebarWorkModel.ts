@@ -4,7 +4,7 @@ import type { AppSnapshot, Conversation, ConversationShell, Project } from "@sha
 import { agentRequestProviderName } from "../../utils/agentInput";
 import {
   applyGroupPreview,
-  lookalikeDifferences,
+  lookalikesWithDifferentBranches,
   type SidebarGroupPreview,
 } from "../../utils/sidebarGroups";
 import {
@@ -183,6 +183,6 @@ export function useSidebarSections({
     () => (arranged === nested.threads ? restingSections : listWork(seats, arranged, now)),
     [arranged, nested.threads, now, restingSections, seats],
   );
-  const lookalikes = useMemo(() => lookalikeDifferences(arranged), [arranged]);
+  const lookalikes = useMemo(() => lookalikesWithDifferentBranches(arranged), [arranged]);
   return { nested, restingSections, sections, lookalikes, matchesElsewhere };
 }

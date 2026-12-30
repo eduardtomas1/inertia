@@ -190,18 +190,19 @@ export class WatcherLinkCoordinator {
     }
     const route = await this.#deps.route(payload.modelSelection);
     if (!route.ready) throw new RuntimeRequestError(route.message);
-    if (watched.worktreePath !== null) {
+    const current = conversationOrNull(store, watched.id);
+    if (!current) throw new RuntimeRequestError("The chat to watch no longer exists.");
+    if (current.worktreePath !== null) {
       let actual: string;
       try {
-        actual = store.conversationPath(watched.id);
+        actual = store.conversationPath(current.id);
       } catch {
         throw new RuntimeRequestError("The main chat's worktree is unavailable, so a watcher can't share it.");
       }
-      if (normalizeIdentityPath(resolve(watched.worktreePath)) !== normalizeIdentityPath(resolve(actual))) {
+      if (normalizeIdentityPath(resolve(current.worktreePath)) !== normalizeIdentityPath(resolve(actual))) {
         throw new RuntimeRequestError("The main chat's worktree is not the checkout it records.");
       }
     }
-    const current = store.conversation(watched.id);
     const readOnly = payload.readOnly !== false;
     const interactionMode = readOnly ? "plan" : payload.interactionMode;
     const accessMode = readOnly ? "supervised" : payload.accessMode;

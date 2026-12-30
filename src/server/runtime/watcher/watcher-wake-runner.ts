@@ -69,7 +69,7 @@ interface WatcherWakeRunnerDependencies {
   refreshConversation?(conversationId: string): void;
   detailChanged?(conversationId: string): void;
   turnDiff?(turnId: string): Promise<WatcherTurnDiffSnapshot>;
-  delivery?(): Pick<WatcherDeliveryService, "deliver" | "cancelIfStale">;
+  delivery?(): Pick<WatcherDeliveryService, "deliver" | "cancelIfStale" | "withdrawAutomaticNotes">;
   now(): string;
   id(): string;
 }
@@ -349,6 +349,14 @@ export class WatcherWakeRunner {
     return status === "watching" ? "transient" : "skipped";
   }
 
+  #pause(linkId: string, from: WatcherLinkRecord["status"][], pause: WatcherTransition, now = this.#deps.now()): boolean {
+    const paused = this.#deps.store.watcherLinks.transition(linkId, from, pause, now);
+    if (!paused) return false;
+    this.#deps.scheduler().pause(linkId);
+    this.#deps.delivery?.().withdrawAutomaticNotes(paused);
+    return true;
+  }
+
   #routeUnavailable(
     linkId: string,
     selection: ModelSelection,
@@ -361,14 +369,12 @@ export class WatcherWakeRunner {
       return "transient";
     }
     this.#routeFailures.delete(linkId);
-    const paused = this.#deps.store.watcherLinks.transition(
+    const paused = this.#pause(
       linkId,
       budgetFinalPass ? ["paused"] : ["watching"],
       { status: "paused", reason: "route-unavailable", detail: watcherRouteUnavailableDetail(selection, message) },
-      this.#deps.now(),
     );
     if (!paused) return this.#claimLost(linkId);
-    this.#deps.scheduler().pause(linkId);
     this.#deps.publish(linkId);
     return "paused";
   }
@@ -380,14 +386,12 @@ export class WatcherWakeRunner {
       return false;
     }
     this.#dispatchFailures.delete(linkId);
-    const paused = this.#deps.store.watcherLinks.transition(
+    const paused = this.#pause(
       linkId,
       ["waking"],
       { status: "paused", reason: "route-unavailable", detail: watcherDispatchFailedDetail(publicRuntimeError(error)) },
-      this.#deps.now(),
     );
     if (!paused) return false;
-    this.#deps.scheduler().pause(linkId);
     this.#deps.publish(linkId);
     return true;
   }
@@ -439,8 +443,7 @@ export class WatcherWakeRunner {
     if (running) {
       running.violations.push(violation);
       if (pause) running.pause = pause;
-    } else if (pause && store.watcherLinks.transition(link.id, ["watching"], pause, this.#deps.now())) {
-      this.#deps.scheduler().pause(link.id);
+    } else if (pause && this.#pause(link.id, ["watching"], pause)) {
       this.#deps.publish(link.id);
     }
     if (pause && !violation.stopped) {
@@ -545,7 +548,7 @@ export class WatcherWakeRunner {
       }
       try {
         if (pause) {
-          if (store.watcherLinks.transition(linkId, ["waking", "watching"], pause, now)) scheduler.pause(linkId);
+          this.#pause(linkId, ["waking", "watching"], pause, now);
         } else {
           this.#release(linkId, running?.restore ?? { status: "watching" }, running?.digest.turnId ?? wake.watchedTurnId);
         }

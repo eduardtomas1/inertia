@@ -22,7 +22,7 @@ import { OrchestrationConflict } from "../../orchestration-v2/types";
 import { releasesQueue } from "../../persistence/queued-message-repository";
 import type { WatcherLinkRecord, WatcherWakeRecord } from "../../persistence/watcher-link-repository";
 import { PROVIDER_INFO } from "../../provider/catalog";
-import { publicRuntimeError, RuntimeRequestError } from "../../runtime-errors";
+import { MESSAGE_ADMISSION_UNAVAILABLE, publicRuntimeError, RuntimeRequestError } from "../../runtime-errors";
 import { WATCHER_NOTE_REMOVED_REASON } from "../queued-message-runtime";
 import {
   createTurnInteractionCommandHandler,
@@ -119,7 +119,7 @@ export function cancelStaleWatcherNote(
   store: RuntimeStore,
   conversationId: string,
   itemId: string,
-  onUndelivered?: (attribution: WatcherNoteAttribution, reason: string) => void,
+  onUndelivered?: (attribution: WatcherNoteAttribution, reason: string, unreadMessageId: string | null) => void,
 ): boolean {
   const item = store.orchestration.queue.getItem(itemId);
   if (!item || item.threadId !== conversationId || (item.state !== "waiting" && item.state !== "blocked")) return false;
@@ -133,7 +133,7 @@ export function cancelStaleWatcherNote(
     reason: "stale",
     detail: reason,
   });
-  onUndelivered?.(note, reason);
+  onUndelivered?.(note, reason, item.userMessageId);
   return true;
 }
 
@@ -201,7 +201,7 @@ export class WatcherDeliveryService {
       this.#deps.store,
       conversationId,
       itemId,
-      (attribution, reason) => this.noteUndelivered(attribution, reason),
+      (attribution, reason, unreadMessageId) => this.noteUndelivered(attribution, reason, unreadMessageId),
     );
     if (cancelled) {
       this.#deps.interaction()?.broadcast({ type: "conversation.detail.invalidated", conversationId });
@@ -214,22 +214,26 @@ export class WatcherDeliveryService {
     const wake = this.#deps.store.watcherLinks.getWake(attribution.wakeId);
     if (!wake || wake.linkId !== attribution.linkId || !wake.delivery) return;
     const { state, mode } = wake.delivery;
-    if (state !== "queued" && !(state === "failed" && mode === "queue")) return;
+    if (state !== "queued" && state !== "failed") return;
+    const started = this.#startedTurn(message);
+    if (state === "failed" && (wake.deliveredMessageId === message.id ? !started : mode !== "queue")) return;
     const updated = this.#deps.store.watcherLinks.setDelivery(wake.wakeId, {
       mode: mode ?? attribution.delivery,
       state: "sent",
-      detail: this.#startedTurn(message) ? WATCHER_DELIVERY_DETAIL.dispatchedLater : WATCHER_DELIVERY_DETAIL.steeredFromQueue,
+      detail: started ? WATCHER_DELIVERY_DETAIL.dispatchedLater : WATCHER_DELIVERY_DETAIL.steeredFromQueue,
       deliveredMessageId: message.id,
     }, this.#deps.now());
     if (updated) this.#deps.changed(attribution.linkId);
   }
 
-  noteUndelivered(attribution: WatcherNoteAttribution, reason: string): void {
+  noteUndelivered(attribution: WatcherNoteAttribution, reason: string, unreadMessageId: string | null = null, blockedItemId?: string): void {
     const wake = this.#deps.store.watcherLinks.getWake(attribution.wakeId);
-    if (!wake || wake.linkId !== attribution.linkId || wake.delivery?.state !== "queued") return;
+    if (!wake || wake.linkId !== attribution.linkId || wake.delivery?.state !== (unreadMessageId ? "sent" : "queued")) return;
     const updated = this.#deps.store.watcherLinks.setDelivery(wake.wakeId, {
       mode: wake.delivery.mode ?? "queue",
       state: "failed",
+      unreadMessageId,
+      queuedMessageId: blockedItemId,
       detail: reason.trim() || WATCHER_DELIVERY_DETAIL.removed,
     }, this.#deps.now());
     if (updated) this.#deps.changed(attribution.linkId);
@@ -246,7 +250,8 @@ export class WatcherDeliveryService {
 
   #withdrawQueuedNote(conversationId: string, itemId: string, reason: "stale" | "withdrawn", detail?: string): boolean {
     const v2 = this.#deps.store.orchestration.queue.getItem(itemId);
-    if (v2 && v2.threadId === conversationId && v2.kind === "watcher-note" && (v2.state === "waiting" || v2.state === "blocked")) {
+    if (v2 && v2.threadId === conversationId && (v2.state === "waiting" || v2.state === "blocked")
+      && queuedWatcherNote(this.#deps.store, v2)) {
       this.#deps.store.orchestration.queue.cancel({
         conversationId,
         itemId,
@@ -260,8 +265,15 @@ export class WatcherDeliveryService {
   }
 
   #reconcileQueued(link: WatcherLinkRecord, wake: WatcherWakeRecord): WatcherWakeRecord {
-    if (wake.delivery?.state !== "queued" || wake.queuedMessageId === null || link.watchedConversationId === null) return wake;
+    if (wake.queuedMessageId === null || link.watchedConversationId === null) return wake;
+    if (wake.delivery?.state !== "queued" && wake.delivery?.state !== "failed") return wake;
     const v2 = this.#deps.store.orchestration.queue.getItem(wake.queuedMessageId);
+    if (wake.delivery.state === "failed") {
+      if (v2?.threadId === link.watchedConversationId && v2.state === "dispatching") {
+        throw new RuntimeRequestError("This finding is being sent.");
+      }
+      return wake;
+    }
     const entry = this.#deps.store.queuedMessages.get(link.watchedConversationId, wake.queuedMessageId);
     let update: Parameters<RuntimeStore["watcherLinks"]["setDelivery"]>[1] | null = null;
     if (v2 && v2.threadId === link.watchedConversationId) {
@@ -493,7 +505,7 @@ export class WatcherDeliveryService {
     let v2Active = this.#deps.store.orchestration.queue.listActive(watchedId);
     const queuedAhead = v2Active.some(({ state }) => state !== "blocked")
       || this.#deps.store.queuedMessages.list(watchedId).some(({ state }) => state !== "blocked");
-    if (!running && !queuedAhead) {
+    if (!running && !queuedAhead && !this.#deps.interaction()?.isolatedRuns.has(watchedId)) {
       const requestedAt = this.#deps.now();
       const started = await this.#sendNow(linkId, wakeId, watchedId, note, attribution, deliveryId, detail, requestedAt);
       if (started) return started;
@@ -649,7 +661,8 @@ export class WatcherDeliveryService {
         payload: { conversationId: watchedId, content: note, attachments: [], activate: false },
       });
     } catch (error) {
-      if (this.#deps.turns.isActive(watchedId)) return null;
+      if (this.#deps.turns.isActive(watchedId)
+        || (error instanceof RuntimeRequestError && error.code === MESSAGE_ADMISSION_UNAVAILABLE)) return null;
       this.#record(linkId, wakeId, {
         mode: "queue", state: "failed", detail: publicRuntimeError(error), deliveryId, automatic: attribution.automatic === true,
       });

@@ -134,7 +134,7 @@ Each surface is captured as `<surface>-light-1440x920.png` and `<surface>-dark-1
 | `settings-chats` | Settings, Chats. |
 | `settings-search` | Settings search with the query `theme` and its matches. |
 | `settings-search-empty` | Settings search with a query that matches nothing. |
-| `whats-new-<page>` (0.0.97) | The What's new dialog on each of its pages: `opening`, `sidebar`, `groups`, `profiles`, `status`, `environment`, `settings`, `closing`. |
+| `whats-new-<page>` | The 0.0.98 tour covers `opening`, `watcher`, `brief`, `reviews`, `follow`, `worktree`, `dictation`, `computer-use`, `mascot` and `closing`. The 0.0.97 recap covers `sidebar`, `groups`, `profiles`, `status`, `environment` and `settings`. |
 | `toast` | The error toast (Invalid command.) shown after answering an approval the runtime does not hold. |
 | `background-tasks` | The running chat's Background tasks panel with its two agent cards. |
 

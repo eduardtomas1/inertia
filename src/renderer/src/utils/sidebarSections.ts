@@ -4,7 +4,7 @@ import {
   compareGroupMembers,
   entryThreads,
   groupBlockKey,
-  groupDifferences,
+  branchesDiffer,
   type SidebarGroupBlock,
   type SidebarSectionEntry,
 } from "./sidebarGroups";
@@ -131,7 +131,7 @@ export function listWork(
       group: seat.group,
       sectionId: seat.sectionId,
       members: [],
-      differs: { branch: false, provider: false },
+      branchesDiffer: false,
     };
     blocks.set(key, block);
     seated.get(seat.sectionId)!.push({ seat, entry: { kind: "group", block } });
@@ -151,7 +151,7 @@ export function listWork(
   });
   for (const block of blocks.values()) {
     block.members.sort(compareGroupMembers);
-    block.differs = groupDifferences(block.members);
+    block.branchesDiffer = branchesDiffer(block.members);
   }
   return SECTION_LABELS.map(([id, label]) => {
     const entries = seated.get(id)!.sort(compareSeated).map(({ entry }) => entry);

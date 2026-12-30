@@ -147,7 +147,7 @@ export function VignetteWorkList({
               position={item.position}
               setSize={item.setSize}
               sectionId={item.sectionId}
-              memberDifferences={item.member?.block.differs}
+              groupBranchesDiffer={item.member?.block.branchesDiffer}
               context={context}
             />
           );

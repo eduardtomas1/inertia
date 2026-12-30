@@ -15,7 +15,7 @@ import {
 } from "../../shared/private-connect/sanitizer";
 import type { RuntimeStore } from "../database";
 import { OrchestrationConflict } from "../orchestration-v2/types";
-import { RuntimeRequestError } from "../runtime-errors";
+import { MESSAGE_ADMISSION_UNAVAILABLE, RuntimeRequestError } from "../runtime-errors";
 import { CHECKOUT_RESTORE_IN_PROGRESS } from "../runtime/conversation-work-authority";
 import { UPDATE_HOLD_MESSAGE } from "../runtime/update-hold";
 import {
@@ -378,7 +378,7 @@ export async function handlePrivateConnectQueueCommand(
       } catch (error) {
         if (error instanceof RuntimeRequestError) {
           return fail(
-            SEND_BUSY_MESSAGES.has(error.message) ? "busy" : "forbidden",
+            error.code === MESSAGE_ADMISSION_UNAVAILABLE || SEND_BUSY_MESSAGES.has(error.message) ? "busy" : "forbidden",
             sanitizePrivateConnectLabel(error.message, 240) ?? "The queued message could not be sent.",
           );
         }

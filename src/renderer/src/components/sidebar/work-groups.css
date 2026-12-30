@@ -116,7 +116,7 @@
 
 .work-group-member {
   --work-group-rail: 17px;
-  --work-group-elbow: 14px;
+  --work-group-elbow: 16px;
   --work-group-rail-color: color-mix(in srgb, var(--text) 16%, var(--surface));
   position: relative;
   isolation: isolate;

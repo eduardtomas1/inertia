@@ -76,6 +76,15 @@ describe("watcher surface controller", () => {
     expect(result.current.surface.conversations[0]?.status).toBe("running");
   });
 
+  it.each(["pending", "running", "failed"] as const)("waits to offer a watcher when worktree setup is %s", (state) => {
+    const surface = surfaceModel({ watchers: [] });
+    const chat = shell(WATCHED_ID, "Refactor parser", {
+      worktreeSetup: { state, attempt: 1, digest: "a".repeat(64), failure: state === "failed" ? "failed" : null },
+    });
+    expect(watcherEntryFor(surface, chat)).toEqual({ kind: "unavailable", reason: "Finish worktree setup before adding a watcher." });
+    expect(watcherEntryFor(surface, shell(WATCHED_ID, "Refactor parser"))).toEqual({ kind: "attach" });
+  });
+
   it("offers Open watcher as unavailable for a detached chat and leaves no focus request", () => {
     const selectConversation = vi.fn();
     const { result } = renderHook(() => useWatcherSurfaceController({

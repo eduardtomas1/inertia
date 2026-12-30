@@ -3,6 +3,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DesktopResult } from "../../src/node/desktop-protocol";
 import { DesktopDriver } from "../../src/main/desktop/driver";
+import { inspectControls } from "../../src/main/desktop/controls";
 import { permittedApp, sameView, sameWindow, type DesktopTarget } from "../../src/main/desktop/target";
 
 const frame = { x: -380, y: 50, width: 320, height: 200 };
@@ -69,6 +70,28 @@ function read(result: DesktopResult) {
 afterEach(() => vi.useRealTimers());
 
 describe("native window inspection", () => {
+  it("protects oversized editable values without exposing a write target", async () => {
+    const { field, target } = fixture();
+    field.value = "x".repeat(65_537);
+    field.focused = true;
+    const tree = await inspectControls(target, frame.width, frame.height, true, true);
+    expect(tree.protectedFocus).toBe(true);
+    expect(tree.protectedBounds).toContainEqual(field.bounds);
+    expect(tree.controls.some(({ element }) => element.name === field.name)).toBe(false);
+  });
+
+  it.each([true, false])("protects editable fields that contain credentials even with generic labels (desktop=%s)", async (desktop) => {
+    const { field, target } = fixture();
+    field.value = "Bearer " + "x".repeat(24);
+    field.focused = true;
+    const tree = await inspectControls(target, frame.width, frame.height, true, desktop);
+    expect(tree.protectedFocus).toBe(true);
+    expect(tree.protectedBounds).toContainEqual(field.bounds);
+    expect(tree.masks).toContainEqual(field.bounds);
+    expect(tree.controls.some(({ element }) => element.name === field.name)).toBe(false);
+    expect(JSON.stringify(tree.nodes)).not.toContain(field.value);
+  });
+
   it("uses window-local coordinates on a scaled display, masks fields and never returns their values", async () => {
     const { observe, driver, button, password } = fixture({ images: true });
     const first = await observe();

@@ -7,7 +7,6 @@ import { canOrganizeThread } from "../../../../shared/thread-organization";
 import type { AppView } from "../../appView";
 import { INTERFACE_LOCALE } from "../../lib/locale";
 import { startChatDrag } from "../../utils/chatDrag";
-import type { SidebarGroupDifferences } from "../../utils/sidebarGroups";
 import type { PendingInteractionSource } from "../../utils/pendingInteractionStore";
 import { chatCount, type SelectionModifiers } from "../../utils/sidebarSelection";
 import { useWaitingText } from "../../utils/waitingRequests";
@@ -24,6 +23,7 @@ import {
 import { watcherRowName } from "../../utils/watcherLinks";
 import { ProjectName } from "../ProjectIcon";
 import { ProviderBrandIcon } from "../ProviderBrandIcon";
+import { TooltipButton } from "../TooltipButton";
 import { IconButton } from "../ui";
 import { ProjectMark } from "./ProjectMark";
 import { SidebarConversationMarks } from "./SidebarConversationMarks";
@@ -70,8 +70,6 @@ export function workRepositoryLabel(project: Project | undefined): string | null
     : null;
 }
 
-const ALIKE: SidebarGroupDifferences = { branch: false, provider: false };
-
 export interface ThreadRowActions {
   activate: (conversation: Conversation, modifiers: SelectionModifiers) => void;
   closePreview: () => void;
@@ -92,7 +90,7 @@ export interface ActivityRowContext {
   threadViewsById: ReadonlyMap<string, SidebarThreadView>;
   projectById: ReadonlyMap<string, Project>;
   providerLabel: (conversation: Conversation) => string;
-  lookalikes: ReadonlyMap<string, SidebarGroupDifferences>;
+  lookalikes: ReadonlySet<string>;
   delegatedRequests: ReadonlyMap<string, readonly string[]>;
   waiting: PendingInteractionSource;
   detachedConversationIds: ReadonlySet<string>;
@@ -129,7 +127,6 @@ interface ThreadRowProps {
   splitDrag: boolean;
   listDrag: boolean;
   showsBranch: boolean;
-  showsProvider: boolean;
   watcherLabel: string | null;
   subagentCount: number;
   waiting: PendingInteractionSource;
@@ -164,7 +161,7 @@ export function ActivityThreadRow({
   position,
   setSize,
   sectionId,
-  memberDifferences,
+  groupBranchesDiffer,
   dragNote,
   context,
 }: {
@@ -172,7 +169,7 @@ export function ActivityThreadRow({
   position: number;
   setSize: number;
   sectionId: SidebarWorkSectionId;
-  memberDifferences?: SidebarGroupDifferences;
+  groupBranchesDiffer?: boolean;
   dragNote?: string | undefined;
   context: ActivityRowContext;
 }): React.JSX.Element {
@@ -180,7 +177,6 @@ export function ActivityThreadRow({
   const inWorkspace = context.view === "workspace";
   const isDetached = context.detachedConversationIds.has(id);
   const menuOpen = context.conversationMenu === id;
-  const shows = memberDifferences ?? context.lookalikes.get(id) ?? ALIKE;
   return (
     <ThreadRow
       conversation={conversation}
@@ -198,8 +194,7 @@ export function ActivityThreadRow({
       canOrganize={canOrganizeThread(conversation, context.runs)}
       splitDrag={inWorkspace && !isDetached}
       listDrag={context.listDrag(id)}
-      showsBranch={shows.branch}
-      showsProvider={shows.provider}
+      showsBranch={groupBranchesDiffer ?? context.lookalikes.has(id)}
       watcherLabel={watcherRowLabel(context.topLevelWatchers.get(id), context.conversations)}
       subagentCount={context.runningSubagents.get(id) ?? 0}
       waiting={context.waiting}
@@ -232,7 +227,6 @@ const ThreadRow = memo(function ThreadRow({
   splitDrag,
   listDrag,
   showsBranch: branchDiffers,
-  showsProvider,
   watcherLabel,
   subagentCount,
   waiting,
@@ -366,24 +360,24 @@ const ThreadRow = memo(function ThreadRow({
             <SidebarSubagentBadge count={subagentCount} />
             <WorkRowTime updatedAt={conversation.updatedAt} workingSince={workingSince} />
           </span>
-          <span className="activity-thread-context">
-            <span className="activity-thread-mark" aria-hidden="true">
-              {chatFolder ? <Folder size={14} /> : <ProjectMark project={project} size={14} />}
+          <span className="activity-thread-meta">
+            <span className="activity-thread-context">
+              <span className="activity-thread-mark" aria-hidden="true">
+                {chatFolder ? <Folder size={14} /> : <ProjectMark project={project} size={14} />}
+              </span>
+              {dragNote !== undefined ? <span className="activity-thread-context-text">{dragNote}</span> : waitingOn === null && !chatFolder
+                ? <ProjectName project={project} className="activity-thread-context-text">{projectText}</ProjectName>
+                : <span className="activity-thread-context-text" data-waiting-on={waitingOn === null ? undefined : ""}>{waitingOn ?? projectText}</span>}
+              {showsBranch && dragNote === undefined && (
+                <span className="activity-thread-branch">
+                  <GitBranch size={14} aria-hidden="true" />
+                  <span>{branchLabel}</span>
+                </span>
+              )}
             </span>
-            {dragNote !== undefined ? <span className="activity-thread-context-text">{dragNote}</span> : waitingOn === null && !chatFolder
-              ? <ProjectName project={project} className="activity-thread-context-text">{projectText}</ProjectName>
-              : <span className="activity-thread-context-text" data-waiting-on={waitingOn === null ? undefined : ""}>{waitingOn ?? projectText}</span>}
-            {showsProvider && dragNote === undefined && (
-              <span className="activity-thread-provider" aria-hidden="true">
-                <ProviderBrandIcon providerId={conversation.providerId} size={12} />
-              </span>
-            )}
-            {showsBranch && dragNote === undefined && (
-              <span className="activity-thread-branch">
-                <GitBranch size={14} aria-hidden="true" />
-                <span>{branchLabel}</span>
-              </span>
-            )}
+            <span className="activity-thread-provider" aria-hidden="true">
+              <ProviderBrandIcon providerId={conversation.providerId} decorative size={12} />
+            </span>
           </span>
         </button>
       )}
@@ -400,9 +394,10 @@ const ThreadRow = memo(function ThreadRow({
           >
             <Clock size={14} />
           </IconButton>
-          <button
-            type="button"
+          <TooltipButton
             className="thread-inline-settle"
+            tooltip={conversation.settledAt ? "Reopen thread" : "Settle thread"}
+            describeTooltip={false}
             aria-label={`${conversation.settledAt ? "Reopen" : "Settle"} ${conversation.title}`}
             onClick={() => {
               actions.closePreview();
@@ -412,7 +407,7 @@ const ThreadRow = memo(function ThreadRow({
           >
             {conversation.settledAt ? <RotateCcw size={14} aria-hidden="true" /> : <CircleCheck size={14} aria-hidden="true" />}
             <span>{conversation.settledAt ? "Reopen" : "Settle"}</span>
-          </button>
+          </TooltipButton>
         </div>
       )}
       {menu}

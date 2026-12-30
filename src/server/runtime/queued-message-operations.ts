@@ -13,7 +13,6 @@ import {
 import { QUEUED_ROUTE_CHANGED_ERROR } from "../../shared/queued-message-errors";
 import type { MessageQueueResult, QueuedMessage } from "../../shared/queued-messages";
 import type { DelegatedCompletionAttribution } from "../../shared/orchestration-delegation";
-import type { WatcherNoteAttribution } from "../../shared/watcher";
 import type { RuntimeStore } from "../database";
 import { QueuedMessageLimitError, queuedIntentDigest, queuedRouteIdentity } from "../persistence/queued-message-repository";
 import { MESSAGE_ADMISSION_UNAVAILABLE, publicRuntimeError, RuntimeRequestError } from "../runtime-errors";
@@ -23,7 +22,7 @@ import { OrchestrationConflict, type CommandSource } from "../orchestration-v2/t
 import { delegatedSteerContent } from "./delegation/delivery-instruction";
 import { commandRejection } from "./commands/command-rejection";
 import { requestAgentStop, SUPERSEDED_STOP_CODE } from "./commands/agent-stop-command";
-import { QUEUE_ATTRIBUTION_STALE_CODE, QUEUE_CLAIM_SUPERSEDED_CODE, type SendMessageCommandOptions } from "./commands/message-send-command";
+import { assertNoIsolatedRun, QUEUE_ATTRIBUTION_STALE_CODE, QUEUE_CLAIM_SUPERSEDED_CODE, type SendMessageCommandOptions } from "./commands/message-send-command";
 import {
   awaitMessageSendPreparation,
   MessageSendPreparationTimeoutError,
@@ -729,7 +728,7 @@ export function handleQueuedDispatchErrorOperation(
     ): boolean;
     blockItem(
       conversationId: string,
-      entry: { id: string; watcherNote?: WatcherNoteAttribution },
+      entry: Pick<QueuedMessage, "id" | "watcherNote" | "userMessageId">,
       blockedReason: string,
       detail: string,
     ): void;
@@ -877,6 +876,7 @@ export function validateManualSendOperation(
   const { store, turns } = ctx.dependencies;
   const db = store.orchestration.effects.connection;
   ctx.requireConversation(conversationId);
+  assertNoIsolatedRun(ctx.dependencies, conversationId);
   if (hasIncompleteWorktreeSetup(db, conversationId)) {
     throw new RuntimeRequestError(RESUME_WORKTREE_SETUP_ERROR);
   }

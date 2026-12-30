@@ -1,5 +1,6 @@
 // @inertia-e2e-resource primary-display
 import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page, type TestInfo, type WebSocketRoute } from "@playwright/test";
 import { RuntimeStore } from "../../src/server/database";
@@ -98,7 +99,16 @@ async function search(query = phrase, title = targetTitle) {
 
 async function evidence(current: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`);
-  await current.screenshot({ path });
+  await current.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  const nativeWindow = await app.electronApp.browserWindow(current);
+  try {
+    const png = await nativeWindow.evaluate(async (win) => (await win.webContents.capturePage()).toPNG().toString("base64"));
+    expect(png).not.toBe("");
+    await writeFile(path, Buffer.from(png, "base64"));
+  } finally { await nativeWindow.dispose(); }
   await info.attach(name, { path, contentType: "image/png" });
 }
 

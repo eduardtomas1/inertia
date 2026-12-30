@@ -115,7 +115,9 @@ describe("chat group commands in the palette", () => {
     expect(sent()).toEqual([{ type: "conversation.group.dissolve", payload: { groupId: LAUNCH.id } }]);
   });
 
-  it("snoozes every open chat in the group until the chosen time, and wakes the snoozed ones", () => {
+  it("snoozes open chats until the chosen time and wakes only chats still snoozed at execution", ({ onTestFinished }) => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const first = member("first", 1);
     const { actions, list, run } = palette([
       first,
@@ -126,16 +128,21 @@ describe("chat group commands in the palette", () => {
     const sent = (): unknown[] => actions.send.mock.calls.splice(0).map(([command]) => command);
 
     const snoozes = list.filter(({ id }) => id.startsWith("group:snooze:"));
-    expect(snoozes.map(({ id }) => id)).toEqual(threadSnoozePresets(new Date(NOW)).map(({ id }) => `group:snooze:${id}`));
+    const presets = threadSnoozePresets(new Date(NOW));
+    expect(snoozes.map(({ id }) => id)).toEqual(presets.map(({ id }) => `group:snooze:${id}`));
     expect(snoozes[0]).toMatchObject({ label: expect.stringMatching(/^Snooze group: In 1 hour \(/u), detail: "Launch, 4 chats" });
 
     run("group:snooze:next-week");
     expect(sent()).toEqual([
-      selectionChange(["first", "asleep"], { kind: "snooze", until: expect.stringMatching(/^\d{4}-/u) }),
+      selectionChange(["first", "asleep"], { kind: "snooze", until: presets.find(({ id }) => id === "next-week")!.until }),
     ]);
 
     run("group:wake");
     expect(sent()).toEqual([selectionChange(["asleep"], { kind: "snooze", until: null })]);
+
+    vi.setSystemTime(new Date(LATER));
+    run("group:wake");
+    expect(sent()).toEqual([]);
   });
 
   it("offers to wake a group only while one of its chats is snoozed", () => {

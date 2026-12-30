@@ -141,6 +141,18 @@ const conversationCount = () => store.shellSnapshot().conversations.length;
 const summaries = (conversationId: string) => raw((database) => watcherWakeSummaries(database, conversationId) ?? []);
 
 describe("watcher link repository", () => {
+  it("rejects a pending or mismatched checkout before creating a watcher chat", () => {
+    const watched = chat();
+    const before = conversationCount();
+    const release = store.conversationWorktrees.guardPreflight(watched.id);
+    expect(() => attach(watched)).toThrow(/worktree/u);
+    release();
+    const moved = store.createConversation(projectId, "Moved", { worktreePath: directory, branch: "feature" });
+    expect(() => attach(moved)).toThrow(/worktree/u);
+    expect(conversationCount()).toBe(before + 1);
+    expect(store.watcherLinks.active()).toHaveLength(0);
+  });
+
   it("creates the watcher chat, its title lock and the link atomically", () => {
     const watched = chat();
     const { link, conversation } = attach(watched);

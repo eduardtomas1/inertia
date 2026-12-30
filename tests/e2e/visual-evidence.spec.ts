@@ -27,7 +27,7 @@ import {
 import { openSettingsCategory, showSettingsList } from "./support/settings-navigation";
 import { decideApproval } from "./support/status-surface";
 import { pendingApproval, STATUS_SINCE } from "./support/visual-evidence-status";
-import { openWhatsNew, WHATS_NEW_PAGES, WHATS_NEW_SINCE, showWhatsNewPage } from "./support/visual-evidence-whats-new";
+import { openWhatsNew, WHATS_NEW_SURFACES, showWhatsNewPage } from "./support/visual-evidence-whats-new";
 
 let app!: AppFixture;
 let page!: Page;
@@ -366,9 +366,9 @@ const surfaces: Surface[] = [
       await capture("composer-branch-menu", theme, size, { keepFocus: true });
     },
   },
-  ...WHATS_NEW_PAGES.map((pageId): Surface => ({
+  ...WHATS_NEW_SURFACES.map(({ pageId, since }): Surface => ({
     name: `whats-new-${pageId}`,
-    since: WHATS_NEW_SINCE,
+    since,
     run: async (theme, size) => {
       await openChat("finished");
       const dialog = await openWhatsNew(page);

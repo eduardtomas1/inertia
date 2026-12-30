@@ -6,17 +6,12 @@ import type { SidebarThreadView, SidebarWorkSectionId } from "./sidebarModel";
 
 const OPEN_SECTIONS: ReadonlySet<SidebarWorkSectionId> = new Set(["needs-you", "idle", "working"]);
 
-export interface SidebarGroupDifferences {
-  branch: boolean;
-  provider: boolean;
-}
-
 export interface SidebarGroupBlock {
   key: string;
   group: ConversationGroup;
   sectionId: SidebarWorkSectionId;
   members: SidebarThreadView[];
-  differs: SidebarGroupDifferences;
+  branchesDiffer: boolean;
 }
 
 export type SidebarSectionEntry =
@@ -60,26 +55,20 @@ function branchIdentity({ branch, worktreePath }: Conversation): string {
   return branch ?? (worktreePath ? "\0worktree" : "");
 }
 
-function differs<T>(members: readonly SidebarThreadView[], value: (conversation: Conversation) => T): boolean {
+export function branchesDiffer(members: readonly SidebarThreadView[]): boolean {
   const first = members[0];
-  return first !== undefined
-    && members.some(({ conversation }) => value(conversation) !== value(first.conversation));
-}
-
-export function groupDifferences(members: readonly SidebarThreadView[]): SidebarGroupDifferences {
-  return {
-    branch: differs(members, branchIdentity),
-    provider: differs(members, ({ providerId }) => providerId),
-  };
+  if (!first) return false;
+  const branch = branchIdentity(first.conversation);
+  return members.some(({ conversation }) => branchIdentity(conversation) !== branch);
 }
 
 export function groupExpanded(toggles: ReadonlySet<string>, key: string, startsCollapsed: boolean): boolean {
   return toggles.has(key) === startsCollapsed;
 }
 
-export function lookalikeDifferences(
+export function lookalikesWithDifferentBranches(
   threads: readonly SidebarThreadView[],
-): ReadonlyMap<string, SidebarGroupDifferences> {
+): ReadonlySet<string> {
   const alike = new Map<string, SidebarThreadView[]>();
   for (const thread of threads) {
     const { group, projectId, title } = thread.conversation;
@@ -89,12 +78,10 @@ export function lookalikeDifferences(
     if (bucket) bucket.push(thread);
     else alike.set(key, [thread]);
   }
-  const differences = new Map<string, SidebarGroupDifferences>();
+  const differences = new Set<string>();
   for (const bucket of alike.values()) {
-    if (bucket.length < 2) continue;
-    const difference = groupDifferences(bucket);
-    if (!difference.branch && !difference.provider) continue;
-    for (const { conversation } of bucket) differences.set(conversation.id, difference);
+    if (bucket.length < 2 || !branchesDiffer(bucket)) continue;
+    for (const { conversation } of bucket) differences.add(conversation.id);
   }
   return differences;
 }

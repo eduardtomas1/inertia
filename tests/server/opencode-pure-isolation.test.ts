@@ -610,6 +610,19 @@ describe("selected OpenCode semantic isolation", () => {
       expect(readFileSync(join(cache!, "warm"), "utf8")).toBe("cached");
     });
 
+    it("turns off the npm audit that can hang OpenCode's plugin install", async () => {
+      await expect(prove(dataDirectory(), "1.19.6", {
+        ...process.env,
+        NPM_CONFIG_AUDIT: "true",
+        npm_config_audit: "true",
+      })).resolves.toEqual({ cleanupConfirmed: true, outcome: "verified" });
+      expect(proofFixture.starts).toHaveLength(2);
+      for (const { environment } of proofFixture.starts) {
+        expect(Object.entries(environment).filter(([key]) => key.toUpperCase() === "NPM_CONFIG_AUDIT"))
+          .toEqual([["npm_config_audit", "false"]]);
+      }
+    });
+
     it("removes the cache of a version that is no longer being proven", async () => {
       const data = dataDirectory();
       await prove(data, "1.19.6");

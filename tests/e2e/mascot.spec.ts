@@ -329,7 +329,8 @@ test("optional mascot follows runtime states, remembers movement, and owns a res
     }
     await expect(overlay.locator(".mascot")).toBeVisible();
     const closed = overlay.waitForEvent("close");
-    await overlay.evaluate(() => { void (window as unknown as { mascot: MascotBridge }).mascot.action("hide"); });
+    await overlay.evaluate(() => { void (window as unknown as { mascot: MascotBridge }).mascot.action("hide"); })
+      .catch(() => undefined);
     await closed;
     await expect.poll(() => app.electronApp.windows().length).toBe(1);
     expect(JSON.parse(await readFile(join(app.testDirectory, "electron-profile", "mascot-window-state.json"), "utf8")).preferences.enabled).toBe(true);

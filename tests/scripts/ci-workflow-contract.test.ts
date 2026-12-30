@@ -204,6 +204,17 @@ describe("CI workflow security and supply-chain policies", () => {
     }
     expect(servers).toBeGreaterThan(0);
   });
+
+  it("clears the Windows ARM64 desktop right before the display-sensitive tests in CI and release", () => {
+    const [ci, release] = [ciWorkflow, releaseWorkflow].map(({ jobs }) => {
+      const steps = jobs.electron?.steps ?? [];
+      const index = steps.findIndex(({ name }) => name === "Clear the Windows setup screens from the desktop");
+      expect(steps[index + 1]?.name).toBe("Run display-sensitive Electron end-to-end tests");
+      return steps[index];
+    });
+    expect(ci?.if).toBe("runner.os == 'Windows' && matrix.arch == 'arm64' && matrix.phase == 'display-sensitive'");
+    expect(release).toEqual(ci);
+  });
 });
 
 describe("CI trigger, planner, and merge-ready wiring", () => {

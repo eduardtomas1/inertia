@@ -100,6 +100,34 @@ describe("desktop worker", () => {
     expect(native.perform).toHaveBeenCalledOnce();
   });
 
+  it("stays alive long enough to report focus loss while a step is still pending", async () => {
+    let settle!: (result: unknown) => void;
+    native.perform.mockReturnValue(new Promise((resolve) => { settle = resolve; }));
+    native.stop.mockImplementation(() => settle({ ok: false, code: "denied" }));
+    send(init);
+    await tick();
+    send({ kind: "accept", token: last().token });
+    await tick();
+    native.active.mockReturnValue(null);
+    await tick(400);
+    expect(last()).toEqual({ kind: "ended" });
+    expect(exit).not.toHaveBeenCalled();
+    await tick(500);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it("exits as soon as a stopped desktop step has released its input", async () => {
+    let settle!: (result: unknown) => void;
+    native.desktop.mockReturnValue(new Promise((resolve) => { settle = resolve; }));
+    send({ ...init, displays: [{ x: 0, y: 0, width: 800, height: 500 }], grant: { ...grant, scope: "desktop" } });
+    send({ kind: "stop" });
+    await tick();
+    expect(exit).not.toHaveBeenCalled();
+    settle({ ok: false, code: "stopped" });
+    await tick();
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
   it("prevents a Full Access worker from retargeting a shared window", async () => {
     send({ ...init, grant: { ...grant, fullAccess: true, initial: { kind: "observe", pid: 55 } } });
     await tick();

@@ -125,6 +125,8 @@ test("keeps two-line Work sidebar geometry", async ({
     await expect(row.locator(".activity-thread-branch")).toHaveCount(0);
     const provider = row.locator('.activity-thread-provider [data-provider-id="codex"]');
     await expect(provider).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 1 });
     const providerBox = await provider.boundingBox();
     const timeBox = await row.locator(".activity-thread-time").boundingBox();
     expect(providerBox!.x + providerBox!.width).toBeCloseTo(timeBox!.x + timeBox!.width, 0);

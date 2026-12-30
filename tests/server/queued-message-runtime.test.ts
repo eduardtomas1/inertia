@@ -1438,8 +1438,6 @@ describe("follow-ups the agent accepted but never read (T3 e8c4824b7)", () => {
       reviewing.mockReturnValue(false);
       await vi.waitFor(() => expect(f.provider.runCount).toBe(2), { timeout: 4_000 });
       expect(f.store.latestAgentTurnForConversation(f.conversationId)!.userMessageId).toBe(message.id);
-      complete(f);
-      await f.drain();
       expect(unreadRows(f)).toEqual([]);
     } finally { await f.close(); }
   });

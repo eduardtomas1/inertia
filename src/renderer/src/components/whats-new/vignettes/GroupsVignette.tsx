@@ -29,8 +29,8 @@ function member(chat: SidebarThreadView, order: number): SidebarThreadView {
 }
 
 const REDIRECT = member(vignetteChat("Fix the sign-in redirect", STOREFRONT, "approval", 2), 0);
-const PHONE = vignetteChat("Test on a phone", MOBILE, "working", 1);
-const NOTES = member(vignetteChat("Write the release notes", HANDBOOK, "input", 64), 2);
+const PHONE = vignetteChat("Test on a phone", MOBILE, "working", 1, "cursor");
+const NOTES = member(vignetteChat("Write the release notes", HANDBOOK, "input", 64, "claude"), 2);
 const CHANGELOG = vignetteChat("Tidy the changelog", HANDBOOK, "idle", 190);
 
 const APART = [REDIRECT, NOTES, CHANGELOG, PHONE];

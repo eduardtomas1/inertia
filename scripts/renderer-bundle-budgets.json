@@ -1,6 +1,6 @@
 {
   "colorThemesCss": 17775,
-  "coreJavaScript": 3154181,
+  "coreJavaScript": 3154140,
   "deferredAttachmentPreviewJavaScript": 10169,
   "deferredAttachmentStorageSettingsJavaScript": 6020,
   "deferredBackgroundTasksJavaScript": 21781,
@@ -44,8 +44,8 @@
   "deferredUsageLimitsJavaScript": 22467,
   "deferredWatcherAttachJavaScript": 16024,
   "deferredWatcherDockJavaScript": 43397,
-  "deferredWelcomeGuideJavaScript": 80674,
-  "deferredWhatsNewJavaScript": 113484,
+  "deferredWelcomeGuideJavaScript": 80715,
+  "deferredWhatsNewJavaScript": 113570,
   "deferredWorkingOrbJavaScript": 22341,
   "deferredWorkspaceHeaderActionsJavaScript": 20266,
   "deferredWorkspaceMediaPreviewJavaScript": 37623,

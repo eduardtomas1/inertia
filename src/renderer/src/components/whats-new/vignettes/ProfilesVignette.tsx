@@ -24,9 +24,9 @@ const PROJECTS = [STOREFRONT, HANDBOOK, MOBILE];
 const REDIRECT = vignetteChat("Fix the sign-in redirect", STOREFRONT, "approval", 2);
 const CHATS = [
   REDIRECT,
-  vignetteChat("Draft the pricing page", HANDBOOK, "idle", 18),
-  vignetteChat("Test on a phone", MOBILE, "working", 1),
-  vignetteChat("Write the release notes", HANDBOOK, "idle", 64),
+  vignetteChat("Draft the pricing page", HANDBOOK, "idle", 18, "claude"),
+  vignetteChat("Test on a phone", MOBILE, "working", 1, "cursor"),
+  vignetteChat("Write the release notes", HANDBOOK, "idle", 64, "claude"),
 ];
 
 function profile(name: string, color: ProjectProfile["color"], position: number, projectIds: string[]): ProjectProfile {

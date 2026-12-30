@@ -44,10 +44,15 @@ test("shows the release showcase once to a profile that updated, then only on re
     await expect(current.getByRole("button").last()).toBeInViewport({ ratio: 1 });
     const previous = overview.getByRole("list", { name: "Previous release 0.0.97" });
     await expect(previous.getByRole("button").last()).toBeInViewport({ ratio: 1 });
+    await app.resizeWindow(760, 600);
+    await app.expectNoViewportOverflow();
+    await previous.getByRole("button").last().focus();
+    await expect(previous.getByRole("button").last()).toBeInViewport({ ratio: 1 });
     await previous.getByRole("button", { name: "Profiles for sets of projects" }).click();
     const profiles = upgrade.page.getByRole("dialog", { name: "Profiles for sets of projects" });
     await expect(profiles).toContainText("What’s new in Inertia 0.0.97");
     await expect(profiles.getByRole("button", { name: "Next", exact: true })).toBeFocused();
+    await app.expectNoViewportOverflow();
     await profiles.getByRole("button", { name: "All changes" }).click();
     await overview.getByRole("button", { name: "Live feedback from a watcher", exact: true }).click();
     await expect(overview.locator(".vg-watcher")).toBeVisible();

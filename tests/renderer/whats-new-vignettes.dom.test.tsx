@@ -185,6 +185,8 @@ describe("sidebar vignette", () => {
     expect(container.querySelector('.status-approval [data-waiting-on]')).toHaveTextContent("git push origin fix/sign-in-redirect");
     expect(container.querySelector('.status-input [data-waiting-on]')).toHaveTextContent("Which plan should the page lead with?");
     expect(container.querySelector(".status-approval .activity-thread-mark .project-monogram")).not.toBeNull();
+    expect(container.querySelectorAll('.activity-thread-provider [data-provider-icon-kind="official"]')).toHaveLength(4);
+    expect(container.querySelector('.status-input .activity-thread-provider [data-provider-id="claude"]')).not.toBeNull();
   });
 });
 

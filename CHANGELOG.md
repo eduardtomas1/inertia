@@ -65,7 +65,12 @@ pull request through review.
   to update** or keeps OpenCode unavailable. This affected Linux updates.
 - Updated provider SDKs and dependencies, fixed privacy mask placement in
   cropped screenshots and stopped stalled OpenCode readers on cancellation.
+- When a window you share for **Computer use** is minimized or loses focus
+  during an approval, the chat reports that the window changed instead of
+  sometimes saying computer use is unavailable.
 - Release checks can recover when a hosted runner never picks up a job.
+- Patch the js-yaml library used by the app updater to 4.3.3, addressing a
+  newly reported security advisory.
 
 ## 0.0.97 — 2026-12-27
 

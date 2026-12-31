@@ -111,8 +111,8 @@ async function step(action: Exclude<DesktopAction, DesktopStart>): Promise<Deskt
 
 function perform(action: Exclude<DesktopAction, DesktopStart>): void {
   void step(action).then((result) => {
-    if (stopped) process.exit(0);
-    else parent.postMessage({ kind: "result", result });
+    if (!stopped) parent.postMessage({ kind: "result", result });
+    else if (desktop) process.exit(0);
   }).catch(end);
 }
 

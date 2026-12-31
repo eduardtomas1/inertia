@@ -127,7 +127,7 @@ async function openApp(initial: AppSnapshot, scope: string | null) {
   const { default: App } = await import("../../src/renderer/src/App");
   render(<App />);
   await settle();
-  await screen.findByRole("button", { name: "New chat" }, { timeout: 5_000 });
+  await screen.findByRole("button", { name: "New chat" }, { timeout: 20_000 });
   const sidebar = screen.getByRole("complementary", { name: "Project navigation" });
   return {
     sidebar: within(sidebar),

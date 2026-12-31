@@ -750,6 +750,33 @@ jobs:
       - name: Prepare Electron end-to-end binary
         run: node scripts/ci/prepare-electron-binary.mjs
 
+      - name: Clear the Windows setup screens from the desktop
+        if: runner.os == 'Windows' && matrix.arch == 'arm64' && matrix.phase == 'display-sensitive'
+        shell: pwsh
+        run: |
+          Add-Type -Namespace Native -Name Desktop -MemberDefinition '[DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint value, IntPtr data, uint flags);'
+          if (-not [Native.Desktop]::SystemParametersInfo(0x2001, 0, [IntPtr]::Zero, 2)) {
+            throw "Windows did not let test windows take the foreground."
+          }
+          foreach ($name in 'wsl.exe', 'OneDrive.exe') {
+            $launch = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$name"
+            New-Item -Path $launch -Force | Out-Null
+            Set-ItemProperty -Path $launch -Name Debugger -Value "$env:SystemRoot\System32\systray.exe"
+          }
+          $quiet = 0
+          for ($second = 0; $second -lt 60 -and $quiet -lt 5; $second++) {
+            $setup = Get-Process -Name WWAHost, SearchHost, StartMenuExperienceHost, OneDrive, wsl, WindowsTerminal -ErrorAction SilentlyContinue
+            if ($setup) {
+              Write-Output "Closing $(($setup.ProcessName | Sort-Object -Unique) -join ', ')."
+              $setup | Stop-Process -Force -ErrorAction SilentlyContinue
+              $quiet = 0
+            } else {
+              $quiet++
+            }
+            Start-Sleep -Seconds 1
+          }
+          if ($quiet -lt 5) { throw "Windows kept reopening its setup screens." }
+
       - name: Run display-sensitive Electron end-to-end tests
         if: runner.os != 'Linux' && matrix.phase == 'display-sensitive'
         run: npm exec -- playwright test --project=display-sensitive --output=test-results/display-sensitive
